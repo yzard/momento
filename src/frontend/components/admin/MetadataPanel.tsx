@@ -3,6 +3,7 @@ import { Loader2, RefreshCw } from 'lucide-react'
 
 import { metadataApi, type MetadataStatus } from '../../api/metadata'
 import { usePollingStatus } from '../../hooks/usePollingStatus'
+import { queryKeys } from '../../lib/queryKeys'
 import ConfirmationDialog from '../common/ConfirmationDialog'
 import { AdminFailureLog, AdminStatusMetrics } from './AdminComponents'
 
@@ -16,6 +17,7 @@ export default function MetadataPanel() {
   const [busyAction, setBusyAction] = useState<MetadataAction | null>(null)
   const [pendingClean, setPendingClean] = useState(false)
   const { status, errorMessage, setErrorMessage, refresh } = usePollingStatus<MetadataStatus>(
+    queryKeys.admin.metadataStatus,
     metadataApi.getStatus,
     'Could not load metadata status.',
     2000
@@ -48,7 +50,10 @@ export default function MetadataPanel() {
       <AdminStatusMetrics
         metrics={[
           { label: 'Queued', value: status?.queuedJobs ?? null },
-          { label: 'Waiting for Journal rollback (queued)', value: status?.waitingForRollbackJobs ?? null },
+          {
+            label: 'Waiting for Journal rollback (queued)',
+            value: status?.waitingForRollbackJobs ?? null,
+          },
           { label: 'Processing', value: status?.processingJobs ?? null },
           { label: 'Completed', value: status?.completedJobs ?? null },
           {

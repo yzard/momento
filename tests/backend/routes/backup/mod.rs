@@ -630,3 +630,108 @@ async fn progressing_backup_renews_idle_deadline_and_active_write_survives_expir
         .await;
     assert_eq!(status.json::<Value>()["status"], "expired");
 }
+
+#[tokio::test]
+async fn dropped_chunk_upload_releases_writing_claim_via_drop_guard() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use futures::stream;
+    use tower::ServiceExt;
+
+    let (app, pool) = create_test_app();
+    let user_id = create_test_user(&pool, "backup-drop", "backup-drop@example.com");
+    let access = token(user_id);
+    let server = TestServer::new(app.clone()).expect("server");
+    register_device(&server, &access, "drop_device").await;
+
+    let created = server
+        .post("/api/v1/backup/upload/create")
+        .add_header(AUTHORIZATION, format!("Bearer {access}"))
+        .json(&upload_create_request(
+            "drop_device",
+            "drop_asset",
+            "drop_op",
+            "drop.jpg",
+            5,
+            HELLO_SHA256,
+            "2024-01-02T03:04:05Z",
+        ))
+        .await;
+    created.assert_status_ok();
+    let upload_id = created.json::<Value>()["uploadId"]
+        .as_str()
+        .expect("upload ID")
+        .to_string();
+
+    // Stream a body that never yields after claiming the chunk, then drop the request future.
+    let stalled_body = Body::from_stream(stream::pending::<Result<Bytes, std::io::Error>>());
+    let request = Request::builder()
+        .method("PUT")
+        .uri(format!("/api/v1/backup/upload/chunk/{upload_id}"))
+        .header(AUTHORIZATION, format!("Bearer {access}"))
+        .header(CONTENT_LENGTH, "5")
+        .header(CONTENT_RANGE, "bytes 0-4/5")
+        .header("X-Content-SHA256", HELLO_SHA256)
+        .body(stalled_body)
+        .expect("request");
+
+    let mut inflight = Box::pin(app.oneshot(request));
+    // Wait until the handler transitions the session to 'writing'.
+    let mut saw_writing = false;
+    for _ in 0..50 {
+        tokio::select! {
+            _ = &mut inflight => panic!("stalled request should not finish"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+        }
+        let status: String = pool
+            .get()
+            .expect("conn")
+            .query_row(
+                "SELECT status FROM backup_upload_sessions WHERE upload_id = ?",
+                [&upload_id],
+                |r| r.get(0),
+            )
+            .expect("status");
+        if status == "writing" {
+            saw_writing = true;
+            break;
+        }
+    }
+    assert!(saw_writing, "handler should have claimed the chunk");
+
+    // Dropping the in-flight future must trigger BackupChunkClaimGuard::drop.
+    drop(inflight);
+
+    let mut recovered = false;
+    for _ in 0..50 {
+        let status: String = pool
+            .get()
+            .expect("conn")
+            .query_row(
+                "SELECT status FROM backup_upload_sessions WHERE upload_id = ?",
+                [&upload_id],
+                |r| r.get(0),
+            )
+            .expect("status");
+        if status == "uploading" {
+            recovered = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(
+        recovered,
+        "drop guard must reset writing session to uploading"
+    );
+
+    // Subsequent chunk upload succeeds immediately.
+    server
+        .put(&format!("/api/v1/backup/upload/chunk/{upload_id}"))
+        .add_header(AUTHORIZATION, format!("Bearer {access}"))
+        .add_header(CONTENT_LENGTH, "5")
+        .add_header(CONTENT_RANGE, "bytes 0-4/5")
+        .add_header("X-Content-SHA256", HELLO_SHA256)
+        .bytes(Bytes::from_static(b"hello"))
+        .await
+        .assert_status_ok();
+}

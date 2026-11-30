@@ -143,4 +143,26 @@ describe('Timeline classification UI', () => {
       vi.useRealTimers()
     }
   )
+
+  it('preserves trailing spaces in the search input while trimming the debounced query', () => {
+    vi.useFakeTimers()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <Timeline mediaType={null} classification={null} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+
+    const input = screen.getByRole('searchbox', { name: 'Search media' }) as HTMLInputElement
+    fireEvent.change(input, { target: { value: 'new ' } })
+    act(() => vi.advanceTimersByTime(250))
+
+    expect(input.value).toBe('new ')
+    expect(mocks.timelineView).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'new' }))
+    vi.useRealTimers()
+  })
 })

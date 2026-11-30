@@ -1,5 +1,11 @@
 import Foundation
 import CryptoKit
+import OSLog
+
+private let backupStoreLogger = Logger(
+    subsystem: Bundle.main.bundleIdentifier ?? "io.github.yzard.momento",
+    category: "BackupStore"
+)
 
 enum SHA256Key {
     static func value(_ text: String) -> String { digest(Data(text.utf8)) }
@@ -85,19 +91,50 @@ actor BackupStore {
     }
 
     func records() throws -> [BackupRecord] {
-        try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+        let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
-            .map { try JSONDecoder().decode(BackupRecord.self, from: Data(contentsOf: $0)) }
-            .sorted { $0.id < $1.id }
+        var decoded: [BackupRecord] = []
+        decoded.reserveCapacity(files.count)
+        let decoder = JSONDecoder()
+        for file in files {
+            do {
+                let data = try Data(contentsOf: file)
+                decoded.append(try decoder.decode(BackupRecord.self, from: data))
+            } catch {
+                backupStoreLogger.error(
+                    "Quarantining corrupt backup record \(file.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)"
+                )
+                quarantineCorruptRecord(at: file)
+            }
+        }
+        return decoded.sorted { $0.id < $1.id }
     }
     func save(_ record: BackupRecord) throws {
         var record = record
         let file = root.appending(path: record.id + ".json")
         if FileManager.default.fileExists(atPath: file.path) {
-            let existing = try JSONDecoder().decode(BackupRecord.self, from: Data(contentsOf: file))
-            if existing.state == .cancelling && record.state.active { record.state = .cancelling }
+            do {
+                let existing = try JSONDecoder().decode(BackupRecord.self, from: Data(contentsOf: file))
+                if existing.state == .cancelling && record.state.active { record.state = .cancelling }
+            } catch {
+                backupStoreLogger.error(
+                    "Quarantining corrupt existing backup record \(file.lastPathComponent, privacy: .public) before save: \(error.localizedDescription, privacy: .public)"
+                )
+                quarantineCorruptRecord(at: file)
+            }
         }
         try JSONEncoder().encode(record).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+    private func quarantineCorruptRecord(at file: URL) {
+        let quarantined = file.appendingPathExtension("corrupt")
+        try? FileManager.default.removeItem(at: quarantined)
+        do {
+            try FileManager.default.moveItem(at: file, to: quarantined)
+        } catch {
+            backupStoreLogger.error(
+                "Failed to quarantine corrupt backup record \(file.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)"
+            )
+        }
     }
     func requestCancellation() throws {
         for var record in try records() where record.state.active { record.state = .cancelling; try save(record) }

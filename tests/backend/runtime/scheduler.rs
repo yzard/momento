@@ -138,17 +138,17 @@ async fn full_cpu_fifo_keeps_request_pending_until_capacity_returns() {
     else {
         panic!("CPU command");
     };
-    let mut waiters = VecDeque::new();
-    submit_cpu(command, mode, name, reservation, &sender, &mut waiters);
-    assert_eq!(waiters.len(), 1);
+    let mut lane = Lane::new(sender);
+    lane.submit(command, mode, name, reservation);
+    assert_eq!(lane.waiters.len(), 1);
     assert!(
         tokio::time::timeout(Duration::from_millis(20), &mut operation)
             .await
             .is_err()
     );
     drop(worker.try_recv().unwrap());
-    flush_cpu(&sender, &mut waiters);
-    assert!(waiters.is_empty());
+    lane.flush();
+    assert!(lane.waiters.is_empty());
     // The waiting request now owns the freed FIFO slot, rather than receiving
     // Overloaded. End the synthetic worker without executing business code.
     worker

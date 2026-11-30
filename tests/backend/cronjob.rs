@@ -361,3 +361,58 @@ async fn one_scheduled_feature_does_not_wait_for_another_feature_result() {
         .expect("active task count");
     assert_eq!(active_task_count, 2);
 }
+
+#[tokio::test]
+async fn run_cronjobs_purges_expired_trash_periodically_even_when_llm_is_disabled() {
+    use momento_api::cronjob::run_cronjobs_with_trash_interval;
+    use momento_api::processor::ai::transport::TransportHandle;
+
+    let pool = create_test_db();
+    let user_id =
+        crate::test_utils::create_test_user(&pool, "cron-trash", "cron-trash@example.com");
+    let media_id = create_test_media(&pool, "expired-cron-trash.jpg");
+    {
+        let conn = pool.get().expect("conn");
+        conn.execute(
+            "INSERT INTO media_access (media_id, user_id, access_level, deleted_at) VALUES (?, ?, 2, datetime('now', '-31 days'))",
+            rusqlite::params![media_id, user_id],
+        )
+        .expect("expired trash");
+    }
+
+    let (executors, _dir) =
+        crate::test_utils::test_executor_handles_with_data_directory(pool.clone());
+    let mut config = crate::test_utils::test_config();
+    config.llm.enabled = false;
+    let config_manager = crate::test_utils::create_test_config_manager(config);
+
+    let handle = tokio::spawn(run_cronjobs_with_trash_interval(
+        config_manager,
+        executors.sqlite.clone(),
+        executors.cpu.clone(),
+        TransportHandle::default(),
+        executors.scheduler.clone(),
+        chrono_tz::UTC,
+        chrono::Duration::milliseconds(40),
+    ));
+
+    let mut purged = false;
+    for _ in 0..50 {
+        let count: i64 = pool
+            .get()
+            .expect("conn")
+            .query_row(
+                "SELECT COUNT(*) FROM media_access WHERE media_id = ?",
+                [media_id],
+                |row| row.get(0),
+            )
+            .expect("count");
+        if count == 0 {
+            purged = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    handle.abort();
+    assert!(purged, "run_cronjobs must periodically purge expired trash");
+}

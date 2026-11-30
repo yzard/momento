@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::{
     extract::{
@@ -26,12 +27,16 @@ use crate::provider::ServiceManager;
 use crate::scheduler::{QueueAdmission, QueueManifest, QueueStaging, Scheduler};
 use crate::transport::{ConnectionIdentity, ResultDeliveryOutcome, SharedConnectionRegistry};
 
+pub const DEFAULT_READ_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
+
 #[derive(Clone)]
 pub struct AppState {
     pub config: Arc<Config>,
     pub manager: Arc<tokio::sync::Mutex<ServiceManager>>,
+    pub active_provider: tokio::sync::watch::Receiver<&'static str>,
     pub scheduler: Arc<Scheduler>,
     pub connections: SharedConnectionRegistry,
+    pub read_idle_timeout: Duration,
 }
 
 struct InputUpload {
@@ -117,14 +122,24 @@ async fn run_connection(
     socket: WebSocket,
 ) {
     tracing::info!(client_id, "Momento LLM WebSocket connected");
+    let read_idle_timeout = state.read_idle_timeout;
     let (mut socket_writer, mut socket_reader) = socket.split();
     let mut writer = tokio::spawn(async move {
         while let Some(outbound_message) = outbound.recv().await {
-            let sent = socket_writer.send(outbound_message.message).await;
+            let sent = match tokio::time::timeout(
+                read_idle_timeout,
+                socket_writer.send(outbound_message.message),
+            )
+            .await
+            {
+                Ok(result) => result.map_err(|error| error.to_string()),
+                Err(_) => Err("WebSocket write timed out".to_string()),
+            };
+            let is_err = sent.is_err();
             if let Some(response) = outbound_message.sent {
-                let _ = response.send(sent.as_ref().map(|_| ()).map_err(ToString::to_string));
+                let _ = response.send(sent);
             }
-            if sent.is_err() {
+            if is_err {
                 break;
             }
         }
@@ -133,7 +148,19 @@ async fn run_connection(
     loop {
         let message = tokio::select! {
             _ = &mut writer => break,
-            message = socket_reader.next() => message,
+            result = tokio::time::timeout(read_idle_timeout, socket_reader.next()) => {
+                match result {
+                    Ok(message) => message,
+                    Err(_) => {
+                        tracing::warn!(
+                            client_id,
+                            timeout_secs = read_idle_timeout.as_secs(),
+                            "LLM WebSocket read idle timeout expired"
+                        );
+                        break;
+                    }
+                }
+            }
         };
         let Some(message) = message else {
             break;
@@ -640,12 +667,22 @@ fn is_retryable(error: &ServiceError) -> bool {
     )
 }
 
+fn constant_time_api_key_eq(provided: &[u8], configured: &[u8]) -> bool {
+    let provided_digest = Sha256::digest(provided);
+    let configured_digest = Sha256::digest(configured);
+    let mut diff = 0u8;
+    for (left, right) in provided_digest.iter().zip(configured_digest.iter()) {
+        diff |= std::hint::black_box(left ^ right);
+    }
+    std::hint::black_box(diff == 0) && provided.len() == configured.len()
+}
+
 fn validate_api_key(headers: &HeaderMap, configured_key: &str) -> Result<(), ServiceError> {
     let provided_key = headers
         .get("x-api-key")
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default();
-    if provided_key == configured_key {
+    if constant_time_api_key_eq(provided_key.as_bytes(), configured_key.as_bytes()) {
         return Ok(());
     }
     Err(ServiceError::Authentication)
@@ -660,14 +697,14 @@ struct HealthResponse {
 async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "healthy",
-        provider: state.manager.lock().await.active_name(),
+        provider: *state.active_provider.borrow(),
     })
 }
 
 async fn ready(State(state): State<AppState>) -> Json<HealthResponse> {
     Json(HealthResponse {
         status: "ready",
-        provider: state.manager.lock().await.active_name(),
+        provider: *state.active_provider.borrow(),
     })
 }
 

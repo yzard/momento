@@ -45,7 +45,7 @@ pub fn clear_refresh_token_cookie() -> HeaderValue {
     clear_session_cookie(REFRESH_TOKEN_COOKIE_NAME, REFRESH_TOKEN_COOKIE_PATH)
 }
 
-fn cookie_value(headers: &HeaderMap, cookie_name: &str) -> Option<String> {
+pub fn cookie_value(headers: &HeaderMap, cookie_name: &str) -> Option<String> {
     headers
         .get_all(COOKIE)
         .iter()

@@ -16,6 +16,22 @@ use crate::runtime::{DurableSourceId, ExecutorHandles, SchedulerAdmissionKind, S
 
 const BACKUP_RECOVERY_PAGE_SIZE: u16 = 256;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackupProcessingFailureClass {
+    Fail,
+    Requeue,
+}
+
+pub fn classify_backup_processing_error(error: &AppError) -> BackupProcessingFailureClass {
+    match error {
+        AppError::Validation(_)
+        | AppError::BadRequest(_)
+        | AppError::UnprocessableEntity(_)
+        | AppError::PayloadTooLarge(_) => BackupProcessingFailureClass::Fail,
+        _ => BackupProcessingFailureClass::Requeue,
+    }
+}
+
 pub async fn run(executors: ExecutorHandles) {
     let scheduler = executors.scheduler.clone();
     let sqlite = executors.sqlite.clone();
@@ -38,9 +54,13 @@ pub async fn run(executors: ExecutorHandles) {
     }
 
     loop {
-        if let Err(error) = run_cycle(&executors).await {
-            tracing::warn!("backup worker cycle failed: {error}");
-        }
+        let cycle_failed = match run_cycle(&executors).await {
+            Ok(()) => false,
+            Err(error) => {
+                tracing::warn!("backup worker cycle failed: {error}");
+                true
+            }
+        };
         let next_expiration = match scheduler
             .acquire_durable(
                 DurableSourceId::BackupImport,
@@ -59,7 +79,16 @@ pub async fn run(executors: ExecutorHandles) {
             },
             Err(_) => return,
         };
-        if let Some(delay) = next_expiration {
+        let wait_delay = if cycle_failed {
+            Some(
+                next_expiration.map_or(std::time::Duration::from_secs(1), |delay| {
+                    delay.min(std::time::Duration::from_secs(1))
+                }),
+            )
+        } else {
+            next_expiration
+        };
+        if let Some(delay) = wait_delay {
             tokio::select! {
                 () = scheduler.backup_import_notified() => {}
                 () = tokio::time::sleep(delay) => {}
@@ -245,7 +274,7 @@ async fn process_claimed_asset(
         set_source_modified_time(executors, &asset.staged_path, &asset.source_modified_at).await?;
         let content_hash = calculate_backup_hash(executors, &asset.staged_path).await?;
         if content_hash != asset.expected_content_hash {
-            return Err(AppError::Conflict(
+            return Err(AppError::Validation(
                 "staged backup no longer matches the Android original".to_string(),
             ));
         }
@@ -303,17 +332,35 @@ async fn process_claimed_asset(
             )
             .await?;
         }
-        Err(error) => {
-            transition_backup_processing(
-                sqlite,
-                scheduler,
-                BackupProcessingTransition::Fail {
-                    asset_id: asset.asset_id,
-                    error: error.to_string(),
-                },
-            )
-            .await?;
-        }
+        Err(error) => match classify_backup_processing_error(&error) {
+            BackupProcessingFailureClass::Fail => {
+                transition_backup_processing(
+                    sqlite,
+                    scheduler,
+                    BackupProcessingTransition::Fail {
+                        asset_id: asset.asset_id,
+                        error: error.to_string(),
+                    },
+                )
+                .await?;
+            }
+            BackupProcessingFailureClass::Requeue => {
+                tracing::warn!(
+                    asset_id = asset.asset_id,
+                    error = %error,
+                    "requeueing backup asset after transient processing error"
+                );
+                transition_backup_processing(
+                    sqlite,
+                    scheduler,
+                    BackupProcessingTransition::Requeue {
+                        asset_id: asset.asset_id,
+                    },
+                )
+                .await?;
+                return Err(error);
+            }
+        },
     }
     Ok(())
 }

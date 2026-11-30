@@ -307,7 +307,7 @@ export default function Deduplicate() {
           </div>
         )}
 
-        {!groupsQuery.isFetching && (
+        {!groupsQuery.isLoading && (
           <DeduplicateSelectionBar
             selectedCount={selectedIds.size}
             isPending={trashMutation.isPending}

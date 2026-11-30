@@ -5,6 +5,11 @@ import type { MediaTypeFilter, TimelineClassification } from '../api/media'
 type QueryInvalidator = Pick<QueryClient, 'invalidateQueries'>
 
 export const queryKeys = {
+  admin: {
+    users: ['admin', 'users'] as const,
+    metadataStatus: ['admin', 'metadata', 'status'] as const,
+    importStatus: ['admin', 'import', 'status'] as const,
+  },
   ai: {
     all: ['ai'] as const,
     status: ['ai', 'status'] as const,

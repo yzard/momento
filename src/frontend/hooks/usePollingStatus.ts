@@ -1,36 +1,32 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 
 export function usePollingStatus<T>(
+  queryKey: QueryKey,
   load: () => Promise<T>,
   loadErrorMessage: string,
   intervalMilliseconds: number
 ) {
-  const requestGeneration = useRef(0)
-  const [status, setStatus] = useState<T | null>(null)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const [actionError, setActionError] = useState<string | null>(null)
+  const query = useQuery({
+    queryKey,
+    queryFn: load,
+    refetchInterval: intervalMilliseconds,
+  })
 
   const refresh = useCallback(async () => {
-    const generation = requestGeneration.current + 1
-    requestGeneration.current = generation
-    try {
-      const nextStatus = await load()
-      if (generation !== requestGeneration.current) return
-      setStatus(nextStatus)
-      setErrorMessage(null)
-    } catch {
-      if (generation !== requestGeneration.current) return
-      setErrorMessage(loadErrorMessage)
-    }
-  }, [load, loadErrorMessage])
+    setActionError(null)
+    await queryClient.cancelQueries({ queryKey })
+    await query.refetch()
+  }, [query, queryClient, queryKey])
 
-  useEffect(() => {
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), intervalMilliseconds)
-    return () => {
-      window.clearInterval(timer)
-      requestGeneration.current += 1
-    }
-  }, [intervalMilliseconds, refresh])
+  const errorMessage = actionError ?? (query.isError ? loadErrorMessage : null)
 
-  return { status, errorMessage, setErrorMessage, refresh }
+  return {
+    status: query.data ?? null,
+    errorMessage,
+    setErrorMessage: setActionError,
+    refresh,
+  }
 }

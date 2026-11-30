@@ -803,44 +803,52 @@ async fn run_scheduler(
     sqlite_write_sender: ExecutorSender<SqliteCommand>,
     capacity_wake: Arc<Notify>,
 ) {
-    let mut cpu_waiters = VecDeque::new();
-    let mut file_read_waiters = VecDeque::new();
-    let mut file_write_waiters = VecDeque::new();
-    let mut sqlite_read_waiters = VecDeque::new();
-    let mut sqlite_write_waiters = VecDeque::new();
+    let mut cpu_lane = Lane::new(cpu_sender);
+    let mut file_read_lane = Lane::new(file_read_sender);
+    let mut file_write_lane = Lane::new(file_write_sender);
+    let mut sqlite_read_lane = Lane::new(sqlite_read_sender);
+    let mut sqlite_write_lane = Lane::new(sqlite_write_sender);
     loop {
         tokio::select! {
             command = receiver.recv() => {
                 let Some(command) = command else {
-                    reject_all_waiters(&mut cpu_waiters, &mut file_read_waiters, &mut file_write_waiters, &mut sqlite_read_waiters, &mut sqlite_write_waiters);
+                    cpu_lane.reject_all();
+                    file_read_lane.reject_all();
+                    file_write_lane.reject_all();
+                    sqlite_read_lane.reject_all();
+                    sqlite_write_lane.reject_all();
                     return;
                 };
                 match command {
                     SchedulerCommand::Cpu { command, mode, operation, reservation } => {
-                        submit_cpu(command, mode, operation, reservation, &cpu_sender, &mut cpu_waiters);
+                        cpu_lane.submit(command, mode, operation, reservation);
                     }
                     SchedulerCommand::File { command, mode, operation, reservation } => {
-                        let (sender, waiters) = if command.is_read_only() {
-                            (&file_read_sender, &mut file_read_waiters)
+                        let lane = if command.is_read_only() {
+                            &mut file_read_lane
                         } else {
-                            (&file_write_sender, &mut file_write_waiters)
+                            &mut file_write_lane
                         };
-                        submit_file(command, mode, operation, reservation, sender, waiters);
+                        lane.submit(command, mode, operation, reservation);
                     }
                     SchedulerCommand::Sqlite { command, mode, operation, reservation } => {
-                        let (sender, waiters) = if command.is_read_only() {
-                            (&sqlite_read_sender, &mut sqlite_read_waiters)
+                        let lane = if command.is_read_only() {
+                            &mut sqlite_read_lane
                         } else {
-                            (&sqlite_write_sender, &mut sqlite_write_waiters)
+                            &mut sqlite_write_lane
                         };
-                        submit_sqlite(command, mode, operation, reservation, sender, waiters);
+                        lane.submit(command, mode, operation, reservation);
                     }
                     SchedulerCommand::SchedulerControl { task, reservation } => {
                         drop(reservation);
                         let _scheduler_control = tokio::spawn(task);
                     }
                     SchedulerCommand::Shutdown { reply } => {
-                        reject_all_waiters(&mut cpu_waiters, &mut file_read_waiters, &mut file_write_waiters, &mut sqlite_read_waiters, &mut sqlite_write_waiters);
+                        cpu_lane.reject_all();
+                        file_read_lane.reject_all();
+                        file_write_lane.reject_all();
+                        sqlite_read_lane.reject_all();
+                        sqlite_write_lane.reject_all();
                         let _ = reply.send(());
                         return;
                     }
@@ -848,85 +856,95 @@ async fn run_scheduler(
             }
             () = capacity_wake.notified() => {}
         }
-        flush_cpu(&cpu_sender, &mut cpu_waiters);
-        flush_file(&file_read_sender, &mut file_read_waiters);
-        flush_file(&file_write_sender, &mut file_write_waiters);
-        flush_sqlite(&sqlite_read_sender, &mut sqlite_read_waiters);
-        flush_sqlite(&sqlite_write_sender, &mut sqlite_write_waiters);
+        cpu_lane.flush();
+        file_read_lane.flush();
+        file_write_lane.flush();
+        sqlite_read_lane.flush();
+        sqlite_write_lane.flush();
     }
 }
 
-fn submit_cpu(
-    command: CpuCommand,
-    mode: SubmissionMode,
-    operation: &'static str,
-    reservation: PendingReservation,
-    sender: &ExecutorSender<CpuCommand>,
-    waiters: &mut VecDeque<(CpuCommand, PendingReservation)>,
-) {
-    if !waiters.is_empty() {
-        log_capacity_wait(mode, operation);
-        waiters.push_back((command, reservation));
-        return;
-    }
-    match sender.try_send(command) {
-        Ok(()) => drop(reservation),
-        Err(TrySendError::Full(command)) => {
-            log_capacity_wait(mode, operation);
-            waiters.push_back((command, reservation));
-        }
-        Err(TrySendError::Disconnected(command)) => {
-            command.reject(ExecutorError::shutting_down(operation));
-        }
+trait ExecutorCommand {
+    const SHUTDOWN_OPERATION: &'static str;
+    fn reject(self, error: ExecutorError);
+}
+
+impl ExecutorCommand for CpuCommand {
+    const SHUTDOWN_OPERATION: &'static str = "cpu_operation";
+    fn reject(self, error: ExecutorError) {
+        CpuCommand::reject(self, error);
     }
 }
 
-fn submit_file(
-    command: FileCommand,
-    mode: SubmissionMode,
-    operation: &'static str,
-    reservation: PendingReservation,
-    sender: &ExecutorSender<FileCommand>,
-    waiters: &mut VecDeque<(FileCommand, PendingReservation)>,
-) {
-    if !waiters.is_empty() {
-        log_capacity_wait(mode, operation);
-        waiters.push_back((command, reservation));
-        return;
-    }
-    match sender.try_send(command) {
-        Ok(()) => drop(reservation),
-        Err(TrySendError::Full(command)) => {
-            log_capacity_wait(mode, operation);
-            waiters.push_back((command, reservation));
-        }
-        Err(TrySendError::Disconnected(command)) => {
-            command.reject(ExecutorError::shutting_down(operation));
-        }
+impl ExecutorCommand for FileCommand {
+    const SHUTDOWN_OPERATION: &'static str = "file_operation";
+    fn reject(self, error: ExecutorError) {
+        FileCommand::reject(self, error);
     }
 }
 
-fn submit_sqlite(
-    command: SqliteCommand,
-    mode: SubmissionMode,
-    operation: &'static str,
-    reservation: PendingReservation,
-    sender: &ExecutorSender<SqliteCommand>,
-    waiters: &mut VecDeque<(SqliteCommand, PendingReservation)>,
-) {
-    if !waiters.is_empty() {
-        log_capacity_wait(mode, operation);
-        waiters.push_back((command, reservation));
-        return;
+impl ExecutorCommand for SqliteCommand {
+    const SHUTDOWN_OPERATION: &'static str = "sqlite_operation";
+    fn reject(self, error: ExecutorError) {
+        SqliteCommand::reject(self, error);
     }
-    match sender.try_send(command) {
-        Ok(()) => drop(reservation),
-        Err(TrySendError::Full(command)) => {
-            log_capacity_wait(mode, operation);
-            waiters.push_back((command, reservation));
+}
+
+struct Lane<C> {
+    sender: ExecutorSender<C>,
+    waiters: VecDeque<(C, PendingReservation)>,
+}
+
+impl<C: ExecutorCommand> Lane<C> {
+    fn new(sender: ExecutorSender<C>) -> Self {
+        Self {
+            sender,
+            waiters: VecDeque::new(),
         }
-        Err(TrySendError::Disconnected(command)) => {
-            command.reject(ExecutorError::shutting_down(operation));
+    }
+
+    fn submit(
+        &mut self,
+        command: C,
+        mode: SubmissionMode,
+        operation: &'static str,
+        reservation: PendingReservation,
+    ) {
+        if !self.waiters.is_empty() {
+            log_capacity_wait(mode, operation);
+            self.waiters.push_back((command, reservation));
+            return;
+        }
+        match self.sender.try_send(command) {
+            Ok(()) => drop(reservation),
+            Err(TrySendError::Full(command)) => {
+                log_capacity_wait(mode, operation);
+                self.waiters.push_back((command, reservation));
+            }
+            Err(TrySendError::Disconnected(command)) => {
+                command.reject(ExecutorError::shutting_down(operation));
+            }
+        }
+    }
+
+    fn flush(&mut self) {
+        while let Some((command, reservation)) = self.waiters.pop_front() {
+            match self.sender.try_send(command) {
+                Ok(()) => drop(reservation),
+                Err(TrySendError::Full(command)) => {
+                    self.waiters.push_front((command, reservation));
+                    return;
+                }
+                Err(TrySendError::Disconnected(command)) => {
+                    command.reject(ExecutorError::shutting_down(C::SHUTDOWN_OPERATION));
+                }
+            }
+        }
+    }
+
+    fn reject_all(&mut self) {
+        for (command, _) in self.waiters.drain(..) {
+            command.reject(ExecutorError::shutting_down(C::SHUTDOWN_OPERATION));
         }
     }
 }
@@ -938,83 +956,5 @@ fn log_capacity_wait(mode: SubmissionMode, operation: &'static str) {
             operation,
             "Request queued until executor capacity is available"
         );
-    }
-}
-
-fn flush_cpu(
-    sender: &ExecutorSender<CpuCommand>,
-    waiters: &mut VecDeque<(CpuCommand, PendingReservation)>,
-) {
-    while let Some((command, reservation)) = waiters.pop_front() {
-        match sender.try_send(command) {
-            Ok(()) => drop(reservation),
-            Err(TrySendError::Full(command)) => {
-                waiters.push_front((command, reservation));
-                return;
-            }
-            Err(TrySendError::Disconnected(command)) => {
-                command.reject(ExecutorError::shutting_down("cpu_operation"));
-            }
-        }
-    }
-}
-
-fn flush_file(
-    sender: &ExecutorSender<FileCommand>,
-    waiters: &mut VecDeque<(FileCommand, PendingReservation)>,
-) {
-    while let Some((command, reservation)) = waiters.pop_front() {
-        match sender.try_send(command) {
-            Ok(()) => drop(reservation),
-            Err(TrySendError::Full(command)) => {
-                waiters.push_front((command, reservation));
-                return;
-            }
-            Err(TrySendError::Disconnected(command)) => {
-                command.reject(ExecutorError::shutting_down("file_operation"));
-            }
-        }
-    }
-}
-
-fn flush_sqlite(
-    sender: &ExecutorSender<SqliteCommand>,
-    waiters: &mut VecDeque<(SqliteCommand, PendingReservation)>,
-) {
-    while let Some((command, reservation)) = waiters.pop_front() {
-        match sender.try_send(command) {
-            Ok(()) => drop(reservation),
-            Err(TrySendError::Full(command)) => {
-                waiters.push_front((command, reservation));
-                return;
-            }
-            Err(TrySendError::Disconnected(command)) => {
-                command.reject(ExecutorError::shutting_down("sqlite_operation"));
-            }
-        }
-    }
-}
-
-fn reject_all_waiters(
-    cpu_waiters: &mut VecDeque<(CpuCommand, PendingReservation)>,
-    file_read_waiters: &mut VecDeque<(FileCommand, PendingReservation)>,
-    file_write_waiters: &mut VecDeque<(FileCommand, PendingReservation)>,
-    sqlite_read_waiters: &mut VecDeque<(SqliteCommand, PendingReservation)>,
-    sqlite_write_waiters: &mut VecDeque<(SqliteCommand, PendingReservation)>,
-) {
-    for (command, _) in cpu_waiters.drain(..) {
-        command.reject(ExecutorError::shutting_down("cpu_operation"));
-    }
-    for (command, _) in file_read_waiters
-        .drain(..)
-        .chain(file_write_waiters.drain(..))
-    {
-        command.reject(ExecutorError::shutting_down("file_operation"));
-    }
-    for (command, _) in sqlite_read_waiters
-        .drain(..)
-        .chain(sqlite_write_waiters.drain(..))
-    {
-        command.reject(ExecutorError::shutting_down("sqlite_operation"));
     }
 }

@@ -317,4 +317,33 @@ describe('AiPanel', () => {
     await vi.advanceTimersByTimeAsync(4000)
     expect(mocks.status).toHaveBeenCalledTimes(2)
   })
+
+  it('surfaces status errors, clean errors, and non-success per-feature outcomes', async () => {
+    mocks.status.mockRejectedValueOnce(new Error('status failed'))
+    renderPanel()
+    expect((await screen.findByRole('alert')).textContent).toContain('Unable to load AI status.')
+    cleanup()
+
+    mocks.status.mockResolvedValue(statusFixture())
+    mocks.start.mockResolvedValue({
+      action: 'start',
+      results: [{ feature: 'ocr', outcome: 'failed', affectedJobs: 0, error: 'queue full' }],
+    })
+    mocks.cleanFeature.mockRejectedValue(new Error('active work blocks clean'))
+    renderPanel()
+    await screen.findByRole('cell', { name: '12' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start All AI Jobs' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('OCR: queue full')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clean OCR Data' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clean data' }))
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('alert')
+          .some((alert) => alert.textContent?.includes('active work blocks clean'))
+      ).toBe(true)
+    )
+  })
 })

@@ -15,6 +15,8 @@ use crate::routes::{render_json, render_message, CpuJson};
 
 const MIN_ACCESS_LEVEL: i32 = 1;
 const MAX_ACCESS_LEVEL: i32 = 2;
+const MIN_SHARE_EXPIRATION_DAYS: i32 = 1;
+const MAX_SHARE_EXPIRATION_DAYS: i32 = 3650;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -50,10 +52,12 @@ async fn create_share_link(
         return Err(AppError::BadRequest("Password cannot be empty".to_string()));
     }
 
-    if request.expires_in_days.is_some_and(|days| days <= 0) {
-        return Err(AppError::BadRequest(
-            "Expiration must be at least one day".to_string(),
-        ));
+    if request.expires_in_days.is_some_and(|days| {
+        !(MIN_SHARE_EXPIRATION_DAYS..=MAX_SHARE_EXPIRATION_DAYS).contains(&days)
+    }) {
+        return Err(AppError::BadRequest(format!(
+            "Expiration must be between {MIN_SHARE_EXPIRATION_DAYS} and {MAX_SHARE_EXPIRATION_DAYS} days"
+        )));
     }
 
     let password_hash = match request.password.as_deref() {
@@ -74,7 +78,13 @@ async fn create_share_link(
 
     let expires_at = request
         .expires_in_days
-        .map(|days| (Utc::now() + Duration::days(days as i64)).to_rfc3339());
+        .map(|days| {
+            Utc::now()
+                .checked_add_signed(Duration::days(i64::from(days)))
+                .map(|expires_at| expires_at.to_rfc3339())
+                .ok_or_else(|| AppError::BadRequest("Invalid expiration duration".to_string()))
+        })
+        .transpose()?;
 
     match state
         .executors

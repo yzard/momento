@@ -2389,6 +2389,179 @@ async fn journal_cleanup_may_finish_before_result_staging_cleanup() {
         .is_err());
 }
 
+#[tokio::test]
+async fn commit_llm_result_receipt_returns_changed_when_mark_submitted_crosses_prepare_and_commit()
+{
+    use momento_api::database::operations::{
+        CommitLlmResultReceipt, LlmResultReceiptOutcome, LlmResultReceiptPreparation,
+        PrepareLlmResultReceipt,
+    };
+    use momento_api::database::queries;
+
+    const JOB_ID: &str = "bb11223344556677889900aabbccddee";
+    const GROUP_ID: &str = "llm-result-race-test";
+
+    let pool = create_test_db();
+    let (executors, _directory) =
+        crate::test_utils::test_executor_handles_with_data_directory(pool.clone());
+    let media_id = create_test_media(&pool, "race-ack.jpg");
+    {
+        let conn = pool.get().expect("conn");
+        conn.execute(
+            "INSERT INTO llm_jobs (id, media_id, task, status, attempts) VALUES (?, ?, 'ocr', 'submitting', 0)",
+            rusqlite::params![JOB_ID, media_id],
+        )
+        .expect("insert submitting job");
+        conn.execute(
+            "INSERT INTO llm_job_inputs (job_id, sequence, input_kind, storage_root, file_path, filename, mime_type, byte_size, content_hash) VALUES (?, 0, 'image', 'originals', 'race.jpg', 'race.jpg', 'image/jpeg', 1, ?)",
+            rusqlite::params![JOB_ID, "0".repeat(64)],
+        )
+        .expect("insert job input");
+    }
+
+    // 1. Prepare receipt while job is still 'submitting' at state_version = 1.
+    let prepared = executors
+        .sqlite
+        .prepare_llm_result_receipt_durable(PrepareLlmResultReceipt {
+            job_id: JOB_ID.to_string(),
+            media_id,
+            task: "ocr".to_string(),
+            attempt: 1,
+        })
+        .await
+        .expect("prepare receipt");
+    let LlmResultReceiptPreparation::Ready { job_version, .. } = prepared else {
+        panic!("expected Ready, got {prepared:?}");
+    };
+    assert_eq!(job_version, 1);
+
+    // 2. Create receipt & advance journal group to files_committed (version 3).
+    let temporary_path = NormalizedStoragePath::parse("llm-result-race.tmp").expect("temp path");
+    let inbox_path = NormalizedStoragePath::parse("llm-result-race.records").expect("inbox path");
+    let reservation = match executors
+        .file_io
+        .reserve_journal_space(GROUP_ID.to_string(), 24 + 16 * 1024)
+        .expect("space reservation")
+    {
+        momento_api::io::space_budget::SpaceAdmission::Fits(r) => r,
+        other => panic!("expected Fits, got {other:?}"),
+    };
+    let plan = FileOperationPlan {
+        group_id: GROUP_ID.to_string(),
+        kind: "llm_result_receive".to_string(),
+        owner_kind: "llm_result".to_string(),
+        owner_id: JOB_ID.to_string(),
+        claim_token: None,
+        product_target: Some("llm_result_inbox".to_string()),
+        product_version: Some(1),
+        entries: vec![FileEntryPlan {
+            action: FileEntryAction::Publish,
+            storage_root: StorageRootId::Journal,
+            source_path: None,
+            temporary_path: Some(temporary_path.clone()),
+            destination_path: Some(inbox_path.clone()),
+            tombstone_path: None,
+            expected_size: Some(24),
+            expected_sha256: Some([0; 32]),
+            expected_version: None,
+        }],
+        claims: vec![
+            FilePathClaimPlan {
+                storage_root: StorageRootId::Journal,
+                path: temporary_path,
+                mode: PathClaimMode::Write,
+                scope: PathClaimScope::Exact,
+                role: "temporary".to_string(),
+                expected_version: None,
+            },
+            FilePathClaimPlan {
+                storage_root: StorageRootId::Journal,
+                path: inbox_path.clone(),
+                mode: PathClaimMode::Write,
+                scope: PathClaimScope::Exact,
+                role: "destination".to_string(),
+                expected_version: None,
+            },
+        ],
+        space_reservation: Some(JournalSpaceReservationPlan::new(reservation).expect("plan")),
+    };
+    let created = executors
+        .sqlite
+        .create_llm_result_receipt_durable(CreateLlmResultReceipt {
+            job_id: JOB_ID.to_string(),
+            attempt: 1,
+            expected_job_version: job_version,
+            media_id,
+            task: "ocr".to_string(),
+            result_status: "completed".to_string(),
+            model_type: Some("ocr".to_string()),
+            model_version: Some("test".to_string()),
+            encoding: RESULT_RECORDS_ENCODING.to_string(),
+            record_count: 1,
+            byte_size: 24,
+            content_hash: "0".repeat(64),
+            journal_group_id: GROUP_ID.to_string(),
+            inbox_path: inbox_path.relative_path().to_string(),
+            receive_token: "00000000-0000-0000-0000-000000000222".to_string(),
+            journal_plan: plan,
+        })
+        .await
+        .expect("create receipt");
+    assert_eq!(created, CreateLlmResultReceiptOutcome::Created);
+
+    // 3. MARK_SUBMITTED lands between prepare and commit, bumping state_version to 2.
+    {
+        let conn = pool.get().expect("conn");
+        conn.execute(
+            "UPDATE file_operation_groups SET state = 'files_committed', version = 3 WHERE id = ?",
+            [GROUP_ID],
+        )
+        .expect("advance journal group");
+        let updated = conn
+            .execute(
+                queries::ai::jobs::MARK_SUBMITTED,
+                rusqlite::params![JOB_ID, 1_i64],
+            )
+            .expect("mark submitted");
+        assert_eq!(updated, 1);
+    }
+
+    // 4. Commit with stale job_version on a live job must return Changed, NOT Ignored.
+    let outcome = executors
+        .sqlite
+        .commit_llm_result_receipt_durable(CommitLlmResultReceipt {
+            job_id: JOB_ID.to_string(),
+            attempt: 1,
+            expected_job_version: job_version,
+            journal_group_id: GROUP_ID.to_string(),
+            expected_group_version: 3,
+        })
+        .await
+        .expect("commit receipt");
+    assert_eq!(outcome, LlmResultReceiptOutcome::Changed);
+
+    // 5. Once the job becomes terminal, commit returns Ignored.
+    pool.get()
+        .expect("conn")
+        .execute(
+            "UPDATE llm_jobs SET status = 'cancelled' WHERE id = ?",
+            [JOB_ID],
+        )
+        .expect("cancel job");
+    let terminal_outcome = executors
+        .sqlite
+        .commit_llm_result_receipt_durable(CommitLlmResultReceipt {
+            job_id: JOB_ID.to_string(),
+            attempt: 1,
+            expected_job_version: job_version,
+            journal_group_id: GROUP_ID.to_string(),
+            expected_group_version: 3,
+        })
+        .await
+        .expect("commit terminal receipt");
+    assert_eq!(terminal_outcome, LlmResultReceiptOutcome::Ignored);
+}
+
 #[test]
 fn receipt_admission_deferral_is_logged_at_info() {
     let source = include_str!("../../../../src/backend/processor/ai/transport.rs");

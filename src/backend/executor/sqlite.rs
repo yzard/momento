@@ -3392,6 +3392,17 @@ impl SqliteExecutorHandle {
         }
     }
 
+    pub(crate) fn abandon_backup_chunk_eventually(
+        &self,
+        request: operations::AbandonBackupChunk,
+    ) -> Result<(), ExecutorError> {
+        let operation = SqliteOperation::AbandonBackupChunk(request);
+        let operation_name = operation.name();
+        let (reply, _response) = oneshot::channel();
+        self.ingress
+            .submit_sqlite_detached(SqliteCommand::new(operation, reply), operation_name)
+    }
+
     pub async fn create_import_job_request(
         &self,
         source: ImportSource,

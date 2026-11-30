@@ -8,6 +8,7 @@ import {
   aiApi,
   type AiActionResponse,
   type AiFeature,
+  type AiFeatureActionResult,
   type AiFeatureSchedule,
   type AiJobCounts,
   type AiStatusResponse,
@@ -60,6 +61,15 @@ export default function AiPanel() {
         </div>
       </div>
 
+      {statusQuery.isError && (
+        <div
+          role="alert"
+          className="mx-5 mt-5 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive sm:mx-8"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          Unable to load AI status.
+        </div>
+      )}
       <AiStatusTable status={statusQuery.data} loading={statusQuery.isLoading} />
       <AiControlTable status={statusQuery.data} />
     </section>
@@ -279,6 +289,17 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
           </tbody>
         </table>
       </div>
+      {cleanMutation.isError && (
+        <div
+          role="alert"
+          className="mt-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {cleanMutation.error instanceof Error && cleanMutation.error.message
+            ? cleanMutation.error.message
+            : 'Failed to clean AI data.'}
+        </div>
+      )}
       <AdminFailureLog title="AI failure log" entries={aiFailureLogEntries(status)} />
       {cleanRequest && (
         <ConfirmationDialog
@@ -289,7 +310,7 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
           destructive
           onConfirm={() =>
             cleanMutation.mutate(cleanRequest.action, {
-              onSuccess: () => setCleanRequest(null),
+              onSettled: () => setCleanRequest(null),
             })
           }
           onCancel={() => setCleanRequest(null)}
@@ -297,6 +318,29 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
       )}
     </div>
   )
+}
+
+const SUCCESS_ACTION_OUTCOMES = new Set([
+  'queued',
+  'noWork',
+  'cancelled',
+  'cancellationRequested',
+  'cleaned',
+  'idle',
+])
+
+function formatActionFailures(results: AiFeatureActionResult[]): string | null {
+  const failures = results.filter(
+    (result) => result.error !== null || !SUCCESS_ACTION_OUTCOMES.has(result.outcome)
+  )
+  if (failures.length === 0) return null
+  return failures
+    .map((result) => {
+      const label =
+        FEATURES.find((entry) => entry.feature === result.feature)?.label ?? result.feature
+      return `${label}: ${result.error ?? result.outcome}`
+    })
+    .join('; ')
 }
 
 function aiFailureLogEntries(status: AiStatusResponse | undefined): string[] {
@@ -316,12 +360,18 @@ function aiFailureLogEntries(status: AiStatusResponse | undefined): string[] {
 function useAiActionMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (action: () => Promise<AiActionResponse>) => action(),
-    onSuccess: () =>
-      void Promise.all([
+    mutationFn: async (action: () => Promise<AiActionResponse>) => {
+      const response = await action()
+      const failureMessage = formatActionFailures(response.results)
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.ai.all }),
         queryClient.invalidateQueries({ queryKey: queryKeys.duplicates.all }),
-      ]),
+      ])
+      if (failureMessage) {
+        throw new Error(failureMessage)
+      }
+      return response
+    },
   })
 }
 
@@ -367,16 +417,22 @@ function GlobalAiControls({
       {mutation.isError && (
         <span role="alert" className="flex items-center gap-1 text-xs text-destructive">
           <AlertCircle className="h-3.5 w-3.5" />
-          The all-jobs action failed.
+          {mutation.error instanceof Error && mutation.error.message
+            ? mutation.error.message
+            : 'The all-jobs action failed.'}
         </span>
       )}
     </div>
   )
 }
 
-function featureRowStatus(invalidFields: boolean, actionFailed: boolean, running: boolean): string {
+function featureRowStatus(
+  invalidFields: boolean,
+  actionError: string | null,
+  running: boolean
+): string {
   if (invalidFields) return 'Invalid cron values'
-  if (actionFailed) return 'Action failed'
+  if (actionError) return actionError
   if (running) return 'Active work'
   return 'Idle'
 }
@@ -542,9 +598,15 @@ function FeatureControlRow({
   const actionMutation = useAiActionMutation()
   const featureSchedule = useFeatureSchedule(schedule, label)
   const invalidFields = Boolean(schedule) && !featureSchedule.fieldsValid
-  const actionFailed = actionMutation.isError || featureSchedule.mutation.isError
-  const hasError = actionFailed || invalidFields
-  const rowStatus = featureRowStatus(invalidFields, actionFailed, running)
+  const actionError = actionMutation.isError
+    ? actionMutation.error instanceof Error && actionMutation.error.message
+      ? actionMutation.error.message
+      : 'Action failed'
+    : featureSchedule.mutation.isError
+      ? 'Action failed'
+      : null
+  const hasError = actionError !== null || invalidFields
+  const rowStatus = featureRowStatus(invalidFields, actionError, running)
 
   return (
     <tr className="bg-card align-middle">

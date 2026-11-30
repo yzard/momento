@@ -496,6 +496,7 @@ pub struct ServiceManager {
     config: Arc<Config>,
     runtimes: RuntimeCatalog,
     active: Option<ActiveService>,
+    active_provider: tokio::sync::watch::Sender<&'static str>,
 }
 
 impl ServiceManager {
@@ -504,11 +505,21 @@ impl ServiceManager {
     }
 
     pub fn with_runtime_catalog(config: Arc<Config>, runtimes: RuntimeCatalog) -> Self {
+        let (active_provider, _) = tokio::sync::watch::channel("on-demand");
         Self {
             config,
             runtimes,
             active: None,
+            active_provider,
         }
+    }
+
+    pub fn active_provider_watcher(&self) -> tokio::sync::watch::Receiver<&'static str> {
+        self.active_provider.subscribe()
+    }
+
+    fn publish_active_provider(&self) {
+        let _ = self.active_provider.send(self.active_name());
     }
 
     pub fn active_name(&self) -> &'static str {
@@ -542,6 +553,7 @@ impl ServiceManager {
             }
         }
         if let Some(active) = self.active.take() {
+            self.publish_active_provider();
             active.shutdown().await?;
         }
 
@@ -580,6 +592,7 @@ impl ServiceManager {
             }
         };
         self.active = Some(active);
+        self.publish_active_provider();
         Ok(())
     }
 
@@ -587,6 +600,7 @@ impl ServiceManager {
         let Some(active) = self.active.take() else {
             return Ok(());
         };
+        self.publish_active_provider();
         active.shutdown().await
     }
 }

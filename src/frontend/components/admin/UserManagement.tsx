@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { AlertCircle } from 'lucide-react'
 
 import { adminApi } from '../../api/admin'
 import type { User } from '../../api/auth'
 import { useAuth } from '../../hooks/useAuth'
+import { queryKeys } from '../../lib/queryKeys'
 import ConfirmationDialog from '../common/ConfirmationDialog'
 
 interface NewUser {
@@ -26,23 +28,17 @@ function validateNewUser(user: NewUser): Record<string, string> {
 }
 
 function useManagedUsers(currentUserId: number | undefined) {
-  const [users, setUsers] = useState<User[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
   const [busyUserIds, setBusyUserIds] = useState<Set<number>>(new Set())
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const usersQuery = useQuery({
+    queryKey: queryKeys.admin.users,
+    queryFn: adminApi.listUsers,
+  })
   const loadUsers = useCallback(async () => {
-    try {
-      setUsers(await adminApi.listUsers())
-      setActionError(null)
-    } catch {
-      setActionError('Could not load users.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-  useEffect(() => {
-    void loadUsers()
-  }, [loadUsers])
+    setMutationError(null)
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.users })
+  }, [queryClient])
 
   const updateUser = async (user: User, update: { role?: User['role']; isActive?: boolean }) => {
     if (busyUserIds.has(user.id)) return
@@ -51,7 +47,7 @@ function useManagedUsers(currentUserId: number | undefined) {
       await adminApi.updateUser({ userId: user.id, ...update })
       await loadUsers()
     } catch {
-      setActionError('Could not update the user.')
+      setMutationError('Could not update the user.')
     } finally {
       setBusyUserIds((current) => {
         const next = new Set(current)
@@ -78,7 +74,7 @@ function useManagedUsers(currentUserId: number | undefined) {
       await adminApi.deleteUser(user.id)
       await loadUsers()
     } catch {
-      setActionError('Could not delete the user.')
+      setMutationError('Could not delete the user.')
     } finally {
       setBusyUserIds((current) => {
         const next = new Set(current)
@@ -88,10 +84,10 @@ function useManagedUsers(currentUserId: number | undefined) {
     }
   }
   return {
-    users,
-    isLoading,
+    users: usersQuery.data ?? [],
+    isLoading: usersQuery.isLoading,
     busyUserIds,
-    actionError,
+    actionError: mutationError ?? (usersQuery.isError ? 'Could not load users.' : null),
     loadUsers,
     toggleActive,
     changeRole,

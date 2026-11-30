@@ -4,6 +4,11 @@ import android.Manifest
 import io.github.yzard.momento.core.model.BackupState
 import io.github.yzard.momento.core.model.BackupCapabilities
 import io.github.yzard.momento.core.model.BackupUploadResponse
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +116,33 @@ class BackupTest {
         assertEquals("momento_backup_periodic", PERIODIC_BACKUP_WORK_NAME)
         assertEquals("momento_backup", LEGACY_BACKUP_WORK_NAME)
         assertFalse(IMMEDIATE_BACKUP_WORK_NAME == PERIODIC_BACKUP_WORK_NAME)
+    }
+
+    @Test fun backupWorkLockSerializesConcurrentOperations() = runBlocking {
+        val events = mutableListOf<String>()
+        val firstEntered = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        val first = async {
+            BackupWorkLock.mutex.withLock {
+                events.add("first-start")
+                firstEntered.complete(Unit)
+                releaseFirst.await()
+                events.add("first-end")
+            }
+        }
+        firstEntered.await()
+        val second = async {
+            BackupWorkLock.mutex.withLock {
+                events.add("second-start")
+                events.add("second-end")
+            }
+        }
+        delay(25)
+        assertEquals(listOf("first-start"), events)
+        releaseFirst.complete(Unit)
+        first.await()
+        second.await()
+        assertEquals(listOf("first-start", "first-end", "second-start", "second-end"), events)
     }
 
     @Test fun requestsAndroid14SelectedMediaPermissionAlongsideMediaTypes() {

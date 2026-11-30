@@ -218,6 +218,7 @@ SELECT media.id
 pub const RECOVER_QUEUED_ASSET: &str = "UPDATE backup_assets SET status = 'queued', updated_at = datetime('now') WHERE id = ? AND status = 'processing'";
 pub const RECOVER_QUEUED_SESSION: &str = "UPDATE backup_upload_sessions SET status = 'queued', updated_at = datetime('now') WHERE asset_id = ? AND status = 'processing'";
 pub const RECOVER_WRITING_SESSIONS: &str = "UPDATE backup_upload_sessions SET status = 'uploading', updated_at = datetime('now') WHERE status = 'writing'";
+pub const RECOVER_STALE_WRITING_SESSIONS: &str = "UPDATE backup_upload_sessions SET status = 'uploading', updated_at = datetime('now') WHERE status = 'writing' AND updated_at <= datetime('now', '-10 minutes')";
 pub const SELECT_RESUMABLE_FILES_PAGE: &str = r#"
 SELECT backup_assets.id
      , backup_assets.staged_path
@@ -234,5 +235,6 @@ pub const FAIL_MISSING_STAGED_SESSION: &str = "UPDATE backup_upload_sessions SET
 pub const EXPIRE_SESSIONS: &str = "UPDATE backup_upload_sessions SET status = 'expired', updated_at = datetime('now') WHERE status = 'uploading' AND expires_at <= datetime('now')";
 pub const EXPIRE_ASSETS: &str = "UPDATE backup_assets SET status = 'expired', updated_at = datetime('now') WHERE id IN (SELECT asset_id FROM backup_upload_sessions WHERE status = 'expired') AND status = 'uploading'";
 pub const SELECT_NEXT_EXPIRATION_SECONDS: &str = "SELECT CAST((julianday(MIN(expires_at)) - julianday('now')) * 86400 AS INTEGER) + 1 FROM backup_upload_sessions WHERE status = 'uploading'";
+pub const SELECT_NEXT_STALE_WRITING_SECONDS: &str = "SELECT CAST((julianday(MIN(datetime(updated_at, '+10 minutes'))) - julianday('now')) * 86400 AS INTEGER) + 1 FROM backup_upload_sessions WHERE status = 'writing'";
 
 pub const RETIRE_CLIENT_ASSET: &str = "UPDATE backup_assets SET client_asset_id = client_asset_id || '#' || ? WHERE user_id = ? AND device_id = ? AND client_asset_id = ? AND status IN ('cancelled', 'expired', 'failed', 'completed')";

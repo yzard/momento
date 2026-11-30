@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +13,17 @@ vi.mock('../../../../src/frontend/api/import', () => ({
 }))
 
 import ImportPanel from '../../../../src/frontend/components/admin/ImportPanel'
+
+function renderImportPanel() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ImportPanel />
+    </QueryClientProvider>
+  )
+}
 
 describe('ImportPanel', () => {
   beforeEach(() => {
@@ -34,7 +46,7 @@ describe('ImportPanel', () => {
   afterEach(cleanup)
 
   it('always shows local import metrics and starts one import action', async () => {
-    render(<ImportPanel />)
+    renderImportPanel()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Start import' }))
 
@@ -60,7 +72,7 @@ describe('ImportPanel', () => {
       completedAt: null,
       errors: [],
     })
-    render(<ImportPanel />)
+    renderImportPanel()
 
     const importButton = await screen.findByRole('button', {
       name: 'Importing...',
@@ -84,10 +96,12 @@ describe('ImportPanel', () => {
       completedAt: null,
       errors: ['first complete failure', 'second complete failure'],
     })
-    render(<ImportPanel />)
+    renderImportPanel()
 
-    expect(
-      ((await screen.findByLabelText('Import failure log')) as HTMLTextAreaElement).value
-    ).toBe('first complete failure\nsecond complete failure')
+    await waitFor(() =>
+      expect((screen.getByLabelText('Import failure log') as HTMLTextAreaElement).value).toBe(
+        'first complete failure\nsecond complete failure'
+      )
+    )
   })
 })

@@ -40,6 +40,9 @@ const MAX_PENDING_CONTROLS: usize = 16;
 const ADMISSION_TIMEOUT: Duration = Duration::from_secs(300);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
 const HEARTBEAT_EXPIRY: Duration = Duration::from_secs(90);
+const RESULT_DEFER_RETRY_AFTER_MS: u64 = 1_000;
+const STALE_CORRELATION_RETENTION: Duration = Duration::from_secs(300);
+const MAX_STALE_CORRELATIONS: usize = 256;
 const WEBSOCKET_PATH: &str = "/api/v1/llm/connect";
 
 pub struct PreparedSubmissionInput {
@@ -139,6 +142,9 @@ struct TransportState {
     submissions: HashMap<String, SubmissionSession>,
     submission_order: VecDeque<String>,
     cancellations: HashMap<String, oneshot::Sender<Result<CancelJobsResponse, String>>>,
+    expired_submissions: HashMap<String, Instant>,
+    expired_checks: HashMap<String, Instant>,
+    expired_cancellations: HashMap<String, Instant>,
     results: HashMap<String, InboundResultSession>,
     pending_controls: VecDeque<Message>,
 }
@@ -152,9 +158,36 @@ impl TransportState {
             submissions: HashMap::new(),
             submission_order: VecDeque::new(),
             cancellations: HashMap::new(),
+            expired_submissions: HashMap::new(),
+            expired_checks: HashMap::new(),
+            expired_cancellations: HashMap::new(),
             results: HashMap::new(),
             pending_controls: VecDeque::new(),
         }
+    }
+
+    fn record_expired(map: &mut HashMap<String, Instant>, key: String) {
+        let now = Instant::now();
+        map.retain(|_, deadline| *deadline > now);
+        if map.len() >= MAX_STALE_CORRELATIONS {
+            if let Some(oldest) = map
+                .iter()
+                .min_by_key(|(_, deadline)| **deadline)
+                .map(|(k, _)| k.clone())
+            {
+                map.remove(&oldest);
+            }
+        }
+        map.insert(key, now + STALE_CORRELATION_RETENTION);
+    }
+
+    fn prune_expired(&mut self) {
+        let now = Instant::now();
+        self.expired_submissions
+            .retain(|_, deadline| *deadline > now);
+        self.expired_checks.retain(|_, deadline| *deadline > now);
+        self.expired_cancellations
+            .retain(|_, deadline| *deadline > now);
     }
 }
 
@@ -354,8 +387,32 @@ async fn run_transport<Stream>(
     let mut prefer_submission = false;
 
     loop {
-        expire_submission_waits(&mut state.submissions, &mut state.submission_order);
-        state.checks.retain(|_, reply| !reply.is_closed());
+        state.prune_expired();
+        expire_submission_waits(
+            &mut state.submissions,
+            &mut state.submission_order,
+            &mut state.expired_submissions,
+        );
+        let closed_checks = state
+            .checks
+            .iter()
+            .filter(|(_, reply)| reply.is_closed())
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>();
+        for id in closed_checks {
+            state.checks.remove(&id);
+            TransportState::record_expired(&mut state.expired_checks, id);
+        }
+        let closed_cancellations = state
+            .cancellations
+            .iter()
+            .filter(|(_, reply)| reply.is_closed())
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>();
+        for id in closed_cancellations {
+            state.cancellations.remove(&id);
+            TransportState::record_expired(&mut state.expired_cancellations, id);
+        }
         let expired = state
             .results
             .iter()
@@ -450,6 +507,7 @@ async fn run_transport<Stream>(
                     next_submission_message(
                         &mut state.submissions,
                         &mut state.submission_order,
+                        &mut state.expired_submissions,
                     ).await
                 } else {
                     Ok(state.pending_controls.pop_front())
@@ -457,9 +515,16 @@ async fn run_transport<Stream>(
                 prefer_submission = !send_submission;
                 match next {
                     Ok(Some(message)) => {
-                        if let Err(error) = sink.send(message).await {
-                            failure = Some(format!("LLM WebSocket write failed: {error}"));
-                            break;
+                        match tokio::time::timeout(HEARTBEAT_EXPIRY, sink.send(message)).await {
+                            Ok(Ok(())) => {}
+                            Ok(Err(error)) => {
+                                failure = Some(format!("LLM WebSocket write failed: {error}"));
+                                break;
+                            }
+                            Err(_) => {
+                                failure = Some("LLM WebSocket write timed out".to_string());
+                                break;
+                            }
                         }
                     }
                     Ok(None) => {}
@@ -595,6 +660,7 @@ fn has_sendable_submission(submissions: &HashMap<String, SubmissionSession>) -> 
 async fn next_submission_message(
     submissions: &mut HashMap<String, SubmissionSession>,
     submission_order: &mut VecDeque<String>,
+    expired_submissions: &mut HashMap<String, Instant>,
 ) -> Result<Option<Message>, String> {
     let attempts = submission_order.len();
     for _ in 0..attempts {
@@ -622,21 +688,54 @@ async fn next_submission_message(
                     .session
                     .take()
                     .ok_or_else(|| "submission input file session is unavailable".to_string())?;
-                let (file_session, bytes) = input
+                let (file_session, bytes) = match input
                     .file_io
                     .read_storage_session_durable(file_session, MAX_BINARY_CHUNK_BYTES)
                     .await
-                    .map_err(|error| error.to_string())?;
+                {
+                    Ok(read) => read,
+                    Err(error) => {
+                        tracing::warn!(
+                            job_id,
+                            error = %error,
+                            "retryably failing LLM submission after storage read error"
+                        );
+                        fail_retryable_submission(
+                            &job_id,
+                            error.to_string(),
+                            submissions,
+                            submission_order,
+                            expired_submissions,
+                        )
+                        .await;
+                        continue;
+                    }
+                };
                 input.session = Some(file_session);
                 if bytes.is_empty() {
                     let file_session = input.session.take().ok_or_else(|| {
                         "submission input file session is unavailable".to_string()
                     })?;
-                    input
+                    if let Err(error) = input
                         .file_io
                         .close_storage_session_durable(file_session)
                         .await
-                        .map_err(|error| error.to_string())?;
+                    {
+                        tracing::warn!(
+                            job_id,
+                            error = %error,
+                            "retryably failing LLM submission after storage close error"
+                        );
+                        fail_retryable_submission(
+                            &job_id,
+                            error.to_string(),
+                            submissions,
+                            submission_order,
+                            expired_submissions,
+                        )
+                        .await;
+                        continue;
+                    }
                     session.phase = SubmissionPhase::InputFinishedPending { input_index };
                     None
                 } else {
@@ -679,6 +778,31 @@ async fn next_submission_message(
         }
     }
     Ok(None)
+}
+
+async fn fail_retryable_submission(
+    job_id: &str,
+    error: String,
+    submissions: &mut HashMap<String, SubmissionSession>,
+    submission_order: &mut VecDeque<String>,
+    expired_submissions: &mut HashMap<String, Instant>,
+) {
+    submission_order.retain(|active| active != job_id);
+    TransportState::record_expired(expired_submissions, job_id.to_string());
+    if let Some(session) = submissions.remove(job_id) {
+        for mut input in session.inputs {
+            if let Some(file_session) = input.session.take() {
+                let _ = input
+                    .file_io
+                    .close_storage_session_durable(file_session)
+                    .await;
+            }
+        }
+        let _ = session.reply.send(Ok(SubmissionOutcome::Rejected {
+            retryable: true,
+            error,
+        }));
+    }
 }
 
 async fn handle_inbound_message(
@@ -726,9 +850,18 @@ async fn handle_service_message(
             request_id,
             missing_job_ids,
         } => {
-            let reply = state.checks.remove(&request_id).ok_or_else(|| {
-                "job reconciliation response references an inactive request".to_string()
-            })?;
+            let Some(reply) = state.checks.remove(&request_id) else {
+                if state.expired_checks.contains_key(&request_id) {
+                    tracing::warn!(
+                        request_id,
+                        "ignoring stale job reconciliation response for closed request"
+                    );
+                    return Ok(());
+                }
+                return Err(
+                    "job reconciliation response references an inactive request".to_string()
+                );
+            };
             let _ = reply.send(Ok(missing_job_ids));
         }
         ServiceControlMessage::SubmissionReady {
@@ -736,10 +869,17 @@ async fn handle_service_message(
             attempt,
             required_input_sequences,
         } => {
-            let session = state
-                .submissions
-                .get_mut(&job_id)
-                .ok_or_else(|| "submissionReady references an inactive job".to_string())?;
+            let Some(session) = state.submissions.get_mut(&job_id) else {
+                if state.expired_submissions.contains_key(&job_id) {
+                    tracing::warn!(
+                        job_id,
+                        attempt,
+                        "ignoring stale submissionReady for expired job"
+                    );
+                    return Ok(());
+                }
+                return Err("submissionReady references an inactive job".to_string());
+            };
             if session.manifest.attempt != attempt
                 || !matches!(session.phase, SubmissionPhase::WaitingReady { .. })
             {
@@ -769,11 +909,18 @@ async fn handle_service_message(
                     .session
                     .take()
                     .ok_or_else(|| "submission input file session is unavailable".to_string())?;
-                input
+                if let Err(error) = input
                     .file_io
                     .close_storage_session_durable(file_session)
                     .await
-                    .map_err(|error| error.to_string())?;
+                {
+                    tracing::warn!(
+                        job_id,
+                        sequence = input.sequence,
+                        error = %error,
+                        "failed to close skipped submission input session; continuing"
+                    );
+                }
             }
             session.inputs = required_inputs;
             session.phase = if session.inputs.is_empty() {
@@ -787,10 +934,17 @@ async fn handle_service_message(
             attempt,
             status,
         } => {
-            let session = state
-                .submissions
-                .remove(&job_id)
-                .ok_or_else(|| "submissionAcknowledged references an inactive job".to_string())?;
+            let Some(session) = state.submissions.remove(&job_id) else {
+                if state.expired_submissions.contains_key(&job_id) {
+                    tracing::warn!(
+                        job_id,
+                        attempt,
+                        "ignoring stale submissionAcknowledged for expired job"
+                    );
+                    return Ok(());
+                }
+                return Err("submissionAcknowledged references an inactive job".to_string());
+            };
             state.submission_order.retain(|active| active != &job_id);
             if session.manifest.attempt != attempt
                 || !matches!(
@@ -816,10 +970,17 @@ async fn handle_service_message(
             available_bytes,
             retry_after_ms,
         } => {
-            let session = state
-                .submissions
-                .remove(&job_id)
-                .ok_or_else(|| "submissionDeferred references an inactive job".to_string())?;
+            let Some(session) = state.submissions.remove(&job_id) else {
+                if state.expired_submissions.contains_key(&job_id) {
+                    tracing::warn!(
+                        job_id,
+                        attempt,
+                        "ignoring stale submissionDeferred for expired job"
+                    );
+                    return Ok(());
+                }
+                return Err("submissionDeferred references an inactive job".to_string());
+            };
             state.submission_order.retain(|active| active != &job_id);
             if session.manifest.attempt != attempt
                 || !matches!(session.phase, SubmissionPhase::WaitingReady { .. })
@@ -844,10 +1005,17 @@ async fn handle_service_message(
             retryable,
             error,
         } => {
-            let session = state
-                .submissions
-                .remove(&job_id)
-                .ok_or_else(|| "submissionRejected references an inactive job".to_string())?;
+            let Some(session) = state.submissions.remove(&job_id) else {
+                if state.expired_submissions.contains_key(&job_id) {
+                    tracing::warn!(
+                        job_id,
+                        attempt,
+                        "ignoring stale submissionRejected for expired job"
+                    );
+                    return Ok(());
+                }
+                return Err("submissionRejected references an inactive job".to_string());
+            };
             state.submission_order.retain(|active| active != &job_id);
             if session.manifest.attempt != attempt {
                 let _ = session
@@ -863,17 +1031,33 @@ async fn handle_service_message(
             request_id,
             response,
         } => {
-            let reply = state.cancellations.remove(&request_id).ok_or_else(|| {
-                "cancellation acknowledgement references an inactive request".to_string()
-            })?;
+            let Some(reply) = state.cancellations.remove(&request_id) else {
+                if state.expired_cancellations.contains_key(&request_id) {
+                    tracing::warn!(
+                        request_id,
+                        "ignoring stale cancellation acknowledgement for closed request"
+                    );
+                    return Ok(());
+                }
+                return Err(
+                    "cancellation acknowledgement references an inactive request".to_string(),
+                );
+            };
             let _ = reply.send(Ok(response));
         }
         ServiceControlMessage::CancellationRejected {
             request_id, error, ..
         } => {
-            let reply = state.cancellations.remove(&request_id).ok_or_else(|| {
-                "cancellation rejection references an inactive request".to_string()
-            })?;
+            let Some(reply) = state.cancellations.remove(&request_id) else {
+                if state.expired_cancellations.contains_key(&request_id) {
+                    tracing::warn!(
+                        request_id,
+                        "ignoring stale cancellation rejection for closed request"
+                    );
+                    return Ok(());
+                }
+                return Err("cancellation rejection references an inactive request".to_string());
+            };
             let _ = reply.send(Err(error));
         }
         ServiceControlMessage::ResultStart { manifest } => {
@@ -882,13 +1066,10 @@ async fn handle_service_message(
                 || state.results.len() + state.finishing_results.len()
                     >= scheduler.durable_capacity()
             {
-                return queue_result_control(
+                return queue_result_deferred(
                     &mut state.pending_controls,
-                    ClientControlMessage::ResultReceiptDeferred {
-                        job_id: manifest.job_id,
-                        attempt: manifest.attempt,
-                        retry_after_ms: 1_000,
-                    },
+                    manifest.job_id,
+                    manifest.attempt,
                 );
             }
             schedule_result_operation(
@@ -901,14 +1082,7 @@ async fn handle_service_message(
         }
         ServiceControlMessage::ResultFinished { job_id, attempt } => {
             if !state.results.contains_key(&job_id) {
-                return queue_result_control(
-                    &mut state.pending_controls,
-                    ClientControlMessage::ResultReceiptDeferred {
-                        job_id,
-                        attempt,
-                        retry_after_ms: 1_000,
-                    },
-                );
+                return queue_result_deferred(&mut state.pending_controls, job_id, attempt);
             }
             schedule_result_operation(
                 ResultOperation::Finish { job_id, attempt },
@@ -1009,18 +1183,15 @@ async fn start_result_receipt(
     let attempt = manifest.attempt;
     if let Err(error) = manifest.validate() {
         if momento_common::llm::is_valid_job_id(&job_id) && attempt > 0 {
-            return finish_invalid_result(
+            return finish_invalid_start(
                 job_id,
                 attempt,
                 None,
                 error,
-                ResultFailureContext {
-                    pending_controls,
-                    sqlite,
-                    journal: None,
-                    file_io,
-                    scheduler,
-                },
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
             )
             .await;
         }
@@ -1034,14 +1205,7 @@ async fn start_result_receipt(
         );
     }
     if results.contains_key(&job_id) {
-        return queue_result_control(
-            pending_controls,
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id,
-                attempt,
-                retry_after_ms: 1_000,
-            },
-        );
+        return queue_result_deferred(pending_controls, job_id, attempt);
     }
     let (job_version, prepared_inputs) = match sqlite
         .prepare_llm_result_receipt_durable(PrepareLlmResultReceipt {
@@ -1074,30 +1238,20 @@ async fn start_result_receipt(
             );
         }
         Err(error) => {
-            return queue_result_control(
-                pending_controls,
-                ClientControlMessage::ResultReceiptDeferred {
-                    job_id,
-                    attempt,
-                    retry_after_ms: 1_000,
-                },
-            )
-            .map_err(|queue_error| format!("{queue_error}; SQLite error: {error}"));
+            return queue_result_deferred(pending_controls, job_id, attempt)
+                .map_err(|queue_error| format!("{queue_error}; SQLite error: {error}"));
         }
     };
     if prepared_inputs.is_empty() {
-        return finish_invalid_result(
+        return finish_invalid_start(
             job_id,
             attempt,
             Some(job_version),
             "active result job has no retained input correlation".to_string(),
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: None,
-                file_io,
-                scheduler,
-            },
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
@@ -1115,18 +1269,15 @@ async fn start_result_receipt(
     let correlations = match correlations {
         Ok(correlations) => correlations,
         Err(error) => {
-            return finish_invalid_result(
+            return finish_invalid_start(
                 job_id,
                 attempt,
                 Some(job_version),
                 error,
-                ResultFailureContext {
-                    pending_controls,
-                    sqlite,
-                    journal: None,
-                    file_io,
-                    scheduler,
-                },
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
             )
             .await;
         }
@@ -1140,18 +1291,15 @@ async fn start_result_receipt(
     ) {
         Ok(collector) => collector,
         Err(error) => {
-            return finish_invalid_result(
+            return finish_invalid_start(
                 job_id,
                 attempt,
                 Some(job_version),
                 error,
-                ResultFailureContext {
-                    pending_controls,
-                    sqlite,
-                    journal: None,
-                    file_io,
-                    scheduler,
-                },
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
             )
             .await;
         }
@@ -1167,28 +1315,18 @@ async fn start_result_receipt(
             }
             Err(PrepareResultJournalError::Transient(error)) => {
                 tracing::warn!(job_id, error, "deferring LLM result Journal admission");
-                return queue_result_control(
-                    pending_controls,
-                    ClientControlMessage::ResultReceiptDeferred {
-                        job_id,
-                        attempt,
-                        retry_after_ms: 1_000,
-                    },
-                );
+                return queue_result_deferred(pending_controls, job_id, attempt);
             }
             Err(PrepareResultJournalError::Permanent(error)) => {
-                return finish_invalid_result(
+                return finish_invalid_start(
                     job_id,
                     attempt,
                     Some(job_version),
                     error,
-                    ResultFailureContext {
-                        pending_controls,
-                        sqlite,
-                        journal: None,
-                        file_io,
-                        scheduler,
-                    },
+                    pending_controls,
+                    sqlite,
+                    file_io,
+                    scheduler,
                 )
                 .await;
             }
@@ -1374,18 +1512,14 @@ async fn handle_result_chunk(
         let session = results
             .remove(&job_id)
             .ok_or_else(|| "result receipt disappeared".to_string())?;
-        return finish_invalid_result(
+        return finish_invalid_session(
+            session,
             job_id,
-            session.manifest.attempt,
-            Some(session.job_version),
             "result chunk offset or size is invalid".to_string(),
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: Some((session.journal_group_id, session.file_session)),
-                file_io,
-                scheduler,
-            },
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
@@ -1399,18 +1533,14 @@ async fn handle_result_chunk(
         let session = results
             .remove(&job_id)
             .ok_or_else(|| "result receipt disappeared".to_string())?;
-        return finish_invalid_result(
+        return finish_invalid_session(
+            session,
             job_id,
-            session.manifest.attempt,
-            Some(session.job_version),
             error,
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: Some((session.journal_group_id, session.file_session)),
-                file_io,
-                scheduler,
-            },
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
@@ -1428,23 +1558,18 @@ async fn handle_result_chunk(
             let session = results
                 .remove(&job_id)
                 .ok_or_else(|| "result receipt disappeared".to_string())?;
-            handoff_result_journal_rollback(
+            return defer_journal_failure(
+                &job_id,
+                session.manifest.attempt,
                 &session.journal_group_id,
                 1,
+                &format!("result Journal write failed: {error}"),
+                pending_controls,
                 sqlite,
                 file_io,
                 scheduler,
             )
             .await;
-            tracing::warn!(job_id, error = %error, "deferring failed result Journal write");
-            return queue_result_control(
-                pending_controls,
-                ClientControlMessage::ResultReceiptDeferred {
-                    job_id,
-                    attempt: session.manifest.attempt,
-                    retry_after_ms: 1_000,
-                },
-            );
         }
     };
     if written != chunk.payload.len() {
@@ -1454,18 +1579,14 @@ async fn handle_result_chunk(
         let _ = file_io
             .abort_storage_session_durable(returned_session)
             .await;
-        return finish_invalid_result(
+        return finish_invalid_session(
+            session,
             job_id,
-            session.manifest.attempt,
-            Some(session.job_version),
             "result Journal write was incomplete".to_string(),
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: Some((session.journal_group_id, session.file_session)),
-                file_io,
-                scheduler,
-            },
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
@@ -1491,73 +1612,73 @@ async fn finish_result_receipt(
     file_io: &FileIoExecutorHandle,
     scheduler: &SchedulerHandle,
 ) -> Result<(), String> {
-    let Some(mut session) = results.remove(job_id) else {
-        return queue_result_control(
-            pending_controls,
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id: job_id.to_string(),
-                attempt,
-                retry_after_ms: 1_000,
-            },
-        );
+    let Some(session) = results.remove(job_id) else {
+        return queue_result_deferred(pending_controls, job_id, attempt);
     };
-    let expected_hash = session.manifest.content_hash.clone();
-    if session.manifest.attempt != attempt
-        || session.received_bytes != session.manifest.byte_size
-        || format!("{:x}", session.hasher.clone().finalize()) != expected_hash
+    let InboundResultSession {
+        manifest,
+        job_version,
+        decoder,
+        collector,
+        hasher,
+        received_bytes,
+        journal_group_id,
+        mut file_session,
+        ..
+    } = session;
+    let expected_hash = manifest.content_hash.clone();
+    if manifest.attempt != attempt
+        || received_bytes != manifest.byte_size
+        || format!("{:x}", hasher.finalize()) != expected_hash
     {
-        return finish_invalid_result(
+        return finish_invalid_journal(
             job_id.to_string(),
-            session.manifest.attempt,
-            Some(session.job_version),
+            manifest.attempt,
+            job_version,
             "result completion does not match its manifest".to_string(),
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: Some((session.journal_group_id, session.file_session)),
-                file_io,
-                scheduler,
-            },
+            journal_group_id,
+            file_session,
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
-    if let Err(error) = session.decoder.finish() {
-        return finish_invalid_result(
+    if let Err(error) = decoder.finish() {
+        return finish_invalid_journal(
             job_id.to_string(),
             attempt,
-            Some(session.job_version),
+            job_version,
             error,
-            ResultFailureContext {
-                pending_controls,
-                sqlite,
-                journal: Some((session.journal_group_id, session.file_session)),
-                file_io,
-                scheduler,
-            },
+            journal_group_id,
+            file_session,
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
         )
         .await;
     }
-    let collected = match session.collector.finish() {
+    let collected = match collector.finish() {
         Ok(collected) => collected,
         Err(error) => {
-            return finish_invalid_result(
+            return finish_invalid_journal(
                 job_id.to_string(),
                 attempt,
-                Some(session.job_version),
+                job_version,
                 error,
-                ResultFailureContext {
-                    pending_controls,
-                    sqlite,
-                    journal: Some((session.journal_group_id, session.file_session)),
-                    file_io,
-                    scheduler,
-                },
+                journal_group_id,
+                file_session,
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
             )
             .await;
         }
     };
-    let file_session = session
-        .file_session
+    let file_session = file_session
         .take()
         .ok_or_else(|| "result Journal session is unavailable".to_string())?;
     // Runs independently from socket credits/heartbeats. Wait for capacity
@@ -1584,85 +1705,176 @@ async fn finish_result_receipt(
             if let Err(abort_error) = file_io.abort_storage_session_durable(file_session).await {
                 tracing::warn!(job_id, error = %abort_error, "result receive temporary cleanup deferred to Journal recovery");
             }
-            handoff_result_journal_rollback(
-                &session.journal_group_id,
+            handoff_result_journal_rollback(&journal_group_id, 1, sqlite, file_io, scheduler).await;
+            tracing::info!(
+                job_id,
+                media_id = manifest.media_id,
+                error,
+                "deferring LLM result receipt before publication"
+            );
+            return queue_result_deferred(pending_controls, job_id, attempt);
+        }
+    };
+    if let Err(error) = file_io.commit_storage_session_durable(file_session).await {
+        return defer_journal_failure(
+            job_id,
+            attempt,
+            &journal_group_id,
+            1,
+            &format!("result Journal sync failed: {error}"),
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
+        )
+        .await;
+    }
+    // The synced receipt is now owned by the bounded publication window and
+    // executor FIFOs; waiting for SQLite must not occupy application capacity.
+    drop(admission);
+    let ticket = match file_io.reserve_journal_mutation(&journal_group_id, 2) {
+        Ok(ticket) => ticket,
+        Err(error) => {
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
                 1,
+                &format!("result Journal mutation reservation failed: {error}"),
+                pending_controls,
                 sqlite,
                 file_io,
                 scheduler,
             )
             .await;
-            tracing::info!(
-                job_id,
-                media_id = session.manifest.media_id,
-                error,
-                "deferring LLM result receipt before publication"
-            );
-            return queue_result_control(
-                pending_controls,
-                ClientControlMessage::ResultReceiptDeferred {
-                    job_id: job_id.to_string(),
-                    attempt,
-                    retry_after_ms: 1_000,
-                },
-            );
         }
     };
-    if let Err(error) = file_io.commit_storage_session_durable(file_session).await {
-        handoff_result_journal_rollback(&session.journal_group_id, 1, sqlite, file_io, scheduler)
-            .await;
-        tracing::warn!(job_id, error = %error, "deferring result Journal sync failure");
-        return queue_result_control(
-            pending_controls,
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id: job_id.to_string(),
-                attempt,
-                retry_after_ms: 1_000,
-            },
-        );
-    }
-    // The synced receipt is now owned by the bounded publication window and
-    // executor FIFOs; waiting for SQLite must not occupy application capacity.
-    drop(admission);
-    let ticket = file_io
-        .reserve_journal_mutation(&session.journal_group_id, 2)
-        .map_err(|error| error.to_string())?;
-    let grant = sqlite
+    let grant = match sqlite
         .begin_file_operation_publication_durable(&ticket, 1)
         .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "result Journal publication changed before it began".to_string())?;
-    let mut lease = ticket.acquire(grant).map_err(|error| error.to_string())?;
+    {
+        Ok(Some(grant)) => grant,
+        Ok(None) => {
+            drop(ticket);
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
+                1,
+                "result Journal publication changed before it began",
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+        }
+        Err(error) => {
+            drop(ticket);
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
+                1,
+                &format!("begin result Journal publication failed: {error}"),
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+        }
+    };
+    let mut lease = match ticket.acquire(grant) {
+        Ok(lease) => lease,
+        Err(error) => {
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
+                2,
+                &format!("acquire result Journal lease failed: {error}"),
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+        }
+    };
     if let Err(error) = file_io.apply_next_journal_entry_durable(&mut lease).await {
         drop(lease);
-        handoff_result_journal_rollback(&session.journal_group_id, 2, sqlite, file_io, scheduler)
-            .await;
-        tracing::warn!(job_id, error = %error, "deferring result Journal publication failure");
-        return queue_result_control(
+        return defer_journal_failure(
+            job_id,
+            attempt,
+            &journal_group_id,
+            2,
+            &format!("result Journal publication apply failed: {error}"),
             pending_controls,
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id: job_id.to_string(),
-                attempt,
-                retry_after_ms: 1_000,
-            },
-        );
+            sqlite,
+            file_io,
+            scheduler,
+        )
+        .await;
     }
-    let checkpoint = sqlite
-        .record_file_entry_published_durable(session.journal_group_id.clone(), 2, 0)
+    let checkpoint = match sqlite
+        .record_file_entry_published_durable(journal_group_id.clone(), 2, 0)
         .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "result Journal publication checkpoint changed".to_string())?;
+    {
+        Ok(Some(checkpoint)) => checkpoint,
+        Ok(None) => {
+            drop(lease);
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
+                2,
+                "result Journal publication checkpoint changed",
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+        }
+        Err(error) => {
+            drop(lease);
+            return defer_journal_failure(
+                job_id,
+                attempt,
+                &journal_group_id,
+                2,
+                &format!("record result Journal checkpoint failed: {error}"),
+                pending_controls,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+        }
+    };
     drop(lease);
     if !checkpoint.phase_complete {
-        return Err("result Journal publication did not complete".to_string());
+        return defer_journal_failure(
+            job_id,
+            attempt,
+            &journal_group_id,
+            checkpoint.version,
+            "result Journal publication did not complete",
+            pending_controls,
+            sqlite,
+            file_io,
+            scheduler,
+        )
+        .await;
     }
     drop(collected);
     let received = sqlite
         .commit_llm_result_receipt_durable(CommitLlmResultReceipt {
             job_id: job_id.to_string(),
             attempt,
-            expected_job_version: session.job_version,
-            journal_group_id: session.journal_group_id.clone(),
+            expected_job_version: job_version,
+            journal_group_id: journal_group_id.clone(),
             expected_group_version: checkpoint.version,
         })
         .await
@@ -1677,7 +1889,7 @@ async fn finish_result_receipt(
         }
         Ok(LlmResultReceiptOutcome::Ignored) => {
             handoff_result_journal_rollback(
-                &session.journal_group_id,
+                &journal_group_id,
                 checkpoint.version,
                 sqlite,
                 file_io,
@@ -1690,22 +1902,150 @@ async fn finish_result_receipt(
             }
         }
         Ok(LlmResultReceiptOutcome::CorrelationFailed | LlmResultReceiptOutcome::Changed) => {
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id: job_id.to_string(),
-                attempt,
-                retry_after_ms: 1_000,
-            }
+            handoff_result_journal_rollback(
+                &journal_group_id,
+                checkpoint.version,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+            defer_result_receipt(job_id, attempt)
         }
         Err(error) => {
             tracing::warn!(job_id, error, "deferring LLM result receipt");
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id: job_id.to_string(),
-                attempt,
-                retry_after_ms: 1_000,
-            }
+            handoff_result_journal_rollback(
+                &journal_group_id,
+                checkpoint.version,
+                sqlite,
+                file_io,
+                scheduler,
+            )
+            .await;
+            defer_result_receipt(job_id, attempt)
         }
     };
     queue_result_control(pending_controls, receipt)
+}
+
+fn defer_result_receipt(job_id: impl Into<String>, attempt: u32) -> ClientControlMessage {
+    ClientControlMessage::ResultReceiptDeferred {
+        job_id: job_id.into(),
+        attempt,
+        retry_after_ms: RESULT_DEFER_RETRY_AFTER_MS,
+    }
+}
+
+fn queue_result_deferred(
+    pending_controls: &mut VecDeque<Message>,
+    job_id: impl Into<String>,
+    attempt: u32,
+) -> Result<(), String> {
+    queue_result_control(pending_controls, defer_result_receipt(job_id, attempt))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn defer_journal_failure(
+    job_id: &str,
+    attempt: u32,
+    journal_group_id: &str,
+    expected_version: i64,
+    reason: &str,
+    pending_controls: &mut VecDeque<Message>,
+    sqlite: &SqliteExecutorHandle,
+    file_io: &FileIoExecutorHandle,
+    scheduler: &SchedulerHandle,
+) -> Result<(), String> {
+    handoff_result_journal_rollback(
+        journal_group_id,
+        expected_version,
+        sqlite,
+        file_io,
+        scheduler,
+    )
+    .await;
+    tracing::warn!(job_id, reason, "deferring LLM result receipt");
+    queue_result_deferred(pending_controls, job_id, attempt)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn finish_invalid_start(
+    job_id: String,
+    attempt: u32,
+    expected_job_version: Option<i64>,
+    error: String,
+    pending_controls: &mut VecDeque<Message>,
+    sqlite: &SqliteExecutorHandle,
+    file_io: &FileIoExecutorHandle,
+    scheduler: &SchedulerHandle,
+) -> Result<(), String> {
+    finish_invalid_result(
+        job_id,
+        attempt,
+        expected_job_version,
+        error,
+        ResultFailureContext {
+            pending_controls,
+            sqlite,
+            journal: None,
+            file_io,
+            scheduler,
+        },
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn finish_invalid_journal(
+    job_id: String,
+    attempt: u32,
+    job_version: i64,
+    error: String,
+    journal_group_id: String,
+    file_session: Option<StorageFileSession>,
+    pending_controls: &mut VecDeque<Message>,
+    sqlite: &SqliteExecutorHandle,
+    file_io: &FileIoExecutorHandle,
+    scheduler: &SchedulerHandle,
+) -> Result<(), String> {
+    finish_invalid_result(
+        job_id,
+        attempt,
+        Some(job_version),
+        error,
+        ResultFailureContext {
+            pending_controls,
+            sqlite,
+            journal: Some((journal_group_id, file_session)),
+            file_io,
+            scheduler,
+        },
+    )
+    .await
+}
+
+async fn finish_invalid_session(
+    session: InboundResultSession,
+    job_id: String,
+    error: String,
+    pending_controls: &mut VecDeque<Message>,
+    sqlite: &SqliteExecutorHandle,
+    file_io: &FileIoExecutorHandle,
+    scheduler: &SchedulerHandle,
+) -> Result<(), String> {
+    finish_invalid_journal(
+        job_id,
+        session.manifest.attempt,
+        session.job_version,
+        error,
+        session.journal_group_id,
+        session.file_session,
+        pending_controls,
+        sqlite,
+        file_io,
+        scheduler,
+    )
+    .await
 }
 
 struct ResultFailureContext<'a> {
@@ -1764,11 +2104,7 @@ async fn finish_invalid_result(
         }
         Err(database_error) => {
             tracing::warn!(job_id, error = %database_error, "deferring invalid LLM result receipt");
-            ClientControlMessage::ResultReceiptDeferred {
-                job_id,
-                attempt,
-                retry_after_ms: 1_000,
-            }
+            defer_result_receipt(job_id, attempt)
         }
     };
     queue_result_control(context.pending_controls, control)
@@ -1808,6 +2144,7 @@ fn queue_result_control(
 fn expire_submission_waits(
     submissions: &mut HashMap<String, SubmissionSession>,
     submission_order: &mut VecDeque<String>,
+    expired_submissions: &mut HashMap<String, Instant>,
 ) {
     let now = Instant::now();
     let expired = submissions
@@ -1828,6 +2165,7 @@ fn expire_submission_waits(
                 .send(Err("submission acknowledgement timed out".to_string()));
         }
         submission_order.retain(|active| active != &job_id);
+        TransportState::record_expired(expired_submissions, job_id);
     }
 }
 

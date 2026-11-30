@@ -91,4 +91,57 @@ describe('apiClient', () => {
 
     expect(axios.post).not.toHaveBeenCalled()
   })
+
+  it('serializes refresh through navigator.locks and recovers if another tab already rotated cookies', async () => {
+    const authenticationFailureHandler = vi.fn()
+    setAuthenticationFailureHandler(authenticationFailureHandler)
+    const lockRequest = vi.fn(
+      async (_name: string, callback: () => Promise<unknown>) => await callback()
+    )
+    vi.stubGlobal('navigator', { locks: { request: lockRequest } })
+    vi.spyOn(axios, 'post').mockRejectedValue(new Error('rotated by another tab'))
+
+    let attempts = 0
+    const adapter = vi.fn((config: InternalAxiosRequestConfig) => {
+      attempts += 1
+      if (attempts === 1) {
+        return rejectedResponse(401, {})(config)
+      }
+      return Promise.resolve({
+        config,
+        data: { recovered: true },
+        headers: {},
+        status: 200,
+        statusText: 'OK',
+      })
+    })
+
+    const response = await apiClient.get('/protected', { adapter })
+
+    expect(lockRequest).toHaveBeenCalledWith('momento-refresh', expect.any(Function))
+    expect(response.data).toEqual({ recovered: true })
+    expect(authenticationFailureHandler).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('marks queued retries with _retry so they do not trigger a second refresh loop', async () => {
+    let releaseRefresh!: () => void
+    const refreshPost = vi.spyOn(axios, 'post').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseRefresh = () => resolve({ data: {} })
+        })
+    )
+
+    const adapter = vi.fn((config: InternalAxiosRequestConfig) => rejectedResponse(401, {})(config))
+
+    const first = apiClient.get('/first', { adapter })
+    const second = apiClient.get('/second', { adapter })
+    await vi.waitFor(() => expect(refreshPost).toHaveBeenCalledTimes(1))
+    releaseRefresh()
+
+    await expect(first).rejects.toMatchObject({ response: { status: 401 } })
+    await expect(second).rejects.toMatchObject({ response: { status: 401 } })
+    expect(refreshPost).toHaveBeenCalledTimes(1)
+  })
 })

@@ -145,4 +145,29 @@ describe('AlbumView', () => {
       'third.jpg',
     ])
   })
+
+  it('restores confirmed order and clears drag state when a drag ends without dropping', async () => {
+    render(<AlbumView albumId={7} onBack={vi.fn()} onPhotoClick={vi.fn()} />)
+    const first = (await screen.findByRole('img', { name: 'first.jpg' })).parentElement
+    const third = (await screen.findByRole('img', { name: 'third.jpg' })).parentElement
+    if (!first || !third) throw new Error('album media containers are missing')
+
+    fireEvent.dragStart(first, { dataTransfer: { effectAllowed: 'move' } })
+    fireEvent.dragOver(third)
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual([
+      'second.jpg',
+      'third.jpg',
+      'first.jpg',
+    ])
+
+    fireEvent.dragEnd(first)
+
+    expect(mocks.reorder).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual([
+      'first.jpg',
+      'second.jpg',
+      'third.jpg',
+    ])
+    expect(first.className).not.toContain('opacity-25')
+  })
 })

@@ -781,6 +781,7 @@ pub enum GrantShareAccessOutcome {
 #[derive(Debug, Clone)]
 pub struct ActiveShareRecord {
     pub id: i64,
+    pub user_id: i64,
     pub media_id: Option<i64>,
     pub album_id: Option<i64>,
     pub password_hash: Option<String>,
@@ -1576,7 +1577,7 @@ pub(crate) fn create_album(
         params![album_id, request.user_id, 2],
     )?;
     insert_accessible_album_media(&transaction, request.user_id, album_id, &request.media_ids)?;
-    let album = load_album_detail_record(&transaction, album_id)?
+    let album = load_album_detail_record(&transaction, album_id, request.user_id)?
         .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
     transaction.commit()?;
     Ok(album)
@@ -1588,7 +1589,7 @@ pub(crate) fn list_albums(
 ) -> rusqlite::Result<Vec<AlbumResponse>> {
     let query = queries::albums::select_all_for_user_query();
     let mut statement = connection.prepare(&query)?;
-    let mut rows = statement.query([user_id])?;
+    let mut rows = statement.query(params![user_id, user_id])?;
     let mut albums = Vec::new();
     let mut mapped_bytes = 0usize;
     while let Some(row) = rows.next()? {
@@ -1606,11 +1607,11 @@ pub(crate) fn load_album(
     connection: &Connection,
     request: UserAlbum,
 ) -> rusqlite::Result<AlbumDetailOutcome> {
-    if !owns_album(connection, request.album_id, request.user_id)? {
+    if !has_album_access(connection, request.album_id, request.user_id)? {
         return Ok(AlbumDetailOutcome::NotFound);
     }
     Ok(
-        match load_album_detail_record(connection, request.album_id)? {
+        match load_album_detail_record(connection, request.album_id, request.user_id)? {
             Some(album) => AlbumDetailOutcome::Found(album),
             None => AlbumDetailOutcome::NotFound,
         },
@@ -1637,7 +1638,11 @@ pub(crate) fn update_album(
     )?;
     let query = queries::albums::select_with_count_query();
     let album = transaction
-        .query_row(&query, [request.album_id], map_album_response)
+        .query_row(
+            &query,
+            params![request.user_id, request.album_id],
+            map_album_response,
+        )
         .optional()?
         .ok_or(rusqlite::Error::QueryReturnedNoRows)?;
     transaction.commit()?;
@@ -1731,6 +1736,19 @@ pub(crate) fn reorder_album_media(
     Ok(AlbumMutationOutcome::Completed)
 }
 
+fn has_album_access(
+    connection: &Connection,
+    album_id: i64,
+    user_id: i64,
+) -> rusqlite::Result<bool> {
+    Ok(connection
+        .query_row(queries::albums::CHECK_ACCESS, [album_id, user_id], |row| {
+            row.get::<_, i64>(0)
+        })
+        .optional()?
+        .is_some())
+}
+
 fn owns_album(connection: &Connection, album_id: i64, user_id: i64) -> rusqlite::Result<bool> {
     Ok(connection
         .query_row(
@@ -1767,6 +1785,7 @@ fn insert_accessible_album_media(
 fn load_album_detail_record(
     connection: &Connection,
     album_id: i64,
+    user_id: i64,
 ) -> rusqlite::Result<Option<AlbumDetailResponse>> {
     let album = connection
         .query_row(queries::albums::SELECT_BY_ID, [album_id], |row| {
@@ -1783,7 +1802,7 @@ fn load_album_detail_record(
         return Ok(None);
     };
     let mut statement = connection.prepare(queries::albums::SELECT_MEDIA)?;
-    let mut rows = statement.query([album_id])?;
+    let mut rows = statement.query(params![album_id, user_id])?;
     let mut media = Vec::new();
     let mut mapped_bytes = name
         .len()
@@ -2032,10 +2051,11 @@ pub(crate) fn load_active_share(
         .query_row(queries::share::SELECT_BY_TOKEN, [token], |row| {
             Ok(ActiveShareRecord {
                 id: row.get(0)?,
-                media_id: row.get(1)?,
-                album_id: row.get(2)?,
-                password_hash: row.get(3)?,
-                expires_at: row.get(4)?,
+                user_id: row.get(1)?,
+                media_id: row.get(2)?,
+                album_id: row.get(3)?,
+                password_hash: row.get(4)?,
+                expires_at: row.get(5)?,
             })
         })
         .optional()
@@ -2049,7 +2069,11 @@ pub(crate) fn load_public_share_content(
     transaction.execute(queries::share::INCREMENT_VIEW_COUNT, [share.id])?;
     let content = if let Some(media_id) = share.media_id {
         match transaction
-            .query_row(queries::media::SELECT_BY_ID, [media_id], map_media_response)
+            .query_row(
+                queries::media::SELECT_BY_ID_AND_USER,
+                params![media_id, share.user_id],
+                map_media_response,
+            )
             .optional()?
         {
             Some(media) => PublicShareContent::Media(Box::new(media)),
@@ -2057,18 +2081,22 @@ pub(crate) fn load_public_share_content(
         }
     } else if let Some(album_id) = share.album_id {
         let album = transaction
-            .query_row(queries::public::SELECT_ALBUM_BASIC, [album_id], |row| {
-                Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                ))
-            })
+            .query_row(
+                queries::public::SELECT_ALBUM_BASIC,
+                params![album_id, share.user_id],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                    ))
+                },
+            )
             .optional()?;
         match album {
             Some((id, name, description)) => {
                 let mut statement = transaction.prepare(queries::public::SELECT_ALBUM_MEDIA)?;
-                let mut rows = statement.query([album_id])?;
+                let mut rows = statement.query(params![album_id, share.user_id])?;
                 let mut media = Vec::new();
                 let mut mapped_bytes = name
                     .len()
@@ -2108,7 +2136,7 @@ pub(crate) fn load_public_shared_file(
     Ok(connection
         .query_row(
             queries::public::SELECT_MEDIA_FILE_INFO,
-            [request.media_id],
+            params![request.media_id, request.share.user_id],
             |row| {
                 Ok(PublicFileRecord {
                     file_path: row.get(0)?,
@@ -2134,7 +2162,7 @@ pub(crate) fn load_public_shared_thumbnail(
     let thumbnail = connection
         .query_row(
             queries::public::SELECT_MEDIA_THUMBNAIL,
-            [request.media_id],
+            params![request.media_id, request.share.user_id],
             |row| row.get::<_, Option<String>>(0),
         )
         .optional()?;
@@ -2159,7 +2187,7 @@ fn media_belongs_to_share(
     Ok(connection
         .query_row(
             queries::public::CHECK_ALBUM_MEDIA,
-            params![album_id, media_id],
+            params![album_id, media_id, share.user_id, share.user_id],
             |_| Ok(()),
         )
         .optional()?
@@ -2589,18 +2617,12 @@ pub(crate) fn delete_trash_media(
         .collect::<Vec<_>>();
     values.push(rusqlite::types::Value::Integer(request.user_id));
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let rows = {
-        let mut statement = transaction.prepare(&query)?;
-        let mapped = statement.query_map(params_from_iter(values), |row| {
-            Ok(TrashDeletionRow {
-                media_id: row.get(0)?,
-                file_path: row.get(1)?,
-                thumbnail_path: row.get(2)?,
-                user_id: request.user_id,
-            })
-        })?;
-        mapped.collect::<rusqlite::Result<Vec<_>>>()?
-    };
+    let rows = load_trash_deletion_rows(
+        &transaction,
+        &query,
+        params_from_iter(values),
+        Some(request.user_id),
+    )?;
     delete_trash_rows(transaction, rows, false)
 }
 
@@ -2612,19 +2634,12 @@ pub(crate) fn delete_trash_page(
         return Err(rusqlite::Error::InvalidQuery);
     }
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let rows = {
-        let mut statement = transaction.prepare(queries::trash::SELECT_ALL_DELETED_PAGE)?;
-        let mapped =
-            statement.query_map(params![request.user_id, i64::from(request.limit)], |row| {
-                Ok(TrashDeletionRow {
-                    media_id: row.get(0)?,
-                    file_path: row.get(1)?,
-                    thumbnail_path: row.get(2)?,
-                    user_id: request.user_id,
-                })
-            })?;
-        mapped.collect::<rusqlite::Result<Vec<_>>>()?
-    };
+    let rows = load_trash_deletion_rows(
+        &transaction,
+        queries::trash::SELECT_ALL_DELETED_PAGE,
+        params![request.user_id, i64::from(request.limit)],
+        Some(request.user_id),
+    )?;
     let has_more = rows.len() == usize::from(request.limit);
     delete_trash_rows(transaction, rows, has_more)
 }
@@ -2637,60 +2652,89 @@ pub(crate) fn delete_expired_trash_page(
         return Err(rusqlite::Error::InvalidQuery);
     }
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let rows = {
-        let mut statement = transaction.prepare(queries::trash::SELECT_OLD_DELETED_PAGE)?;
-        let mapped =
-            statement.query_map(params![request.cutoff, i64::from(request.limit)], |row| {
-                Ok(TrashDeletionRow {
-                    media_id: row.get(0)?,
-                    file_path: row.get(1)?,
-                    thumbnail_path: row.get(2)?,
-                    user_id: row.get(3)?,
-                })
-            })?;
-        mapped.collect::<rusqlite::Result<Vec<_>>>()?
-    };
+    let rows = load_trash_deletion_rows(
+        &transaction,
+        queries::trash::SELECT_OLD_DELETED_PAGE,
+        params![request.cutoff, i64::from(request.limit)],
+        None,
+    )?;
     let has_more = rows.len() == usize::from(request.limit);
     delete_trash_rows(transaction, rows, has_more)
 }
 
+fn load_trash_deletion_rows<P: rusqlite::Params>(
+    transaction: &Transaction<'_>,
+    query: &str,
+    params: P,
+    fixed_user_id: Option<i64>,
+) -> rusqlite::Result<Vec<TrashDeletionRow>> {
+    let mut statement = transaction.prepare(query)?;
+    let mapped = statement.query_map(params, |row| {
+        Ok(TrashDeletionRow {
+            media_id: row.get(0)?,
+            file_path: row.get(1)?,
+            thumbnail_path: row.get(2)?,
+            user_id: match fixed_user_id {
+                Some(user_id) => user_id,
+                None => row.get(3)?,
+            },
+        })
+    })?;
+    mapped.collect()
+}
+
 fn delete_trash_rows(
-    transaction: Transaction<'_>,
+    mut transaction: Transaction<'_>,
     rows: Vec<TrashDeletionRow>,
     has_more: bool,
 ) -> rusqlite::Result<TrashDeletionOutcome> {
     let mut affected_count = 0usize;
     let mut cleanup_groups = 0usize;
+    let mut skipped_conflicts = 0usize;
     for row in rows {
-        let removed_access = transaction.execute(
+        let mut savepoint = transaction.savepoint()?;
+        let removed_access = savepoint.execute(
             queries::trash::DELETE_ACCESS,
             params![row.media_id, row.user_id],
         )?;
         if removed_access == 0 {
+            savepoint.commit()?;
             continue;
         }
-        affected_count = affected_count
-            .checked_add(1)
-            .ok_or(rusqlite::Error::InvalidQuery)?;
-        let access_count = transaction.query_row(
+        let access_count = savepoint.query_row(
             queries::trash::CHECK_ACCESS_COUNT,
             [row.media_id],
             |result| result.get::<_, i64>(0),
         )?;
         if access_count > 0 {
+            savepoint.commit()?;
+            affected_count = affected_count
+                .checked_add(1)
+                .ok_or(rusqlite::Error::InvalidQuery)?;
             continue;
         }
         let plan = media_cleanup_plan(row.media_id, &row.file_path, row.thumbnail_path.as_deref())?;
-        if crate::io::journal::prepare_committed_cleanup(&transaction, plan)?
+        if crate::io::journal::prepare_committed_cleanup(&savepoint, plan)?
             == PrepareJournalOutcome::PathConflict
         {
-            transaction.rollback()?;
-            return Ok(TrashDeletionOutcome::PathConflict);
+            savepoint.rollback()?;
+            skipped_conflicts = skipped_conflicts
+                .checked_add(1)
+                .ok_or(rusqlite::Error::InvalidQuery)?;
+            continue;
         }
-        transaction.execute(queries::trash::DELETE_PERMANENTLY, [row.media_id])?;
+        savepoint.execute(queries::trash::DELETE_PERMANENTLY, [row.media_id])?;
+        savepoint.commit()?;
+        affected_count = affected_count
+            .checked_add(1)
+            .ok_or(rusqlite::Error::InvalidQuery)?;
         cleanup_groups = cleanup_groups
             .checked_add(1)
             .ok_or(rusqlite::Error::InvalidQuery)?;
+    }
+    if affected_count == 0 && skipped_conflicts > 0 {
+        transaction.rollback()?;
+        return Ok(TrashDeletionOutcome::PathConflict);
     }
     if cleanup_groups > 0 {
         transaction.execute(queries::trash::DELETE_EMPTY_FACE_GROUPS, [])?;
@@ -2909,12 +2953,24 @@ pub(crate) fn maintain_backup_sessions(
     connection: &mut Connection,
 ) -> rusqlite::Result<BackupSessionMaintenance> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    transaction.execute(queries::backup::RECOVER_STALE_WRITING_SESSIONS, [])?;
     transaction.execute(queries::backup::EXPIRE_SESSIONS, [])?;
     transaction.execute(queries::backup::EXPIRE_ASSETS, [])?;
-    let seconds =
+    let expiration_seconds =
         transaction.query_row(queries::backup::SELECT_NEXT_EXPIRATION_SECONDS, [], |row| {
             row.get::<_, Option<i64>>(0)
         })?;
+    let stale_writing_seconds = transaction.query_row(
+        queries::backup::SELECT_NEXT_STALE_WRITING_SECONDS,
+        [],
+        |row| row.get::<_, Option<i64>>(0),
+    )?;
+    let seconds = match (expiration_seconds, stale_writing_seconds) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    };
     let next_expiration_seconds = seconds
         .map(|seconds| u64::try_from(seconds.max(1)))
         .transpose()
@@ -4748,11 +4804,13 @@ pub(crate) fn commit_llm_result_receipt(
         transaction.rollback()?;
         return Ok(LlmResultReceiptOutcome::Ignored);
     };
-    if matches!(status.as_str(), "completed" | "failed" | "cancelled")
-        || job_version != request.expected_job_version
-    {
+    if matches!(status.as_str(), "completed" | "failed" | "cancelled") {
         transaction.rollback()?;
         return Ok(LlmResultReceiptOutcome::Ignored);
+    }
+    if job_version != request.expected_job_version {
+        transaction.rollback()?;
+        return Ok(LlmResultReceiptOutcome::Changed);
     }
     let expected_attempt = if status == "submitted" {
         attempts
@@ -5237,7 +5295,7 @@ pub(crate) fn prepare_media_update(
 ) -> rusqlite::Result<Option<EditableMediaState>> {
     connection
         .query_row(
-            queries::media::SELECT_BY_ID_AND_USER,
+            queries::media::SELECT_EDITABLE_BY_ID_AND_USER,
             params![request.media_id, request.user_id],
             |row| {
                 Ok(EditableMediaState {
@@ -5256,7 +5314,7 @@ pub(crate) fn finalize_media_update(
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let exists = transaction
         .query_row(
-            queries::media::CHECK_EXISTS,
+            queries::media::CHECK_EDITABLE,
             params![request.media_id, request.user_id],
             |_| Ok(()),
         )
@@ -5539,17 +5597,17 @@ pub(crate) fn insert_default_admin_if_missing(
 }
 
 pub(crate) fn prepare_admin_password_reset(
-    connection: &Connection,
+    connection: &mut Connection,
     admin_id: i64,
 ) -> rusqlite::Result<bool> {
-    let exists = connection
-        .query_row(queries::users::CHECK_ADMIN_BY_ID, [admin_id], |_| Ok(()))
-        .optional()?
-        .is_some();
-    if !exists {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let updated = transaction.execute(queries::users::BUMP_ADMIN_AUTH_VERSION, [admin_id])?;
+    if updated != 1 {
+        transaction.rollback()?;
         return Ok(false);
     }
-    connection.execute(queries::auth::DELETE_ALL_USER_TOKENS, [admin_id])?;
+    transaction.execute(queries::auth::DELETE_ALL_USER_TOKENS, [admin_id])?;
+    transaction.commit()?;
     Ok(true)
 }
 
@@ -5619,6 +5677,7 @@ pub(crate) struct UserForAuthentication {
     pub role: String,
     pub hashed_password: String,
     pub is_active: bool,
+    pub must_change_password: bool,
 }
 
 pub(crate) fn load_user_for_authentication(
@@ -5633,6 +5692,7 @@ pub(crate) fn load_user_for_authentication(
             role: row.get(3)?,
             hashed_password: row.get(4)?,
             is_active: row.get::<_, i32>(5)? != 0,
+            must_change_password: row.get::<_, i32>(7)? != 0,
         })
     };
     match identifier {

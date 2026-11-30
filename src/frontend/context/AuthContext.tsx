@@ -3,6 +3,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   type Dispatch,
   type MutableRefObject,
@@ -26,65 +27,63 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null)
 
-interface AuthenticationActionsOptions {
-  navigate: NavigateFunction
-  sessionGeneration: MutableRefObject<number>
-  setUser: Dispatch<SetStateAction<User | null>>
+function useAuthenticationActions(
+  navigate: NavigateFunction,
+  sessionGeneration: MutableRefObject<number>,
+  setUser: Dispatch<SetStateAction<User | null>>,
   clearSession: () => void
-}
-
-function useAuthenticationActions(options: AuthenticationActionsOptions) {
+) {
   const refreshUser = useCallback(async () => {
-    const generation = options.sessionGeneration.current
+    const generation = sessionGeneration.current
     const userData = await authApi.getMe()
-    if (generation !== options.sessionGeneration.current) return
-    options.setUser(userData)
-  }, [options])
+    if (generation !== sessionGeneration.current) return
+    setUser(userData)
+  }, [sessionGeneration, setUser])
 
   const login = useCallback(
     async (username: string, password: string) => {
-      const generation = options.sessionGeneration.current + 1
-      options.sessionGeneration.current = generation
+      const generation = sessionGeneration.current + 1
+      sessionGeneration.current = generation
       await authApi.login(username, password)
-      if (generation !== options.sessionGeneration.current)
+      if (generation !== sessionGeneration.current)
         throw new Error('Authentication request was superseded')
       let userData: User
       try {
         userData = await authApi.getMe()
       } catch (error) {
-        if (generation !== options.sessionGeneration.current)
+        if (generation !== sessionGeneration.current)
           throw new Error('Authentication request was superseded')
         try {
           await authApi.logout()
         } finally {
-          options.clearSession()
+          clearSession()
         }
         throw error
       }
-      if (generation !== options.sessionGeneration.current)
+      if (generation !== sessionGeneration.current)
         throw new Error('Authentication request was superseded')
-      options.setUser(userData)
+      setUser(userData)
       return userData
     },
-    [options]
+    [clearSession, sessionGeneration, setUser]
   )
 
   const logout = useCallback(async () => {
-    options.clearSession()
+    clearSession()
     try {
       await authApi.logout()
     } catch {
       // The local session is already cleared.
     }
-  }, [options])
+  }, [clearSession])
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
       await authApi.changePassword(currentPassword, newPassword)
-      options.clearSession()
-      options.navigate('/login', { replace: true })
+      clearSession()
+      navigate('/login', { replace: true })
     },
-    [options]
+    [clearSession, navigate]
   )
 
   return { login, logout, changePassword, refreshUser }
@@ -129,20 +128,26 @@ function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     fetchUser()
   }, [fetchUser])
-  const actions = useAuthenticationActions({ navigate, sessionGeneration, setUser, clearSession })
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        isLoading,
-        ...actions,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const { login, logout, changePassword, refreshUser } = useAuthenticationActions(
+    navigate,
+    sessionGeneration,
+    setUser,
+    clearSession
   )
+  const value = useMemo(
+    () => ({
+      user,
+      isAuthenticated: !!user,
+      isLoading,
+      login,
+      logout,
+      changePassword,
+      refreshUser,
+    }),
+    [changePassword, isLoading, login, logout, refreshUser, user]
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export { AuthContext, AuthProvider }

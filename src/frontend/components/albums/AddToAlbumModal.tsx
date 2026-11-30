@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { albumsApi } from '../../api/albums'
+import { useAlbums, useCreateAlbum } from '../../hooks/useAlbums'
 import { X, Folder, Plus, Loader2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { queryKeys } from '../../lib/queryKeys'
@@ -103,10 +104,7 @@ export default function AddToAlbumModal({ mediaIds, onClose }: AddToAlbumModalPr
   const [newAlbumName, setNewAlbumName] = useState('')
   const [showNewAlbum, setShowNewAlbum] = useState(false)
 
-  const { data: albums, isLoading } = useQuery({
-    queryKey: queryKeys.albums.all,
-    queryFn: albumsApi.list,
-  })
+  const { data: albums, isLoading } = useAlbums()
 
   const addMutation = useMutation({
     mutationFn: (albumId: number) => albumsApi.addMedia(albumId, mediaIds),
@@ -117,13 +115,7 @@ export default function AddToAlbumModal({ mediaIds, onClose }: AddToAlbumModalPr
     },
   })
 
-  const createMutation = useMutation({
-    mutationFn: () => albumsApi.create({ name: newAlbumName.trim(), mediaIds }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
-      onClose()
-    },
-  })
+  const createMutation = useCreateAlbum()
 
   const handleAddToAlbum = (albumId: number) => {
     addMutation.mutate(albumId)
@@ -131,8 +123,14 @@ export default function AddToAlbumModal({ mediaIds, onClose }: AddToAlbumModalPr
 
   const handleCreateAndAdd = (e: React.FormEvent) => {
     e.preventDefault()
-    if (newAlbumName.trim()) {
-      createMutation.mutate()
+    const trimmedName = newAlbumName.trim()
+    if (trimmedName) {
+      createMutation.mutate(
+        { name: trimmedName, mediaIds },
+        {
+          onSuccess: () => onClose(),
+        }
+      )
     }
   }
 

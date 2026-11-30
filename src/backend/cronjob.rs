@@ -16,6 +16,7 @@ use crate::runtime::{
 };
 
 const CATCH_UP_CONTINUATION_OCCURRENCES: usize = 256;
+const TRASH_CLEANUP_INTERVAL: chrono::Duration = chrono::Duration::hours(1);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScheduledTask {
@@ -93,7 +94,27 @@ pub async fn run_cronjobs(
     scheduler: SchedulerHandle,
     system_timezone: SystemTimezoneSnapshot,
 ) {
-    let timezone = system_timezone.timezone();
+    run_cronjobs_with_trash_interval(
+        config_manager,
+        sqlite,
+        cpu,
+        transport,
+        scheduler,
+        system_timezone.timezone(),
+        TRASH_CLEANUP_INTERVAL,
+    )
+    .await;
+}
+
+pub async fn run_cronjobs_with_trash_interval(
+    config_manager: ConfigManager,
+    sqlite: SqliteExecutorHandle,
+    cpu: CpuExecutorHandle,
+    transport: TransportHandle,
+    scheduler: SchedulerHandle,
+    timezone: Tz,
+    trash_cleanup_interval: chrono::Duration,
+) {
     let mut config_updates = config_manager.subscribe();
     if config_updates.borrow().llm.enabled {
         let deduplicate_cron = AiFeature::Deduplicate
@@ -125,23 +146,12 @@ pub async fn run_cronjobs(
             Vec::new()
         }
     };
+    let mut next_trash_cleanup = Utc::now() + trash_cleanup_interval;
     loop {
-        if timers.is_empty() {
-            if config_updates.changed().await.is_err() {
-                return;
-            }
-            timers = match build_timer_states(&config_updates.borrow(), Utc::now(), timezone) {
-                Ok(timers) => timers,
-                Err(error) => {
-                    warn!("AI schedule update failed: {error}");
-                    continue;
-                }
-            };
-            continue;
-        }
-
         timers.sort_by_key(|timer| timer.next);
-        let next_due = timers[0].next;
+        let next_due = timers.first().map_or(next_trash_cleanup, |timer| {
+            timer.next.min(next_trash_cleanup)
+        });
         let delay = (next_due - Utc::now())
             .to_std()
             .unwrap_or(std::time::Duration::ZERO);
@@ -163,6 +173,29 @@ pub async fn run_cronjobs(
         }
 
         let now = Utc::now();
+        if now >= next_trash_cleanup {
+            match scheduler
+                .acquire_durable(
+                    DurableSourceId::FileCleanup,
+                    SchedulerAdmissionKind::NewClaim,
+                )
+                .await
+            {
+                Ok(_admission) => {
+                    if let Err(error) =
+                        crate::routes::cleanup_expired_trash(&sqlite, &scheduler).await
+                    {
+                        warn!(error = %error, "Periodic expired trash cleanup deferred");
+                    }
+                }
+                Err(error) => {
+                    warn!(error, "Periodic expired trash cleanup stopped");
+                    return;
+                }
+            }
+            next_trash_cleanup = Utc::now() + trash_cleanup_interval;
+        }
+
         let config = config_updates.borrow().clone();
         for timer in timers.iter_mut().filter(|timer| timer.next <= now) {
             let scheduled_for = timer.next.to_rfc3339();

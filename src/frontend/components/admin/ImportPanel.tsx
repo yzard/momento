@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { importApi, type ImportStatus } from '../../api/import'
 import { usePollingStatus } from '../../hooks/usePollingStatus'
+import { queryKeys } from '../../lib/queryKeys'
 import { AdminFailureLog, AdminStatusMetrics } from './AdminComponents'
 
 function importButtonLabel(isRunning: boolean, isTriggering: boolean): string {
@@ -41,6 +42,7 @@ function ImportProgress({ status }: { status: ImportStatus }) {
 export default function ImportPanel() {
   const [isTriggering, setIsTriggering] = useState(false)
   const { status, errorMessage, setErrorMessage, refresh } = usePollingStatus<ImportStatus>(
+    queryKeys.admin.importStatus,
     importApi.getStatus,
     'Could not load import status.',
     2000

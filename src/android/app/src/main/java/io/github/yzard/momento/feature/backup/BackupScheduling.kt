@@ -13,7 +13,14 @@ import androidx.work.WorkManager
 import androidx.work.await
 import io.github.yzard.momento.core.data.SettingsStore
 import io.github.yzard.momento.core.database.BackupAssetDao
+import io.github.yzard.momento.core.database.BackupDatabase
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
+
+internal object BackupWorkLock {
+    val mutex = Mutex()
+}
 
 private fun backupConstraints(allowMobileData: Boolean): Constraints = Constraints.Builder()
     .setRequiredNetworkType(if (allowMobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
@@ -74,16 +81,18 @@ suspend fun clearBackupHistory(
 ): BackupHistoryClearResult {
     val workManager = WorkManager.getInstance(context)
     stopScheduledBackupWork(workManager)
-    if (assets.activeRecordCount() > 0) {
-        schedulePeriodicBackup(context, allowMobileData)
-        return BackupHistoryClearResult.ActiveBackup
-    }
+    return BackupWorkLock.mutex.withLock {
+        if (assets.activeRecordCount() > 0) {
+            schedulePeriodicBackup(context, allowMobileData)
+            return@withLock BackupHistoryClearResult.ActiveBackup
+        }
 
-    settingsStore.rotateBackupGeneration()
-    val deletedRecords = assets.deleteAll()
-    deleteAllBackupSnapshots(context)
-    schedulePeriodicBackup(context, allowMobileData)
-    return BackupHistoryClearResult.Cleared(deletedRecords)
+        settingsStore.rotateBackupGeneration()
+        val deletedRecords = assets.deleteAll()
+        deleteAllBackupSnapshots(context)
+        schedulePeriodicBackup(context, allowMobileData)
+        BackupHistoryClearResult.Cleared(deletedRecords)
+    }
 }
 
 suspend fun repairUnverifiedBackupHistory(
@@ -94,18 +103,32 @@ suspend fun repairUnverifiedBackupHistory(
 ): BackupHistoryRepairResult {
     val workManager = WorkManager.getInstance(context)
     stopScheduledBackupWork(workManager)
-    if (assets.activeRecordCount() > 0) {
-        schedulePeriodicBackup(context, allowMobileData)
-        return BackupHistoryRepairResult.ActiveBackup
-    }
+    return BackupWorkLock.mutex.withLock {
+        if (assets.activeRecordCount() > 0) {
+            schedulePeriodicBackup(context, allowMobileData)
+            return@withLock BackupHistoryRepairResult.ActiveBackup
+        }
 
-    val generation = settingsStore.rotateBackupGeneration()
-    val requeuedRecords = assets.requeueUnverifiedCompleted(generation)
-    schedulePeriodicBackup(context, allowMobileData)
-    if (requeuedRecords > 0) {
-        scheduleImmediateBackup(context, allowMobileData)
+        val generation = settingsStore.rotateBackupGeneration()
+        val requeuedRecords = assets.requeueUnverifiedCompleted(generation)
+        schedulePeriodicBackup(context, allowMobileData)
+        if (requeuedRecords > 0) {
+            scheduleImmediateBackup(context, allowMobileData)
+        }
+        BackupHistoryRepairResult.Requeued(requeuedRecords)
     }
-    return BackupHistoryRepairResult.Requeued(requeuedRecords)
+}
+
+suspend fun clearBackupStateForLogout(context: Context, settingsStore: SettingsStore) {
+    val appContext = context.applicationContext
+    val workManager = WorkManager.getInstance(appContext)
+    stopScheduledBackupWork(workManager)
+    workManager.cancelUniqueWork(BACKUP_CANCELLATION_WORK).await()
+    BackupWorkLock.mutex.withLock {
+        BackupDatabase.getInstance(appContext).backupAssetDao().deleteAll()
+        deleteAllBackupSnapshots(appContext)
+        settingsStore.rotateBackupGeneration()
+    }
 }
 
 suspend fun requestBackupCancellation(

@@ -1702,7 +1702,7 @@ async fn transient_delivery_failure_retries_beyond_the_old_limit() {
 }
 
 #[test]
-fn recovery_resumes_only_complete_transient_delivery_failures() {
+fn recovery_keeps_failed_jobs_terminal_and_reconciles_missing_jobs() {
     let directory = tempdir().unwrap();
     let make_scheduler = || {
         Scheduler::new(
@@ -1730,12 +1730,9 @@ fn recovery_resumes_only_complete_transient_delivery_failures() {
     }
     std::fs::write(directory.path().join("cancelled/client-a-aa04"), "").unwrap();
     let scheduler = make_scheduler();
-    assert!(directory
-        .path()
-        .join("callback_pending/aa01/result-records.bin")
-        .exists());
-    for id in ["aa02", "aa03", "aa04"] {
+    for id in ["aa01", "aa02", "aa03", "aa04"] {
         assert!(directory.path().join("failed").join(id).exists());
+        assert!(!directory.path().join("callback_pending").join(id).exists());
     }
     assert_eq!(
         scheduler

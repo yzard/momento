@@ -1,5 +1,5 @@
 use crate::test_utils::{
-    create_test_app, create_test_media, create_test_user, test_data_directory,
+    create_test_app, create_test_media, create_test_user, grant_media_access, test_data_directory,
 };
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_RANGE, RANGE};
 use axum::http::StatusCode;
@@ -84,6 +84,7 @@ fn public_media_fixture() -> (TestServer, i64, momento_api::runtime::ExecutorHan
     let (app, pool) = create_test_app();
     let owner_id = create_test_user(&pool, "range-owner", "range-owner@example.com");
     let media_id = create_test_media(&pool, "range-video.mp4");
+    grant_media_access(&pool, media_id, owner_id);
     let relative_path = format!("route-tests/public-{media_id}.mp4");
     let original_path = test_data_directory(&pool)
         .join("originals")

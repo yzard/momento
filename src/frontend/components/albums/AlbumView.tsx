@@ -28,6 +28,7 @@ function useAlbumOrdering(
   const itemsRef = useRef<Media[]>([])
   const confirmedItemsRef = useRef<Media[]>([])
   const inFlightRef = useRef(false)
+  const droppedRef = useRef(false)
 
   useEffect(() => {
     if (!albumMedia || draggedId !== null || inFlightRef.current) return
@@ -38,6 +39,7 @@ function useAlbumOrdering(
 
   const dragStart = (event: React.DragEvent, mediaId: number) => {
     if (selectionMode) return
+    droppedRef.current = false
     setDraggedId(mediaId)
     event.dataTransfer.effectAllowed = 'move'
   }
@@ -52,6 +54,7 @@ function useAlbumOrdering(
     event.preventDefault()
     if (selectionMode || draggedId === null || itemsRef.current.length === 0 || inFlightRef.current)
       return
+    droppedRef.current = true
     const desiredItems = itemsRef.current
     const confirmedItems = confirmedItemsRef.current
     setDraggedId(null)
@@ -72,13 +75,24 @@ function useAlbumOrdering(
         inFlightRef.current = false
       })
   }
+  const dragEnd = () => {
+    if (droppedRef.current) {
+      droppedRef.current = false
+      return
+    }
+    setDraggedId(null)
+    if (!inFlightRef.current) {
+      itemsRef.current = confirmedItemsRef.current
+      setItems(confirmedItemsRef.current)
+    }
+  }
   const removeItems = (mediaIds: ReadonlySet<number>) => {
     const remainingItems = itemsRef.current.filter((item) => !mediaIds.has(item.id))
     itemsRef.current = remainingItems
     confirmedItemsRef.current = remainingItems
     setItems(remainingItems)
   }
-  return { items, draggedId, error, dragStart, dragOver, drop, removeItems }
+  return { items, draggedId, error, dragStart, dragOver, drop, dragEnd, removeItems }
 }
 
 interface AlbumHeaderProps {
@@ -146,6 +160,7 @@ interface AlbumMediaGridProps {
   onDragStart: (event: React.DragEvent, mediaId: number) => void
   onDragOver: (event: React.DragEvent, mediaId: number) => void
   onDrop: (event: React.DragEvent) => void
+  onDragEnd: () => void
 }
 
 function AlbumMediaGrid(props: AlbumMediaGridProps) {
@@ -169,6 +184,7 @@ function AlbumMediaGrid(props: AlbumMediaGridProps) {
           onDragStart={(event) => props.onDragStart(event, item.id)}
           onDragOver={(event) => props.onDragOver(event, item.id)}
           onDrop={props.onDrop}
+          onDragEnd={props.onDragEnd}
           onClick={() => {
             if (props.selectionMode) {
               props.onToggleSelection(item.id)
@@ -272,6 +288,7 @@ export default function AlbumView({ albumId, onBack, onPhotoClick }: AlbumViewPr
         onDragStart={ordering.dragStart}
         onDragOver={ordering.dragOver}
         onDrop={ordering.drop}
+        onDragEnd={ordering.dragEnd}
       />
       {ordering.error && (
         <p role="alert" className="mt-4 text-sm text-destructive">
@@ -318,6 +335,7 @@ interface AlbumMediaItemProps {
   onDragStart: (e: React.DragEvent) => void
   onDragOver: (e: React.DragEvent) => void
   onDrop: (e: React.DragEvent) => void
+  onDragEnd: () => void
   onClick: () => void
 }
 
@@ -329,6 +347,7 @@ function AlbumMediaItem({
   onDragStart,
   onDragOver,
   onDrop,
+  onDragEnd,
   onClick,
 }: AlbumMediaItemProps) {
   const { targetRef: containerRef, imageUrl: thumbnailUrl } = useLazyImage<HTMLDivElement, number>({
@@ -345,6 +364,7 @@ function AlbumMediaItem({
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
+      onDragEnd={onDragEnd}
       className={cn(
         'aspect-square relative cursor-pointer group overflow-hidden rounded-xl bg-muted shadow-sm transition-[box-shadow,opacity,transform] duration-200 motion-reduce:transition-none',
         isDragged && 'cursor-move opacity-25 ring-2 ring-primary',

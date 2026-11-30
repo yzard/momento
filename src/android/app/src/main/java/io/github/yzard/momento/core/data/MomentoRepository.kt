@@ -4,8 +4,10 @@ import io.github.yzard.momento.core.model.*
 import io.github.yzard.momento.core.network.MomentoApi
 import io.github.yzard.momento.core.network.NetworkClient
 import io.github.yzard.momento.core.network.basicAuthorization
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody
 import okhttp3.Request
@@ -49,13 +51,22 @@ class MomentoRepository(
     fun completeLogin() = tokenStore.markAuthenticated()
     fun requirePasswordChange() = tokenStore.markAuthenticationIncomplete()
     suspend fun currentUser(): User = api().currentUser()
-    suspend fun logout() {
+    suspend fun logout(clearLocalBackupState: suspend () -> Unit = {}) {
         val refresh = tokenStore.refreshToken()
-        try {
-            if (refresh != null) api().logout(LogoutRequest(refresh))
-        } finally {
-            tokenStore.clear()
-        }
+        runBestEffortLogout(
+            remoteLogout = {
+                if (refresh != null) api().logout(LogoutRequest(refresh))
+            },
+            clearLocalState = {
+                withContext(NonCancellable) {
+                    try {
+                        clearLocalBackupState()
+                    } finally {
+                        tokenStore.clear()
+                    }
+                }
+            },
+        )
     }
     suspend fun timelinePage(
         cursor: String?,
@@ -159,6 +170,19 @@ class MomentoRepository(
     override suspend fun uploadBackupChunk(uploadId: String, range: String, contentHash: String, body: RequestBody): BackupUploadResponse = api().uploadChunk(uploadId, range, contentHash, body)
     override suspend fun completeBackupUpload(uploadId: String): BackupUploadResponse = api().completeUpload(BackupUploadIdRequest(uploadId))
     override suspend fun cancelBackupUpload(uploadId: String): BackupUploadResponse = api().cancelUpload(BackupUploadIdRequest(uploadId))
+}
+
+internal suspend fun runBestEffortLogout(
+    remoteLogout: suspend () -> Unit,
+    clearLocalState: suspend () -> Unit,
+) {
+    try {
+        remoteLogout()
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+    } finally {
+        clearLocalState()
+    }
 }
 
 fun timelineRequest(
