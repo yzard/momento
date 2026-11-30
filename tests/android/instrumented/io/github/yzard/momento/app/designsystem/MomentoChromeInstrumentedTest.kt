@@ -3,7 +3,12 @@ package io.github.yzard.momento.app.designsystem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +33,7 @@ class MomentoChromeInstrumentedTest {
                     MomentoPageHeader(
                         title = "Albums",
                         subtitle = null,
+                        titleAction = null,
                         modifier = Modifier,
                         leadingContent = null,
                         trailingContent = null,
@@ -46,6 +52,35 @@ class MomentoChromeInstrumentedTest {
         composeRule.onNodeWithText("Albums").assertIsDisplayed()
         composeRule.onNodeWithText("Create album").assertHasClickAction().performClick()
         composeRule.runOnIdle { assertEquals(1, clicks) }
+    }
+
+    @Test
+    fun pageHeaderTitleActionExposesButtonRoleAndChoosePeriodDescription() {
+        var periodClicks = 0
+        composeRule.setContent {
+            MomentoTheme(ThemePreference.LIGHT) {
+                MomentoPageHeader(
+                    title = "2026-11-07",
+                    subtitle = "Timeline",
+                    titleAction = MomentoPageTitleAction(
+                        contentDescription = "Choose period",
+                        icon = Icons.Default.CalendarMonth,
+                        testTag = "timeline-date-control",
+                        perform = { periodClicks += 1 },
+                    ),
+                    modifier = Modifier,
+                    leadingContent = null,
+                    trailingContent = null,
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Choose period")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(1, periodClicks) }
     }
 
     @Test
@@ -69,5 +104,4 @@ class MomentoChromeInstrumentedTest {
         composeRule.onNodeWithContentDescription("Back to places").assertHasClickAction().performClick()
         composeRule.runOnIdle { assertEquals(1, backClicks) }
     }
-
 }

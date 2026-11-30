@@ -12,28 +12,39 @@ class MomentoChromeTest {
     private val colors = FloatingControlColors(
         container = Color(0xF01C1C1E),
         glassContainer = Color(0xFF1C1C1E).copy(alpha = 0.70f),
+        glassThickContainer = Color(0xFF1C1C1E).copy(alpha = 0.84f),
+        tintContainer = Color(0xFF1C1C1E).copy(alpha = 0.78f),
+        tintThickContainer = Color(0xFF1C1C1E).copy(alpha = 0.88f),
         content = Color.White,
+        secondaryContent = Color(0xFFE5E5EA),
         selected = Color.White.copy(alpha = 0.16f),
         outline = Color.White.copy(alpha = 0.12f),
+        highlight = Color.White.copy(alpha = 0.10f),
+        separator = Color.White.copy(alpha = 0.16f),
     )
 
     @Test
-    fun idleActionChipUsesTheAppropriateMaterialForGlassEnabledAndDisabled() {
+    fun idleActionChipReturnsBaseMaterialForEveryGlassMode() {
+        for (mode in MomentoGlassMode.entries) {
+            val base = momentoGlassFill(colors, mode, MomentoGlassMaterial.CHROME)
+            assertEquals(
+                base,
+                momentoActionChipContainerColor(base, colors, pressed = false, enabled = true),
+            )
+        }
         assertEquals(
-            colors.container,
-            momentoActionChipContainerColor(colors, pressed = false, enabled = true, glassEnabled = false),
-        )
-        assertEquals(
-            colors.glassContainer,
-            momentoActionChipContainerColor(colors, pressed = false, enabled = true, glassEnabled = true),
+            Color.Transparent,
+            momentoActionChipContainerColor(Color.Transparent, colors, pressed = false, enabled = true),
         )
     }
 
     @Test
-    fun pressedActionChipUsesAVisibleMonochromeHighlightForBothGlassPaths() {
-        for (glassEnabled in listOf(false, true)) {
-            val base = if (glassEnabled) colors.glassContainer else colors.container
-            val pressed = momentoActionChipContainerColor(colors, pressed = true, enabled = true, glassEnabled = glassEnabled)
+    fun pressedActionChipUsesAVisibleMonochromeHighlightForEveryGlassMode() {
+        val bases = MomentoGlassMode.entries.map { mode ->
+            momentoGlassFill(colors, mode, MomentoGlassMaterial.CHROME)
+        } + Color.Transparent
+        for (base in bases) {
+            val pressed = momentoActionChipContainerColor(base, colors, pressed = true, enabled = true)
 
             assertNotEquals(base, pressed)
             assertTrue(pressed.alpha > base.alpha)
@@ -41,10 +52,12 @@ class MomentoChromeTest {
     }
 
     @Test
-    fun disabledActionChipDimsTheActiveMaterialForBothGlassPaths() {
-        for (glassEnabled in listOf(false, true)) {
-            val base = if (glassEnabled) colors.glassContainer else colors.container
-            val disabled = momentoActionChipContainerColor(colors, pressed = false, enabled = false, glassEnabled = glassEnabled)
+    fun disabledActionChipDimsTheActiveMaterialForEveryGlassMode() {
+        val bases = MomentoGlassMode.entries.map { mode ->
+            momentoGlassFill(colors, mode, MomentoGlassMaterial.CHROME)
+        } + Color.Transparent
+        for (base in bases) {
+            val disabled = momentoActionChipContainerColor(base, colors, pressed = false, enabled = false)
 
             assertEquals(base.alpha * 0.55f, disabled.alpha, 0.01f)
         }

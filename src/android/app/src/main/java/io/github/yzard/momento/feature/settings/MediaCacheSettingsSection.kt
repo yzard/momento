@@ -2,7 +2,6 @@ package io.github.yzard.momento.feature.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.core.cache.MediaCacheLimit
 import io.github.yzard.momento.core.cache.MediaCacheStore
 import java.io.IOException
@@ -60,11 +60,17 @@ internal fun MediaCacheSettingsSection() {
         },
     )
     error?.let { message ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("Local Cache Limit") },
+            title = "Local Cache Limit",
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            confirmLabel = "OK",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = { error = null },
+            dismissLabel = null,
+            dismissEnabled = true,
+            dismiss = { error = null },
         )
     }
 }

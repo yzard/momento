@@ -117,9 +117,15 @@ internal val momentoShapes = Shapes(
 data class FloatingControlColors(
     val container: Color,
     val glassContainer: Color,
+    val glassThickContainer: Color,
+    val tintContainer: Color,
+    val tintThickContainer: Color,
     val content: Color,
+    val secondaryContent: Color,
     val selected: Color,
     val outline: Color,
+    val highlight: Color,
+    val separator: Color,
 )
 
 val momentoFloatingElevation = 16.dp
@@ -130,19 +136,35 @@ val LocalMomentoDarkTheme = staticCompositionLocalOf { false }
 fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = FloatingControlColors(
     container = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.97f) else Color.White.copy(alpha = 0.98f),
     glassContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.72f),
+    glassThickContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.84f) else Color.White.copy(alpha = 0.86f),
+    tintContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.80f),
+    tintThickContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f),
     content = if (darkTheme) Color.White else Color.Black,
+    secondaryContent = if (darkTheme) Color(0xFFE5E5EA) else Color(0xFF3A3A3C),
     selected = if (darkTheme) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
     outline = if (darkTheme) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
+    highlight = if (darkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f),
+    separator = if (darkTheme) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
 )
 
 @Composable
 fun momentoFloatingControlColors(): FloatingControlColors =
     momentoFloatingControlColors(LocalMomentoDarkTheme.current)
 
-@Composable
-fun momentoDialogContainerColor(): Color {
-    val colors = momentoFloatingControlColors()
-    return if (LocalMomentoGlassEnabled.current) colors.glassContainer else colors.container
+fun momentoGlassFill(
+    colors: FloatingControlColors,
+    mode: MomentoGlassMode,
+    material: MomentoGlassMaterial,
+): Color = when (mode) {
+    MomentoGlassMode.SOLID -> colors.container
+    MomentoGlassMode.BLUR -> when (material) {
+        MomentoGlassMaterial.CHROME -> colors.glassContainer
+        MomentoGlassMaterial.THICK -> colors.glassThickContainer
+    }
+    MomentoGlassMode.TINT -> when (material) {
+        MomentoGlassMaterial.CHROME -> colors.tintContainer
+        MomentoGlassMaterial.THICK -> colors.tintThickContainer
+    }
 }
 
 @Composable
@@ -167,7 +189,7 @@ fun MomentoTheme(themePreference: ThemePreference, content: @Composable () -> Un
         ThemePreference.LIGHT -> false
         ThemePreference.DARK -> true
     }
-    val glassEnabled = rememberMomentoGlassEnabled()
+    val glassState = rememberMomentoGlassState()
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -183,7 +205,7 @@ fun MomentoTheme(themePreference: ThemePreference, content: @Composable () -> Un
     }
     CompositionLocalProvider(
         LocalMomentoDarkTheme provides darkTheme,
-        LocalMomentoGlassEnabled provides glassEnabled,
+        LocalMomentoGlassState provides glassState,
     ) {
         MaterialTheme(
             colorScheme = momentoColorScheme(darkTheme),

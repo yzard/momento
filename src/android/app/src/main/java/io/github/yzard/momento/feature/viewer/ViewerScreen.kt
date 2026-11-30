@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,19 +59,15 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,10 +89,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -130,14 +130,21 @@ import io.github.yzard.momento.feature.albums.AlbumAddMediaSheet
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
+import io.github.yzard.momento.app.designsystem.MomentoDropdownMenu
+import io.github.yzard.momento.app.designsystem.MomentoEdgeScrim
 import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
 import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
+import io.github.yzard.momento.app.designsystem.MomentoGlassEdge
+import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
 import io.github.yzard.momento.app.designsystem.MomentoGlassSurface
+import io.github.yzard.momento.app.designsystem.MomentoModalBottomSheet
+import io.github.yzard.momento.app.designsystem.MomentoScrimEdge
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlHeight
 import io.github.yzard.momento.app.designsystem.momentoLargeRadius
+import io.github.yzard.momento.app.designsystem.momentoViewerEdgeScrimAlpha
 import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.LocalMomentoDarkTheme
 import io.github.yzard.momento.feature.media.MediaThumbnail
@@ -467,13 +474,20 @@ fun ViewerScreen(
                 paneSizing.initialWidthDp
             }
             val viewerBackdrop = rememberMomentoBackdrop()
+            val activeBackdrop = if (item.mediaType == "video") null else viewerBackdrop
+            val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
+            val safeTop = safeDrawingPadding.calculateTopPadding()
+            val safeBottom = safeDrawingPadding.calculateBottomPadding()
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     HorizontalPager(
                         state = pagerState,
                         key = { page -> items[page].id },
                         userScrollEnabled = chromeState.sheet == null && zoomedMediaId == null,
-                        modifier = Modifier.fillMaxSize().momentoBackdropSource(viewerBackdrop),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .momentoBackdropSource(viewerBackdrop)
+                            .background(Color.Black),
                     ) { page ->
                         ViewerMedia(
                             media = items[page],
@@ -499,25 +513,33 @@ fun ViewerScreen(
                         )
                     }
 
-                    CompositionLocalProvider(LocalMomentoBackdrop provides viewerBackdrop) {
+                    CompositionLocalProvider(LocalMomentoBackdrop provides activeBackdrop) {
                         androidx.compose.animation.AnimatedVisibility(
                             visible = chromeState.visible,
                             enter = fadeIn(),
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                         ) {
-                            ViewerTopControls(
-                                timestamp = timestamp,
-                                place = viewerPlace(item),
-                                close = close,
-                                albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
-                                information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
-                                share = { scope.launch { shareCurrent() } },
-                                trash = { confirmTrash = true },
-                                sharing = sharing,
-                                interactionChanged = ::changeChromeInteraction,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Box(Modifier.fillMaxWidth()) {
+                                MomentoEdgeScrim(
+                                    edge = MomentoScrimEdge.TOP,
+                                    height = safeTop + 80.dp,
+                                    color = Color.Black.copy(alpha = momentoViewerEdgeScrimAlpha),
+                                    modifier = Modifier.align(Alignment.TopCenter),
+                                )
+                                ViewerTopControls(
+                                    timestamp = timestamp,
+                                    place = viewerPlace(item),
+                                    close = close,
+                                    albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
+                                    information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
+                                    share = { scope.launch { shareCurrent() } },
+                                    trash = { confirmTrash = true },
+                                    sharing = sharing,
+                                    interactionChanged = ::changeChromeInteraction,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                         androidx.compose.animation.AnimatedVisibility(
                             visible = chromeState.visible,
@@ -525,21 +547,29 @@ fun ViewerScreen(
                             exit = fadeOut(),
                             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
                         ) {
-                            ViewerBottomControls(
-                                media = items,
-                                currentIndex = index,
-                                repository = repository,
-                                player = activeVideoPlayer?.takeIf { it.first == item.id }?.second,
-                                navigate = { target -> scope.launch { pagerState.animateScrollToPage(target) } },
-                                sharing = sharing,
-                                share = { scope.launch { shareCurrent() } },
-                                albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
-                                information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
-                                trash = { confirmTrash = true },
-                                userInteracted = ::recordChromeInteraction,
-                                interactionChanged = ::changeChromeInteraction,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Box(Modifier.fillMaxWidth()) {
+                                MomentoEdgeScrim(
+                                    edge = MomentoScrimEdge.BOTTOM,
+                                    height = safeBottom + 160.dp,
+                                    color = Color.Black.copy(alpha = momentoViewerEdgeScrimAlpha),
+                                    modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                                ViewerBottomControls(
+                                    media = items,
+                                    currentIndex = index,
+                                    repository = repository,
+                                    player = activeVideoPlayer?.takeIf { it.first == item.id }?.second,
+                                    navigate = { target -> scope.launch { pagerState.animateScrollToPage(target) } },
+                                    sharing = sharing,
+                                    share = { scope.launch { shareCurrent() } },
+                                    albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
+                                    information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
+                                    trash = { confirmTrash = true },
+                                    userInteracted = ::recordChromeInteraction,
+                                    interactionChanged = ::changeChromeInteraction,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -580,21 +610,15 @@ fun ViewerScreen(
         chromeState.sheet == ViewerSheet.ALBUMS ||
         (chromeState.sheet == ViewerSheet.INFORMATION && informationPresentation == ViewerInformationPresentation.BOTTOM)
     ) {
-        ModalBottomSheet(
+        MomentoModalBottomSheet(
             onDismissRequest = { chromeState = chromeState.closeSheet() },
             sheetState = sheetState,
-            modifier = Modifier.fillMaxWidth(),
             sheetMaxWidth = if (chromeState.sheet == ViewerSheet.INFORMATION) {
                 Dp.Unspecified
             } else {
                 BottomSheetDefaults.SheetMaxWidth
             },
-            containerColor = if (chromeState.sheet == ViewerSheet.ALBUMS) {
-                momentoDialogContainerColor()
-            } else {
-                MaterialTheme.colorScheme.background
-            },
-            contentColor = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth(),
         ) {
             when (chromeState.sheet) {
                 ViewerSheet.ALBUMS -> AlbumAddMediaSheet(
@@ -612,29 +636,32 @@ fun ViewerScreen(
     }
 
     if (confirmTrash) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!trashing) confirmTrash = false },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text("Move to Trash?") },
+            title = "Move to Trash?",
             text = { Text(item.originalFilename) },
-            confirmButton = {
-                TextButton(
-                    onClick = { scope.launch { trashCurrent() } },
-                    enabled = !trashing,
-                ) { Text("Move") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmTrash = false }, enabled = !trashing) { Text("Cancel") }
-            },
+            confirmLabel = "Move",
+            confirmDestructive = true,
+            confirmEnabled = !trashing,
+            confirm = { scope.launch { trashCurrent() } },
+            dismissLabel = "Cancel",
+            dismissEnabled = !trashing,
+            dismiss = { confirmTrash = false },
         )
     }
 
     error?.let { message ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { error = null },
-            title = { Text("Media action unavailable") },
+            title = "Media action unavailable",
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            confirmLabel = "OK",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = { error = null },
+            dismissLabel = null,
+            dismissEnabled = true,
+            dismiss = { error = null },
         )
     }
 }
@@ -843,6 +870,7 @@ private fun ViewerTopControls(
     modifier: Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val floatingColors = momentoFloatingControlColors()
     fun dismissMenu() { menuOpen = false; interactionChanged(false) }
     Row(
         modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
@@ -866,6 +894,7 @@ private fun ViewerTopControls(
                     val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}"
                     if (subtitle.isNotBlank()) {
                         Text(subtitle, style = MaterialTheme.typography.labelSmall,
+                            color = floatingColors.secondaryContent,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -875,7 +904,7 @@ private fun ViewerTopControls(
             MomentoFloatingButton(modifier = Modifier, onClick = { menuOpen = true; interactionChanged(true) }) {
                 Icon(Icons.Default.MoreHoriz, "More media actions")
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {
+            MomentoDropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {
                 DropdownMenuItem(text = { Text("Information") }, onClick = { dismissMenu(); information() })
                 DropdownMenuItem(text = { Text("Add to album") }, onClick = { dismissMenu(); albums() })
                 DropdownMenuItem(text = { Text("Share original") }, enabled = !sharing, onClick = { dismissMenu(); share() })
@@ -992,55 +1021,67 @@ private fun ViewerFilmstrip(
             }
     }
 
-    BoxWithConstraints(modifier.height(52.dp)) {
-        val thumbnailSize = 32.dp
-        val centeredPadding = ((maxWidth - thumbnailSize) / 2).coerceAtLeast(0.dp)
-        val edgeVisibility = filmstripEdgeVisibility(
-            canScrollBackward = listState.canScrollBackward,
-            canScrollForward = listState.canScrollForward,
-        )
-        LazyRow(
-            state = listState,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = centeredPadding),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            itemsIndexed(media, key = { _, item -> item.id }) { index, item ->
-                MediaThumbnail(
-                    media = item,
-                    repository = repository,
-                    trashed = false,
-                    tiny = true,
-                    modifier = Modifier
-                        .width(thumbnailSize).height(44.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .border(
-                            width = if (index == currentIndex) 2.dp else 0.dp,
-                            color = floatingColors.content,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                        .clickable { navigate(index) },
-                )
+    MomentoGlassSurface(
+        modifier = modifier.height(60.dp),
+        shape = RoundedCornerShape(momentoLargeRadius),
+        material = MomentoGlassMaterial.CHROME,
+        fillOverride = null,
+        edge = MomentoGlassEdge.OUTLINE,
+        elevated = true,
+        backdrop = LocalMomentoBackdrop.current,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = 4.dp)) {
+            val thumbnailSize = 32.dp
+            val centeredPadding = ((maxWidth - thumbnailSize) / 2).coerceAtLeast(0.dp)
+            val edgeVisibility = filmstripEdgeVisibility(
+                canScrollBackward = listState.canScrollBackward,
+                canScrollForward = listState.canScrollForward,
+            )
+            LazyRow(
+                state = listState,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = centeredPadding),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        if (edgeVisibility.left || edgeVisibility.right) {
+                            val fadePx = 36.dp.toPx()
+                            val fraction = if (size.width > 0f) (fadePx / size.width).coerceIn(0f, 0.5f) else 0f
+                            val leftColor = if (edgeVisibility.left) Color.Transparent else Color.Black
+                            val rightColor = if (edgeVisibility.right) Color.Transparent else Color.Black
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to leftColor,
+                                    fraction to Color.Black,
+                                    (1f - fraction) to Color.Black,
+                                    1f to rightColor,
+                                ),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                    },
+            ) {
+                itemsIndexed(media, key = { _, item -> item.id }) { index, item ->
+                    MediaThumbnail(
+                        media = item,
+                        repository = repository,
+                        trashed = false,
+                        tiny = true,
+                        modifier = Modifier
+                            .width(thumbnailSize).height(44.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(
+                                width = if (index == currentIndex) 2.dp else 0.dp,
+                                color = floatingColors.content,
+                                shape = RoundedCornerShape(4.dp),
+                            )
+                            .clickable { navigate(index) },
+                    )
+                }
             }
-        }
-        if (edgeVisibility.left) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(36.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent))),
-            )
-        }
-        if (edgeVisibility.right) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(36.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black))),
-            )
         }
     }
 }
@@ -1074,6 +1115,11 @@ private fun VideoPlaybackControls(
     MomentoGlassSurface(
         modifier = modifier.padding(horizontal = 12.dp),
         shape = RoundedCornerShape(momentoLargeRadius),
+        material = MomentoGlassMaterial.CHROME,
+        fillOverride = null,
+        edge = MomentoGlassEdge.OUTLINE,
+        elevated = true,
+        backdrop = LocalMomentoBackdrop.current,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

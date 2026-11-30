@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.core.data.AdministrationRepository
 import io.github.yzard.momento.core.model.User
 import kotlinx.coroutines.launch
@@ -174,9 +174,9 @@ internal fun UserAdministration(
         )
     }
     pendingRoleChange?.let { (user, role) ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { pendingRoleChange = null },
-            title = { Text("Change ${user.username}'s permission?") },
+            title = "Change ${user.username}'s permission?",
             text = {
                 Text(
                     if (role == "admin") {
@@ -186,27 +186,33 @@ internal fun UserAdministration(
                     },
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingRoleChange = null
-                    scope.launch { updateUser(user, role, null) }
-                }) { Text("Change permission") }
+            confirmLabel = "Change permission",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = {
+                pendingRoleChange = null
+                scope.launch { updateUser(user, role, null) }
             },
-            dismissButton = { TextButton(onClick = { pendingRoleChange = null }) { Text("Cancel") } },
+            dismissLabel = "Cancel",
+            dismissEnabled = true,
+            dismiss = { pendingRoleChange = null },
         )
     }
     pendingDelete?.let { user ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${user.username}?") },
+            title = "Delete ${user.username}?",
             text = { Text("This account can no longer sign in. Existing media is not deleted.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingDelete = null
-                    scope.launch { deleteUser(user) }
-                }) { Text("Delete") }
+            confirmLabel = "Delete",
+            confirmDestructive = true,
+            confirmEnabled = true,
+            confirm = {
+                pendingDelete = null
+                scope.launch { deleteUser(user) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissLabel = "Cancel",
+            dismissEnabled = true,
+            dismiss = { pendingDelete = null },
         )
     }
 }
@@ -338,9 +344,9 @@ private fun CreateUserDialog(
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    AlertDialog(
+    MomentoAlertDialog(
         onDismissRequest = { if (!submitting) dismiss() },
-        title = { Text("Create user") },
+        title = "Create user",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -377,38 +383,38 @@ private fun CreateUserDialog(
                 error?.let { AdminError(it) }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val validation = newUserValidation(username, email, password)
-                    if (validation != null) {
-                        error = validation
-                        return@TextButton
-                    }
-                    scope.launch {
-                        submitting = true
-                        try {
-                            repository.createUser(
-                                username.trim(),
-                                email.trim(),
-                                password,
-                                if (admin) "admin" else "user",
-                            )
-                            complete()
-                        } catch (_: IOException) {
-                            error = "Could not create user"
-                        } catch (_: HttpException) {
-                            error = "Could not create user"
-                        } catch (_: SerializationException) {
-                            error = "Could not create user"
-                        } finally {
-                            submitting = false
-                        }
-                    }
-                },
-                enabled = !submitting,
-            ) { Text(if (submitting) "Creating" else "Create") }
+        confirmLabel = if (submitting) "Creating" else "Create",
+        confirmDestructive = false,
+        confirmEnabled = !submitting,
+        confirm = {
+            val validation = newUserValidation(username, email, password)
+            if (validation != null) {
+                error = validation
+                return@MomentoAlertDialog
+            }
+            scope.launch {
+                submitting = true
+                try {
+                    repository.createUser(
+                        username.trim(),
+                        email.trim(),
+                        password,
+                        if (admin) "admin" else "user",
+                    )
+                    complete()
+                } catch (_: IOException) {
+                    error = "Could not create user"
+                } catch (_: HttpException) {
+                    error = "Could not create user"
+                } catch (_: SerializationException) {
+                    error = "Could not create user"
+                } finally {
+                    submitting = false
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = dismiss, enabled = !submitting) { Text("Cancel") } },
+        dismissLabel = "Cancel",
+        dismissEnabled = !submitting,
+        dismiss = dismiss,
     )
 }

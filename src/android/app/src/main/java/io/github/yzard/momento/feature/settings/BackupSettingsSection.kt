@@ -24,14 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -503,21 +502,16 @@ private fun BackupHistoryDialog(
     dismiss: () -> Unit,
     confirm: () -> Unit,
 ) {
-    AlertDialog(
+    MomentoAlertDialog(
         onDismissRequest = { if (!busy) dismiss() },
-        title = { Text(title) },
+        title = title,
         text = { Text(explanation) },
-        confirmButton = {
-            TextButton(
-                onClick = confirm,
-                enabled = !busy,
-                colors = if (destructive) {
-                    ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                } else {
-                    ButtonDefaults.textButtonColors()
-                },
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = dismiss, enabled = !busy) { Text("Cancel") } },
+        confirmLabel = confirmLabel,
+        confirmDestructive = destructive,
+        confirmEnabled = !busy,
+        confirm = confirm,
+        dismissLabel = "Cancel",
+        dismissEnabled = !busy,
+        dismiss = dismiss,
     )
 }

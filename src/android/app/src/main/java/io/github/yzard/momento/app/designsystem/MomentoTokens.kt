@@ -22,6 +22,13 @@ val momentoExtraLargeRadius = 28.dp
 val momentoGridGap = 2.dp
 val momentoGlassBlurRadius = 24.dp
 val momentoThickGlassBlurRadius = 40.dp
+const val momentoGlassSaturation = 1.8f
+const val momentoModalScrimAlphaLight = 0.32f
+const val momentoModalScrimAlphaDark = 0.55f
+const val momentoEdgeScrimAlpha = 0.60f
+const val momentoViewerEdgeScrimAlpha = 0.45f
+const val momentoAuthArtworkAlphaLight = 0.50f
+const val momentoAuthArtworkAlphaDark = 0.35f
 
 val momentoStandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 const val momentoQuickDurationMillis = 200

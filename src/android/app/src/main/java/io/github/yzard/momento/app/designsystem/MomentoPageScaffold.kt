@@ -62,6 +62,7 @@ fun momentoPageLayout(
 fun MomentoPageScaffold(
     title: String,
     subtitle: String?,
+    titleAction: MomentoPageTitleAction?,
     backContentDescription: String?,
     onBack: (() -> Unit)?,
     trailingContent: (@Composable RowScope.() -> Unit)?,
@@ -77,17 +78,14 @@ fun MomentoPageScaffold(
 
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val hasOverlayChrome = trailingContent != null || bottomContent != null
-    val backdrop = if (hasOverlayChrome) rememberMomentoBackdrop() else null
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    val backdrop = rememberMomentoBackdrop()
+    val edgeScrimColor = MaterialTheme.colorScheme.background.copy(alpha = momentoEdgeScrimAlpha)
+    Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .momentoBackdropSource(backdrop),
+                .momentoBackdropSource(backdrop)
+                .background(MaterialTheme.colorScheme.background),
         ) {
             content(
                 PaddingValues(
@@ -98,25 +96,40 @@ fun MomentoPageScaffold(
                 ),
             )
         }
-        CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
-            MomentoPageHeader(
-                title = title,
-                subtitle = subtitle,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.statusBars),
-                leadingContent = onBack?.let { backAction ->
-                    {
-                        IconButton(onClick = backAction) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = requireNotNull(backContentDescription),
-                            )
-                        }
-                    }
-                },
-                trailingContent = trailingContent,
+        MomentoEdgeScrim(
+            edge = MomentoScrimEdge.TOP,
+            height = statusBarPadding + 80.dp,
+            color = edgeScrimColor,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        if (reserveBottomControls || bottomContent != null) {
+            MomentoEdgeScrim(
+                edge = MomentoScrimEdge.BOTTOM,
+                height = navigationBarPadding + 92.dp,
+                color = edgeScrimColor,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+        CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
+            MomentoGlassBar(modifier = Modifier.align(Alignment.TopStart)) {
+                MomentoPageHeader(
+                    title = title,
+                    subtitle = subtitle,
+                    titleAction = titleAction,
+                    modifier = Modifier,
+                    leadingContent = onBack?.let { backAction ->
+                        {
+                            IconButton(onClick = backAction) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = requireNotNull(backContentDescription),
+                                )
+                            }
+                        }
+                    },
+                    trailingContent = trailingContent,
+                )
+            }
             if (bottomContent != null) {
                 Box(
                     modifier = Modifier

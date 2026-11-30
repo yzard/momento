@@ -37,6 +37,7 @@ fun MomentoCollectionDetail(
     MomentoPageScaffold(
         title = title,
         subtitle = subtitle,
+        titleAction = null,
         backContentDescription = backContentDescription,
         onBack = close,
         trailingContent = null,

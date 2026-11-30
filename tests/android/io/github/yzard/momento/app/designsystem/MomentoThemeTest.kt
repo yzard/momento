@@ -1,13 +1,11 @@
 package io.github.yzard.momento.app.designsystem
 
-import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import kotlin.math.pow
 import org.junit.Test
@@ -41,16 +39,23 @@ class MomentoThemeTest {
     }
 
     @Test
-    fun floatingControlsStayReadableInBothGlassEnabledAndDisabledPaths() {
+    fun floatingControlsStayReadableInEveryGlassModeAndMaterial() {
         for (dark in listOf(false, true)) {
             val colors = momentoFloatingControlColors(dark)
-            for (fill in listOf(colors.container, colors.glassContainer)) {
-                for (backdrop in listOf(Color.Black, Color.White)) {
-                    val composited = fill.compositeOver(backdrop)
-                    assertTrue(
-                        "Contrast failed for dark=$dark fill=$fill over $backdrop",
-                        contrast(colors.content, composited) >= 4.5,
-                    )
+            for (mode in MomentoGlassMode.entries) {
+                for (material in MomentoGlassMaterial.entries) {
+                    val fill = momentoGlassFill(colors, mode, material)
+                    for (backdrop in listOf(Color.Black, Color.White)) {
+                        val composited = fill.compositeOver(backdrop)
+                        assertTrue(
+                            "Primary contrast failed for dark=$dark mode=$mode material=$material over $backdrop",
+                            contrast(colors.content, composited) >= 4.5,
+                        )
+                        assertTrue(
+                            "Secondary contrast failed for dark=$dark mode=$mode material=$material over $backdrop",
+                            contrast(colors.secondaryContent, composited) >= 4.5,
+                        )
+                    }
                 }
             }
             if (dark) {
@@ -58,6 +63,30 @@ class MomentoThemeTest {
                 assertTrue((boundary + 0.05) / 0.05 >= 1.5)
                 assertTrue("Floating controls use the deeper charcoal fill", luminance(colors.container) < 0.02)
             }
+        }
+    }
+
+    @Test
+    fun tintFillsStayVisiblyTranslucentAndThickerThanBlur() {
+        for (dark in listOf(false, true)) {
+            val colors = momentoFloatingControlColors(dark)
+            for (material in MomentoGlassMaterial.entries) {
+                val blurFill = momentoGlassFill(colors, MomentoGlassMode.BLUR, material)
+                val tintFill = momentoGlassFill(colors, MomentoGlassMode.TINT, material)
+                val solidFill = momentoGlassFill(colors, MomentoGlassMode.SOLID, material)
+                assertTrue(
+                    "Expected blur < tint alpha for dark=$dark material=$material",
+                    blurFill.alpha < tintFill.alpha,
+                )
+                assertTrue(
+                    "Expected tint < solid alpha for dark=$dark material=$material",
+                    tintFill.alpha < solidFill.alpha,
+                )
+            }
+            assertTrue(
+                "Expected tintThickContainer alpha <= 0.90f (within 8-bit sRGB rounding) for dark=$dark",
+                colors.tintThickContainer.alpha <= 0.90f + 1f / 255f,
+            )
         }
     }
 
@@ -76,7 +105,10 @@ class MomentoThemeTest {
         assertEquals(0.97f, dark.container.alpha, 0.01f)
         assertEquals(0.72f, light.glassContainer.alpha, 0.01f)
         assertEquals(0.70f, dark.glassContainer.alpha, 0.01f)
+        assertEquals(0.86f, light.glassThickContainer.alpha, 0.01f)
+        assertEquals(0.84f, dark.glassThickContainer.alpha, 0.01f)
         assertEquals(Color(0xFF1C1C1E), dark.glassContainer.copy(alpha = 1f))
+        assertEquals(Color(0xFF1C1C1E), dark.glassThickContainer.copy(alpha = 1f))
         assertEquals(0.55f, momentoMediaScrim.alpha, 0.01f)
     }
 
@@ -99,13 +131,5 @@ class MomentoThemeTest {
         assertEquals(14.dp, momentoMediumRadius)
         assertEquals(20.dp, momentoLargeRadius)
         assertEquals(28.dp, momentoExtraLargeRadius)
-    }
-
-    @Test
-    fun glassAvailabilityHonorsApiLevelPowerSaveAndAnimatorScale() {
-        assertTrue(isMomentoGlassAvailable(Build.VERSION_CODES.S, powerSaveMode = false, animatorDurationScale = 1f))
-        assertFalse(isMomentoGlassAvailable(Build.VERSION_CODES.R, powerSaveMode = false, animatorDurationScale = 1f))
-        assertFalse(isMomentoGlassAvailable(Build.VERSION_CODES.S, powerSaveMode = true, animatorDurationScale = 1f))
-        assertFalse(isMomentoGlassAvailable(Build.VERSION_CODES.S, powerSaveMode = false, animatorDurationScale = 0f))
     }
 }

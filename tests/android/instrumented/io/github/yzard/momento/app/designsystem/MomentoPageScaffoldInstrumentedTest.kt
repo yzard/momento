@@ -2,10 +2,16 @@ package io.github.yzard.momento.app.designsystem
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,6 +35,7 @@ class MomentoPageScaffoldInstrumentedTest {
                 MomentoPageScaffold(
                     title = "Paris",
                     subtitle = "France · 12 media",
+                    titleAction = null,
                     backContentDescription = "Back to places",
                     onBack = { backClicks += 1 },
                     trailingContent = null,
@@ -58,6 +65,7 @@ class MomentoPageScaffoldInstrumentedTest {
                     MomentoPageScaffold(
                         title = "Albums",
                         subtitle = "24 memories",
+                        titleAction = null,
                         backContentDescription = null,
                         onBack = null,
                         trailingContent = null,
@@ -77,12 +85,19 @@ class MomentoPageScaffoldInstrumentedTest {
         composeRule.onNodeWithText("Album grid").assertIsDisplayed()
     }
 
-    @Test fun systemThemePageKeepsTheSamePageContract() {
+    @Test fun systemThemePageKeepsTheSamePageContractAndTitleAction() {
+        var periodClicks = 0
         composeRule.setContent {
             MomentoTheme(ThemePreference.SYSTEM) {
                 MomentoPageScaffold(
-                    title = "Timeline",
-                    subtitle = null,
+                    title = "2026-11-07",
+                    subtitle = "Timeline",
+                    titleAction = MomentoPageTitleAction(
+                        contentDescription = "Choose period",
+                        icon = Icons.Default.CalendarMonth,
+                        testTag = "timeline-date-control",
+                        perform = { periodClicks += 1 },
+                    ),
                     backContentDescription = null,
                     onBack = null,
                     trailingContent = null,
@@ -96,7 +111,12 @@ class MomentoPageScaffoldInstrumentedTest {
             }
         }
 
-        composeRule.onNodeWithText("Timeline").assertIsDisplayed()
+        composeRule.onNodeWithText("2026-11-07").assertIsDisplayed()
         composeRule.onNodeWithText("Timeline content").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Choose period")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
+            .performClick()
+        composeRule.runOnIdle { assertEquals(1, periodClicks) }
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +44,7 @@ import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.RequestResult
 import io.github.yzard.momento.core.data.runRequest
 import io.github.yzard.momento.core.data.userMessage
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
@@ -205,6 +204,7 @@ fun DeduplicateScreen(
     MomentoPageScaffold(
         title = "Deduplicate",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
@@ -311,32 +311,34 @@ MomentoSelectionDock(
     }
 
     if (confirmTrash) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!working) confirmTrash = false },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text(deduplicateTrashConfirmation(selectedMediaIds.size)) },
+            title = deduplicateTrashConfirmation(selectedMediaIds.size),
             text = { Text("Only the selected media will move. At least one item must remain in every group.") },
-            confirmButton = {
-                TextButton(onClick = { scope.launch { moveSelectedToTrash() } }, enabled = !working) {
-                    Text(if (working) "Moving" else "Move ${selectedMediaIds.size}")
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmTrash = false }, enabled = !working) { Text("Cancel") } },
+            confirmLabel = if (working) "Moving" else "Move ${selectedMediaIds.size}",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = { scope.launch { moveSelectedToTrash() } },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { confirmTrash = false },
         )
     }
     confirmAdminAction?.let { action ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { confirmAdminAction = null },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text(if (action == "clean") "Clean deduplication data?" else "Cancel deduplication?") },
+            title = if (action == "clean") "Clean deduplication data?" else "Cancel deduplication?",
             text = { Text(if (action == "clean") "Stored similarity results and duplicate groups will be removed." else "Queued and active deduplication jobs will be cancelled.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmAdminAction = null
-                    scope.launch { runAdminAction(action) }
-                }) { Text(if (action == "clean") "Clean" else "Cancel jobs") }
+            confirmLabel = if (action == "clean") "Clean" else "Cancel jobs",
+            confirmDestructive = action == "clean",
+            confirmEnabled = true,
+            confirm = {
+                confirmAdminAction = null
+                scope.launch { runAdminAction(action) }
             },
-            dismissButton = { TextButton(onClick = { confirmAdminAction = null }) { Text("Keep current data") } },
+            dismissLabel = "Keep current data",
+            dismissEnabled = true,
+            dismiss = { confirmAdminAction = null },
         )
     }
 }

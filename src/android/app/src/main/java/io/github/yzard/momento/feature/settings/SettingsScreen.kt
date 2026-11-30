@@ -34,6 +34,7 @@ fun SettingsScreen(
     MomentoPageScaffold(
         title = "Settings",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = null,

@@ -369,6 +369,7 @@ fun NativeMapScreen(
     MomentoPageScaffold(
         title = "Map",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = null,

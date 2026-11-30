@@ -38,11 +38,14 @@ items have no redundant count badge.
 Full design tokens and platform specs live in [apple_glass_design.md](apple_glass_design.md).
 Two deliberate deviations apply relative to the original baseline above:
 
-- **Android floating fill alpha**: when glass is enabled (API 31+ with power-save off
-  and animations active), `MomentoFloatingSurface` uses `glassContainer` (white `0.72` /
-  `#1C1C1E` `0.70`) over a 24 dp backdrop blur instead of the near-opaque `0.98`/`0.97`
-  fill, while retaining the hue, 1 dp outline, 56 dp control height, and elevation. When
-  glass is disabled, the near-opaque solid fill remains unchanged.
+- **Android floating fill alpha**: `MomentoGlassSurface` uses three render modes (`BLUR`,
+  `TINT`, `SOLID`) across chrome and thick materials while retaining the monochrome hue
+  (white / `#1C1C1E`), 1 dp outline, 56 dp control height, and elevation: `BLUR` pairs
+  `glassContainer` (`0.72`/`0.70`) or `glassThickContainer` (`0.86`/`0.84`) with a
+  1.8×-saturated backdrop blur (24 dp chrome / 40 dp thick); `TINT` uses visibly
+  translucent `tintContainer` (`0.80`/`0.78`) or `tintThickContainer` (`0.90`/`0.88`)
+  with edge scrims on photo pages; `SOLID` restores the near-opaque `container`
+  (`0.98`/`0.97`).
 - **Web tile grid gap and radius**: media grids use a tighter 2 px (mobile) / 4 px
   (desktop) gap and 6 px tile radius (`--radius-tile`) so floating glass chrome reads
   cleanly over imagery.
@@ -50,8 +53,9 @@ Two deliberate deviations apply relative to the original baseline above:
 Surface and legibility contracts:
 
 - **Glass vs. opaque content**: glass is reserved for floating chrome, docks, viewer
-  overlays, map controls, and mobile navigation drawers. Page canvases, settings/admin
-  cards, forms, and dialogs remain opaque.
+  overlays, map controls, and mobile navigation drawers; on Android, sheets, dialogs,
+  menus, the drawer, and the login card use the thick material. Page canvases,
+  settings/admin cards, forms inside panels, and viewer info side panes remain opaque.
 - **On-photo scrims**: labels and badges over photos render on glass, on the opaque dark
   media scrim (`scrim-media` / black `0.55` with white text), or on the `CollectionCard`
   bottom gradient — never per-tile backdrop blur, never `muted-foreground`, and never
@@ -61,9 +65,10 @@ Surface and legibility contracts:
     `@media (forced-colors: active)`, and browsers lacking `backdrop-filter` support fall
     back to opaque solid surfaces and stronger edges; `@media (prefers-reduced-motion: reduce)`
     disables scale/translate motion. (Safari users obtain solid surfaces via Increase Contrast.)
-  - **Android**: `LocalMomentoGlassEnabled` disables backdrop blur below API 31, in
-    `PowerManager.isPowerSaveMode`, or when `ANIMATOR_DURATION_SCALE == 0`, restoring the
-    solid floating fills; animations follow the system animator scale.
+  - **Android**: `LocalMomentoGlassState` does not gate on the animator duration scale
+    (reduced motion keeps static glass while animations follow the system animator scale);
+    API below 31 or `PowerManager.isPowerSaveMode` selects `TINT`, and Samsung's
+    `accessibility_reduce_transparency` setting selects `SOLID`.
   - **iOS**: native `.glassEffect` controls follow `accessibilityReduceTransparency`
     automatically, and custom viewer/shell animations respect `accessibilityReduceMotion`.
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.core.data.AdministrationRepository
 import io.github.yzard.momento.core.data.RequestResult
@@ -196,6 +196,7 @@ internal fun AdminPageScaffold(
     MomentoPageScaffold(
         title = section.label,
         subtitle = "Admin",
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = {
@@ -222,12 +223,17 @@ internal fun ConfirmationDialog(
     confirm: () -> Unit,
     dismiss: () -> Unit,
 ) {
-    AlertDialog(
+    MomentoAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(action.title) },
+        title = action.title,
         text = { Text(action.description) },
-        confirmButton = { TextButton(onClick = confirm) { Text(action.confirmLabel) } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Keep current data") } },
+        confirmLabel = action.confirmLabel,
+        confirmDestructive = false,
+        confirmEnabled = true,
+        confirm = confirm,
+        dismissLabel = "Keep current data",
+        dismissEnabled = true,
+        dismiss = dismiss,
     )
 }
 

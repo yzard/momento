@@ -7,16 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -24,23 +18,16 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -53,19 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
-import io.github.yzard.momento.app.designsystem.MomentoActionChip
 import androidx.compose.ui.unit.dp
-import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
+import io.github.yzard.momento.app.designsystem.MomentoModalBottomSheet
+import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
+import io.github.yzard.momento.app.designsystem.MomentoPageTitleAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
-import io.github.yzard.momento.app.designsystem.momentoBackdropSource
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoGridGap
-import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.RequestResult
@@ -269,84 +252,124 @@ private fun TimelinePageContent(
         }
     }
 
+    val readyGroups = (pagingState.page as? PageState.Ready)?.content
+    val timelineMedia = remember(readyGroups) { readyGroups?.let(::flattenTimelineGroups).orEmpty() }
+    val leadingItemCount = if (pagingState.failedDirection?.wireValue == "newer") 1 else 0
+    val visiblePeriod by remember(timelineMedia, gridState, leadingItemCount) {
+        derivedStateOf {
+            if (timelineMedia.isEmpty()) {
+                null
+            } else {
+                timelinePeriodAtIndex(
+                    timelineMedia,
+                    (gridState.firstVisibleItemIndex - leadingItemCount).coerceAtLeast(0),
+                ) ?: timelineMedia.last().period
+            }
+        }
+    }
+    val choosePeriod: (String) -> Unit = { currentPeriod ->
+        pickerInitialDate = timelinePeriodInitialDate(
+            period = period,
+            label = currentPeriod,
+            fallback = LocalDate.now(ZoneOffset.UTC),
+        )
+        showPeriodPicker = true
+    }
+
     MomentoPageScaffold(
-        title = page.label,
-        subtitle = null,
+        title = visiblePeriod ?: page.label,
+        subtitle = if (visiblePeriod != null) page.label else null,
+        titleAction = visiblePeriod?.let { currentPeriod ->
+            MomentoPageTitleAction(
+                contentDescription = "Choose period",
+                icon = Icons.Default.CalendarMonth,
+                testTag = "timeline-date-control",
+                perform = { choosePeriod(currentPeriod) },
+            )
+        },
         backContentDescription = null,
         onBack = null,
-        trailingContent = null,
+        trailingContent = if (pagingState.page is PageState.Ready && timelineMedia.isNotEmpty()) {
+            {
+                TimelineSelectionControl(
+                    selecting = selecting,
+                    startSelecting = { selecting = true },
+                    cancelSelecting = {
+                        selecting = false
+                        selectedIds = emptySet()
+                    },
+                    modifier = Modifier,
+                )
+            }
+        } else {
+            null
+        },
         reserveBottomControls = true,
         edgeToEdgeContent = true,
         bottomContent = null,
         modifier = Modifier,
     ) { contentPadding ->
-    when (val pageState = pagingState.page) {
-        is PageState.Failed -> ErrorState(
-            pageState.message,
-            { scope.launch { load(reset = true, direction = TimelineDirection.OLDER) } },
-            Modifier,
-        )
-        PageState.Loading -> LoadingState("Loading timeline", Modifier)
-        is PageState.Ready -> PullToRefreshBox(
-            isRefreshing = pageState.refreshing,
-            onRefresh = {
-                if (pagingState.hasNewer) {
-                    scope.launch { load(reset = false, direction = TimelineDirection.NEWER) }
-                } else {
-                    refreshTimeline()
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            ContinuousTimelineGrid(
-                groups = pageState.content,
-                repository = repository,
-                gridState = gridState,
-                loadingOlder = pagingState.loadingDirection == TimelineDirection.OLDER,
-                loadingNewer = pagingState.loadingDirection == TimelineDirection.NEWER,
-                error = pagingState.message,
-                failedDirection = pagingState.failedDirection?.wireValue,
-                selecting = selecting,
-                selectedIds = selectedIds,
-                contentPadding = contentPadding,
-                startSelecting = { selecting = true },
-                cancelSelecting = {
-                    selecting = false
-                    selectedIds = emptySet()
-                },
-                toggleSelection = { mediaId -> selectedIds = toggleMediaSelection(selectedIds, mediaId) },
-                requestTrash = { confirmTrash = true },
-                requestAddToAlbum = { addingToAlbum = true },
-                retryOlder = { scope.launch { load(reset = false, direction = TimelineDirection.OLDER) } },
-                retryNewer = { scope.launch { load(reset = false, direction = TimelineDirection.NEWER) } },
-                choosePeriod = { visiblePeriod ->
-                    pickerInitialDate = timelinePeriodInitialDate(
-                        period = period,
-                        label = visiblePeriod,
-                        fallback = LocalDate.now(ZoneOffset.UTC),
-                    )
-                    showPeriodPicker = true
-                },
-                openMedia = openMedia,
+        when (val pageState = pagingState.page) {
+            is PageState.Failed -> ErrorState(
+                pageState.message,
+                { scope.launch { load(reset = true, direction = TimelineDirection.OLDER) } },
+                Modifier,
             )
+            PageState.Loading -> LoadingState("Loading timeline", Modifier)
+            is PageState.Ready -> PullToRefreshBox(
+                isRefreshing = pageState.refreshing,
+                onRefresh = {
+                    if (pagingState.hasNewer) {
+                        scope.launch { load(reset = false, direction = TimelineDirection.NEWER) }
+                    } else {
+                        refreshTimeline()
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ContinuousTimelineGrid(
+                    timelineMedia = timelineMedia,
+                    repository = repository,
+                    gridState = gridState,
+                    loadingOlder = pagingState.loadingDirection == TimelineDirection.OLDER,
+                    loadingNewer = pagingState.loadingDirection == TimelineDirection.NEWER,
+                    error = pagingState.message,
+                    failedDirection = pagingState.failedDirection?.wireValue,
+                    selecting = selecting,
+                    selectedIds = selectedIds,
+                    contentPadding = contentPadding,
+                    cancelSelecting = {
+                        selecting = false
+                        selectedIds = emptySet()
+                    },
+                    toggleSelection = { mediaId -> selectedIds = toggleMediaSelection(selectedIds, mediaId) },
+                    requestTrash = { confirmTrash = true },
+                    requestAddToAlbum = { addingToAlbum = true },
+                    retryOlder = { scope.launch { load(reset = false, direction = TimelineDirection.OLDER) } },
+                    retryNewer = { scope.launch { load(reset = false, direction = TimelineDirection.NEWER) } },
+                    openMedia = openMedia,
+                )
+            }
         }
-    }
     }
 
     if (confirmTrash) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { confirmTrash = false },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text("Move to Trash?") },
+            title = "Move to Trash?",
             text = { Text("Move ${selectedIds.size} selected item${if (selectedIds.size == 1) "" else "s"} to Trash?") },
-            confirmButton = { TextButton(onClick = { scope.launch { moveSelectedToTrash() } }) { Text("Move") } },
-            dismissButton = { TextButton(onClick = { confirmTrash = false }) { Text("Cancel") } },
+            confirmLabel = "Move",
+            confirmDestructive = true,
+            confirmEnabled = true,
+            confirm = { scope.launch { moveSelectedToTrash() } },
+            dismissLabel = "Cancel",
+            dismissEnabled = true,
+            dismiss = { confirmTrash = false },
         )
     }
     if (addingToAlbum) {
-        ModalBottomSheet(
+        MomentoModalBottomSheet(
             onDismissRequest = { addingToAlbum = false },
-            containerColor = momentoDialogContainerColor(),
         ) {
             AlbumAddMediaSheet(
                 repository = repository,
@@ -360,12 +383,17 @@ private fun TimelinePageContent(
         }
     }
     selectionError?.let { message ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { selectionError = null },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text("Trash unavailable") },
+            title = "Trash unavailable",
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { selectionError = null }) { Text("OK") } },
+            confirmLabel = "OK",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = { selectionError = null },
+            dismissLabel = null,
+            dismissEnabled = true,
+            dismiss = { selectionError = null },
         )
     }
     if (showPeriodPicker) {
@@ -387,7 +415,7 @@ private fun TimelinePageContent(
 
 @Composable
 private fun ContinuousTimelineGrid(
-    groups: List<TimelineGroup>,
+    timelineMedia: List<TimelineMediaItem>,
     repository: MomentoRepository,
     gridState: LazyGridState,
     loadingOlder: Boolean,
@@ -397,32 +425,21 @@ private fun ContinuousTimelineGrid(
     selecting: Boolean,
     selectedIds: Set<Long>,
     contentPadding: PaddingValues,
-    startSelecting: () -> Unit,
     cancelSelecting: () -> Unit,
     toggleSelection: (Long) -> Unit,
     requestTrash: () -> Unit,
     requestAddToAlbum: () -> Unit,
     retryOlder: () -> Unit,
     retryNewer: () -> Unit,
-    choosePeriod: (String) -> Unit,
     openMedia: (List<Media>, Int) -> Unit,
 ) {
-    val timelineMedia = remember(groups) { flattenTimelineGroups(groups) }
     if (timelineMedia.isEmpty()) {
         EmptyState("No media yet", "Imported memories will appear here when they are ready.", Modifier)
         return
     }
     val allMedia = remember(timelineMedia) { timelineMedia.map { it.media } }
-    val leadingItemCount = if (failedDirection == "newer") 1 else 0
-    val visiblePeriod by remember(timelineMedia, gridState, leadingItemCount) {
-        derivedStateOf {
-            timelinePeriodAtIndex(timelineMedia, (gridState.firstVisibleItemIndex - leadingItemCount).coerceAtLeast(0))
-                ?: timelineMedia.last().period
-        }
-    }
 
-    val gridBackdrop = rememberMomentoBackdrop()
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = adaptiveGridColumns(maxWidth.value.toInt())
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -430,7 +447,7 @@ private fun ContinuousTimelineGrid(
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(momentoGridGap),
             verticalArrangement = Arrangement.spacedBy(momentoGridGap),
-            modifier = Modifier.fillMaxSize().momentoBackdropSource(gridBackdrop),
+            modifier = Modifier.fillMaxSize(),
         ) {
             if (failedDirection == "newer") {
                 item(key = "newer", span = { GridItemSpan(maxLineSpan) }) {
@@ -479,62 +496,33 @@ private fun ContinuousTimelineGrid(
                 }
             }
         }
-        CompositionLocalProvider(LocalMomentoBackdrop provides gridBackdrop) {
-            FloatingTimelineHeader(
-                label = visiblePeriod,
-                choosePeriod = { choosePeriod(visiblePeriod) },
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            TimelineSelectionControl(
-                selecting = selecting,
-                startSelecting = startSelecting,
-                cancelSelecting = cancelSelecting,
-                modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
-            )
-        }
         if (selecting) {
             io.github.yzard.momento.app.designsystem.PublishSelectionDock {
-MomentoSelectionDock(
-                selectedCount = selectedIds.size,
-                actions = listOf(
-                    MomentoSelectionAction(
-                        label = "Add to album",
-                        icon = Icons.Default.AddPhotoAlternate,
-                        enabled = selectedIds.isNotEmpty(),
-                        destructive = false,
-                        perform = requestAddToAlbum,
+                MomentoSelectionDock(
+                    selectedCount = selectedIds.size,
+                    actions = listOf(
+                        MomentoSelectionAction(
+                            label = "Add to album",
+                            icon = Icons.Default.AddPhotoAlternate,
+                            enabled = selectedIds.isNotEmpty(),
+                            destructive = false,
+                            perform = requestAddToAlbum,
+                        ),
+                        MomentoSelectionAction(
+                            label = "Move to Trash",
+                            icon = Icons.Default.Delete,
+                            enabled = selectedIds.isNotEmpty(),
+                            destructive = true,
+                            perform = requestTrash,
+                        ),
                     ),
-                    MomentoSelectionAction(
-                        label = "Move to Trash",
-                        icon = Icons.Default.Delete,
-                        enabled = selectedIds.isNotEmpty(),
-                        destructive = true,
-                        perform = requestTrash,
-                    ),
-                ),
-                clearSelection = cancelSelecting,
-                clearEnabled = true,
-                modifier = Modifier,
-            )
+                    clearSelection = cancelSelecting,
+                    clearEnabled = true,
+                    modifier = Modifier,
+                )
             }
         }
     }
-}
-
-@Composable
-internal fun FloatingTimelineHeader(
-    label: String,
-    choosePeriod: () -> Unit,
-    modifier: Modifier,
-) {
-    MomentoActionChip(
-        label = label,
-        icon = Icons.Default.CalendarMonth,
-        enabled = true,
-        onClick = choosePeriod,
-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)
-            .testTag("timeline-date-control").semantics { contentDescription = "Choose period" },
-    )
 }
 
 @Composable
@@ -544,7 +532,7 @@ internal fun TimelineSelectionControl(
     cancelSelecting: () -> Unit,
     modifier: Modifier,
 ) {
-    MomentoFloatingDock(modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp).testTag("timeline-selection-control")) {
+    MomentoFloatingDock(modifier.testTag("timeline-selection-control")) {
         TextButton(onClick = if (selecting) cancelSelecting else startSelecting) {
             Text(if (selecting) "Done" else "Select")
         }
