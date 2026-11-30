@@ -131,6 +131,9 @@ pub fn test_app_dependencies(
         authentication_dummy_hash: test_authentication_dummy_hash(),
         llm_transport: Default::default(),
         webdav_request_gate: Arc::new(tokio::sync::RwLock::new(())),
+        webdav_authentication_cache: momento_api::webdav::WebDavAuthenticationCache::new(
+            momento_api::webdav::WEBDAV_AUTHENTICATION_CACHE_TTL,
+        ),
         admin_password_reset_user_id,
     }
 }

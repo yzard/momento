@@ -123,7 +123,10 @@ async fn update_user(
         UpdateUserOutcome::CannotDeactivateReservedAdmin => Err(AppError::Conflict(
             "The reserved admin account cannot be deactivated".to_string(),
         )),
-        UpdateUserOutcome::Updated(user) => render_json(&state, user_response(user)).await,
+        UpdateUserOutcome::Updated(user) => {
+            state.webdav_authentication_cache.invalidate_user(user.id);
+            render_json(&state, user_response(user)).await
+        }
     }
 }
 
@@ -150,7 +153,11 @@ async fn delete_user(
                 "The reserved admin account cannot be deleted".to_string(),
             ));
         }
-        DeleteUserOutcome::Deleted => {}
+        DeleteUserOutcome::Deleted => {
+            state
+                .webdav_authentication_cache
+                .invalidate_user(request.user_id);
+        }
     }
 
     render_message(&state, "User deleted successfully").await

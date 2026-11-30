@@ -32,6 +32,7 @@ pub struct AppState {
     pub scheduler: crate::runtime::SchedulerHandle,
     pub llm_transport: crate::processor::ai::transport::TransportHandle,
     pub webdav_request_gate: crate::webdav::WebDAVRequestGate,
+    pub webdav_authentication_cache: crate::webdav::WebDavAuthenticationCache,
     pub admin_password_reset: AdminPasswordReset,
     pub authentication_protection: crate::auth::AuthenticationProtection,
 }

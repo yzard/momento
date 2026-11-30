@@ -7,6 +7,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 use crossbeam_channel::Receiver;
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::{oneshot, Notify};
@@ -28,6 +29,7 @@ const MAX_HASH_INPUT_BYTES: usize = 1024 * 1024;
 const MAX_AUTH_SOURCE_BYTES: usize = 256;
 const MAX_AUTH_IDENTITY_BYTES: usize = 1024;
 const MAX_PASSWORD_HASH_BYTES: usize = 512;
+const MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES: usize = 4 * 1024;
 const MAX_JSON_INPUT_BYTES: usize = 1024 * 1024;
 const MAX_JSON_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_METADATA_JSON_INPUT_BYTES: usize = 4 * 1024 * 1024;
@@ -115,6 +117,13 @@ pub(crate) enum CpuOperation {
         source: Vec<u8>,
         identity: Vec<u8>,
     },
+    WebDavCredentialDigest {
+        key: [u8; 32],
+        user_id: i64,
+        auth_version: i64,
+        password_hash: String,
+        password: String,
+    },
     HashPassword {
         password: String,
     },
@@ -181,6 +190,7 @@ impl CpuOperation {
             Self::ParseMetadataJson { .. } => "parse_metadata_json",
             Self::RenderRequestLogPayload { .. } => "render_request_log_payload",
             Self::AuthAttemptDigests { .. } => "auth_attempt_digests",
+            Self::WebDavCredentialDigest { .. } => "webdav_credential_digest",
             Self::HashPassword { .. } => "hash_password",
             Self::VerifyPassword { .. } => "verify_password",
             Self::PrepareLlmCronUpdate { .. } => "prepare_llm_cron_update",
@@ -282,6 +292,12 @@ impl CpuOperation {
                 maximum_output_bytes: 64,
                 maximum_temporary_bytes: 256,
             },
+            Self::WebDavCredentialDigest { .. } => OperationSpec {
+                domain: ExecutorDomain::Cpu,
+                maximum_input_bytes: 32 + 2 * size_of::<i64>() + MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES,
+                maximum_output_bytes: 32,
+                maximum_temporary_bytes: 256,
+            },
             Self::HashPassword { .. } => OperationSpec {
                 domain: ExecutorDomain::Cpu,
                 maximum_input_bytes: crate::auth::MAX_AUTH_PASSWORD_BYTES,
@@ -377,6 +393,7 @@ pub(crate) enum CpuOutput {
         source: [u8; 32],
         identity: [u8; 32],
     },
+    WebDavCredentialDigest([u8; 32]),
     PasswordHash(String),
     PasswordVerified(bool),
     LlmCronUpdate {
@@ -414,6 +431,7 @@ impl CpuOutput {
             Self::FfprobeMetadataParsed(_) => "ffprobe_metadata_parsed",
             Self::RequestLogPayload(_) => "request_log_payload",
             Self::AuthAttemptDigests { .. } => "auth_attempt_digests",
+            Self::WebDavCredentialDigest(_) => "webdav_credential_digest",
             Self::PasswordHash(_) => "password_hash",
             Self::PasswordVerified(_) => "password_verified",
             Self::LlmCronUpdate { .. } => "llm_cron_update",
@@ -844,6 +862,41 @@ impl CpuExecutorHandle {
         {
             CpuOutput::AuthAttemptDigests { source, identity } => Ok((source, identity)),
             output => Err(output.mismatch("auth_attempt_digests")),
+        }
+    }
+
+    pub(crate) async fn webdav_credential_digest_request(
+        &self,
+        key: [u8; 32],
+        user_id: i64,
+        auth_version: i64,
+        password_hash: String,
+        password: String,
+    ) -> Result<[u8; 32], ExecutorError> {
+        if password_hash.len().saturating_add(password.len()) > MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES {
+            return Err(ExecutorError::new(
+                ExecutorErrorKind::InvalidInput,
+                "webdav_credential_digest",
+                format!(
+                    "WebDAV credential digest input exceeds {MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES} bytes"
+                ),
+            ));
+        }
+        match self
+            .submit(
+                CpuOperation::WebDavCredentialDigest {
+                    key,
+                    user_id,
+                    auth_version,
+                    password_hash,
+                    password,
+                },
+                SubmissionMode::Request,
+            )
+            .await?
+        {
+            CpuOutput::WebDavCredentialDigest(digest) => Ok(digest),
+            output => Err(output.mismatch("webdav_credential_digest")),
         }
     }
 
@@ -1454,6 +1507,60 @@ fn execute(operation: CpuOperation) -> Result<CpuOutput, ExecutorError> {
                 source: source_hasher.finalize().into(),
                 identity: identity_hasher.finalize().into(),
             })
+        }
+        CpuOperation::WebDavCredentialDigest {
+            key,
+            user_id,
+            auth_version,
+            password_hash,
+            password,
+        } => {
+            if password_hash.len().saturating_add(password.len())
+                > MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES
+            {
+                return Err(ExecutorError::new(
+                    ExecutorErrorKind::InvalidInput,
+                    "webdav_credential_digest",
+                    format!(
+                        "WebDAV credential digest input exceeds {MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES} bytes"
+                    ),
+                ));
+            }
+            let mut mac = Hmac::<Sha256>::new_from_slice(&key).map_err(|error| {
+                ExecutorError::new(
+                    ExecutorErrorKind::Internal,
+                    "webdav_credential_digest",
+                    error.to_string(),
+                )
+            })?;
+            let hash_len = u32::try_from(password_hash.len()).map_err(|_| {
+                ExecutorError::new(
+                    ExecutorErrorKind::InvalidInput,
+                    "webdav_credential_digest",
+                    format!(
+                        "WebDAV credential digest input exceeds {MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES} bytes"
+                    ),
+                )
+            })?;
+            let password_len = u32::try_from(password.len()).map_err(|_| {
+                ExecutorError::new(
+                    ExecutorErrorKind::InvalidInput,
+                    "webdav_credential_digest",
+                    format!(
+                        "WebDAV credential digest input exceeds {MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES} bytes"
+                    ),
+                )
+            })?;
+            mac.update(b"momento-webdav-v1\0");
+            mac.update(&user_id.to_be_bytes());
+            mac.update(&auth_version.to_be_bytes());
+            mac.update(&hash_len.to_be_bytes());
+            mac.update(password_hash.as_bytes());
+            mac.update(&password_len.to_be_bytes());
+            mac.update(password.as_bytes());
+            Ok(CpuOutput::WebDavCredentialDigest(
+                mac.finalize().into_bytes().into(),
+            ))
         }
         CpuOperation::HashPassword { password } => crate::auth::hash_password(&password)
             .map(CpuOutput::PasswordHash)

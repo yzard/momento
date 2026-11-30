@@ -221,6 +221,9 @@ async fn logout_all(
             "Session has already been revoked".into(),
         ));
     }
+    state
+        .webdav_authentication_cache
+        .invalidate_user(current_user.id);
     cleared_session_response(&state, "All sessions revoked").await
 }
 
@@ -322,6 +325,9 @@ async fn change_password(
         ));
     }
     state.admin_password_reset.complete(current_user.id);
+    state
+        .webdav_authentication_cache
+        .invalidate_user(current_user.id);
 
     cleared_session_response(&state, "Password changed successfully").await
 }

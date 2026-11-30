@@ -41,3 +41,12 @@ OCR start computes its SQLite reservation from prepared input counts and descrip
 The writer calculates this estimate before admission and keeps ownership through insertion.
 The estimate includes job rows, input snapshots, indexes, page splits, and WAL growth.
 A rejected reservation leaves existing OCR text and queued jobs unchanged.
+
+WebDAV Basic authentication maintains a process-local, non-persisted credential digest cache
+(`WebDavAuthenticationCache`) keyed by a random per-process 32-byte key with a fixed 15-second
+absolute TTL (`WEBDAV_AUTHENTICATION_CACHE_TTL`, with no configuration key). Credential HMAC-SHA256
+digests run on the CPU executor, and cache misses for a known `user_id` serialize through a
+per-user single-flight async mutex so concurrent cold requests re-check the cache instead of
+duplicating Argon2 verification or exhausting per-identity lockout buckets. This per-user lock is
+mutual exclusion for correctness: it holds no executor capacity and does not limit concurrency
+across users.

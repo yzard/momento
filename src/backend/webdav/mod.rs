@@ -1,4 +1,5 @@
 mod auth;
+pub mod auth_cache;
 pub mod handler;
 
 use axum::{
@@ -19,6 +20,7 @@ use crate::runtime::HttpRequestAdmission;
 
 pub use auth::WebDAVUser;
 use auth::{basic_auth_middleware, path_guard_middleware};
+pub use auth_cache::{WebDavAuthenticationCache, WEBDAV_AUTHENTICATION_CACHE_TTL};
 use handler::{
     completed_upload_path, contains_reserved_destination, contains_reserved_path,
     guard_response_body, handle_webdav_request, invalidated_upload_paths, request_mutates_staging,

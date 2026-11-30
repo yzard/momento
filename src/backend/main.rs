@@ -436,6 +436,9 @@ async fn run(
         .expect("Failed to bind");
     let llm_transport = momento_api::processor::ai::transport::TransportHandle::default();
     let webdav_request_gate = Arc::new(tokio::sync::RwLock::new(()));
+    let webdav_authentication_cache = momento_api::webdav::WebDavAuthenticationCache::new(
+        momento_api::webdav::WEBDAV_AUTHENTICATION_CACHE_TTL,
+    );
 
     // Start background tasks
     start_background_tasks(
@@ -455,6 +458,7 @@ async fn run(
             authentication_dummy_hash,
             llm_transport,
             webdav_request_gate,
+            webdav_authentication_cache,
             admin_password_reset_user_id,
         },
     );

@@ -10,7 +10,9 @@ use std::net::SocketAddr;
 use tracing::{error, warn};
 
 use crate::auth::AppState;
-use crate::database::operations::UserAuthIdentifier;
+use crate::database::operations::{UserAuthIdentifier, UserForAuthentication};
+use crate::error::AppError;
+use crate::executor::ExecutorErrorKind;
 
 #[derive(Clone)]
 pub struct WebDAVUser {
@@ -81,6 +83,94 @@ pub async fn basic_auth_middleware(
         );
         return unauthorized_response(&config.webdav.realm);
     };
+
+    let initial_user = match state
+        .executors
+        .sqlite
+        .load_user_for_authentication_request(UserAuthIdentifier::Username(username.to_string()))
+        .await
+    {
+        Ok(user) => user,
+        Err(error) if error.kind == ExecutorErrorKind::InvalidInput => None,
+        Err(error) => {
+            error!("WebDAV auth failed: database error: {}", error);
+            return (StatusCode::INTERNAL_SERVER_ERROR, "Database error").into_response();
+        }
+    };
+
+    let mut flight_guard = None;
+    if let Some(user) = initial_user {
+        let digest = match compute_webdav_digest(&state, &user, password).await {
+            Ok(digest) => digest,
+            Err(error) => return error.into_response(),
+        };
+        if digest
+            .as_ref()
+            .is_some_and(|digest| state.webdav_authentication_cache.lookup(user.id, digest))
+        {
+            return complete_cached_authentication(
+                &state,
+                &config.webdav.realm,
+                &client_ip,
+                user,
+                request,
+                next,
+            )
+            .await;
+        }
+
+        let guard = state
+            .webdav_authentication_cache
+            .acquire_flight(user.id)
+            .await;
+
+        let rechecked_user = match state
+            .executors
+            .sqlite
+            .load_user_for_authentication_request(UserAuthIdentifier::Username(
+                username.to_string(),
+            ))
+            .await
+        {
+            Ok(user) => user,
+            Err(error) if error.kind == ExecutorErrorKind::InvalidInput => None,
+            Err(error) => {
+                error!("WebDAV auth failed: database error: {}", error);
+                return (StatusCode::INTERNAL_SERVER_ERROR, "Database error").into_response();
+            }
+        };
+        if let Some(rechecked_user) = rechecked_user {
+            let rechecked_digest = if rechecked_user.id == user.id
+                && rechecked_user.auth_version == user.auth_version
+                && rechecked_user.hashed_password == user.hashed_password
+            {
+                digest
+            } else {
+                match compute_webdav_digest(&state, &rechecked_user, password).await {
+                    Ok(digest) => digest,
+                    Err(error) => return error.into_response(),
+                }
+            };
+            if rechecked_digest.as_ref().is_some_and(|digest| {
+                state
+                    .webdav_authentication_cache
+                    .lookup(rechecked_user.id, digest)
+            }) {
+                drop(guard);
+                return complete_cached_authentication(
+                    &state,
+                    &config.webdav.realm,
+                    &client_ip,
+                    rechecked_user,
+                    request,
+                    next,
+                )
+                .await;
+            }
+        }
+        flight_guard = Some(guard);
+    }
+
     if let Err(error) = state
         .authentication_protection
         .begin_password_attempt(&client_ip, username)
@@ -140,6 +230,63 @@ pub async fn basic_auth_middleware(
         .await
     {
         return error.into_response();
+    }
+
+    match compute_webdav_digest(&state, &user, password).await {
+        Ok(Some(digest)) => state.webdav_authentication_cache.insert(user.id, digest),
+        Ok(None) => {}
+        Err(error) => return error.into_response(),
+    }
+    drop(flight_guard);
+
+    request.extensions_mut().insert(WebDAVUser {
+        id: user.id,
+        username: user.username,
+    });
+
+    next.run(request).await
+}
+
+async fn compute_webdav_digest(
+    state: &AppState,
+    user: &UserForAuthentication,
+    password: &str,
+) -> Result<Option<[u8; 32]>, AppError> {
+    match state
+        .webdav_authentication_cache
+        .compute_digest(
+            &state.executors.cpu,
+            user.id,
+            user.auth_version,
+            &user.hashed_password,
+            password,
+        )
+        .await
+    {
+        Ok(digest) => Ok(Some(digest)),
+        Err(error) if error.kind == ExecutorErrorKind::InvalidInput => Ok(None),
+        Err(error) => Err(AppError::from(error)),
+    }
+}
+
+async fn complete_cached_authentication(
+    state: &AppState,
+    realm: &str,
+    client_ip: &str,
+    user: UserForAuthentication,
+    mut request: Request<Body>,
+    next: Next,
+) -> Response {
+    if !user.is_active
+        || user.must_change_password
+        || state.admin_password_reset.requires_password_change(user.id)
+    {
+        state.webdav_authentication_cache.invalidate_user(user.id);
+        warn!(
+            "WebDAV auth failed: invalid or restricted credentials for user {} from {}",
+            user.username, client_ip
+        );
+        return unauthorized_response(realm);
     }
 
     request.extensions_mut().insert(WebDAVUser {
