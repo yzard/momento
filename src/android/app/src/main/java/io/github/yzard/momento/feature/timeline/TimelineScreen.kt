@@ -3,6 +3,7 @@ package io.github.yzard.momento.feature.timeline
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -53,12 +55,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoActionChip
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
+import io.github.yzard.momento.app.designsystem.momentoBackdropSource
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
+import io.github.yzard.momento.app.designsystem.momentoGridGap
+import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.RequestResult
@@ -329,6 +336,7 @@ private fun TimelinePageContent(
     if (confirmTrash) {
         AlertDialog(
             onDismissRequest = { confirmTrash = false },
+            containerColor = momentoDialogContainerColor(),
             title = { Text("Move to Trash?") },
             text = { Text("Move ${selectedIds.size} selected item${if (selectedIds.size == 1) "" else "s"} to Trash?") },
             confirmButton = { TextButton(onClick = { scope.launch { moveSelectedToTrash() } }) { Text("Move") } },
@@ -336,7 +344,10 @@ private fun TimelinePageContent(
         )
     }
     if (addingToAlbum) {
-        ModalBottomSheet(onDismissRequest = { addingToAlbum = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { addingToAlbum = false },
+            containerColor = momentoDialogContainerColor(),
+        ) {
             AlbumAddMediaSheet(
                 repository = repository,
                 mediaIds = selectedIds.toList(),
@@ -351,6 +362,7 @@ private fun TimelinePageContent(
     selectionError?.let { message ->
         AlertDialog(
             onDismissRequest = { selectionError = null },
+            containerColor = momentoDialogContainerColor(),
             title = { Text("Trash unavailable") },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { selectionError = null }) { Text("OK") } },
@@ -409,12 +421,16 @@ private fun ContinuousTimelineGrid(
         }
     }
 
+    val gridBackdrop = rememberMomentoBackdrop()
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val columns = adaptiveGridColumns(maxWidth.value.toInt())
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
             contentPadding = contentPadding,
+            horizontalArrangement = Arrangement.spacedBy(momentoGridGap),
+            verticalArrangement = Arrangement.spacedBy(momentoGridGap),
+            modifier = Modifier.fillMaxSize().momentoBackdropSource(gridBackdrop),
         ) {
             if (failedDirection == "newer") {
                 item(key = "newer", span = { GridItemSpan(maxLineSpan) }) {
@@ -439,7 +455,6 @@ private fun ContinuousTimelineGrid(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .padding(0.5.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable {
                             if (selecting) {
@@ -464,17 +479,19 @@ private fun ContinuousTimelineGrid(
                 }
             }
         }
-        FloatingTimelineHeader(
-            label = visiblePeriod,
-            choosePeriod = { choosePeriod(visiblePeriod) },
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        TimelineSelectionControl(
-            selecting = selecting,
-            startSelecting = startSelecting,
-            cancelSelecting = cancelSelecting,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
-        )
+        CompositionLocalProvider(LocalMomentoBackdrop provides gridBackdrop) {
+            FloatingTimelineHeader(
+                label = visiblePeriod,
+                choosePeriod = { choosePeriod(visiblePeriod) },
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            TimelineSelectionControl(
+                selecting = selecting,
+                startSelecting = startSelecting,
+                cancelSelecting = cancelSelecting,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
+            )
+        }
         if (selecting) {
             io.github.yzard.momento.app.designsystem.PublishSelectionDock {
 MomentoSelectionDock(

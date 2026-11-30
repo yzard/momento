@@ -15,7 +15,7 @@ struct MapClusterMarker<Thumbnail: View>: View {
             .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
             .overlay(alignment: .topTrailing) {
                 if count > 1 {
-                    Text("\(count)").font(.system(size: 12, weight: .bold)).monospacedDigit()
+                    Text("\(count)").font(.caption.weight(.bold)).monospacedDigit()
                         .foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 3)
                         .background(.black.opacity(0.85), in: .capsule)
                         .overlay { Capsule().strokeBorder(.white, lineWidth: 2) }

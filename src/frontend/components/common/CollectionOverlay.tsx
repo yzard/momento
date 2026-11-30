@@ -58,7 +58,7 @@ export default function CollectionOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Collection details"
-      className="absolute inset-0 z-40 flex min-h-0 bg-background"
+      className="absolute inset-0 z-viewer flex min-h-0 bg-background"
     >
       {children}
     </div>

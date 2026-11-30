@@ -6,7 +6,10 @@ import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import AddToAlbumModal from '../components/albums/AddToAlbumModal'
 import ConfirmationDialog from '../components/common/ConfirmationDialog'
 import { PageFrame, PageHeader } from '../components/layout/PageLayout'
-import MediaSelectionToolbar, { MediaSelectButton } from '../components/media/MediaSelectionToolbar'
+import Button from '../components/ui/Button'
+import GlassSurface from '../components/ui/GlassSurface'
+import SearchField from '../components/ui/SearchField'
+import SelectionBar, { MediaSelectButton } from '../components/ui/SelectionBar'
 import {
   mediaApi,
   type GroupBy,
@@ -14,7 +17,7 @@ import {
   type TimelineClassification,
 } from '../api/media'
 import type { Media } from '../api/types'
-import { Calendar, ChevronDown, Search } from 'lucide-react'
+import { Calendar, Check, ChevronDown, FolderPlus, Trash2 } from 'lucide-react'
 import { useMediaSelection } from '../hooks/useMediaSelection'
 import { invalidateMediaConsumers } from '../lib/queryKeys'
 import { timelinePresentation } from '../lib/timelinePresentation'
@@ -90,53 +93,65 @@ function TimelineHeader(props: TimelineHeaderProps) {
       description={null}
       actions={
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-          <label className="relative block w-full sm:w-72 lg:w-80 xl:w-96">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <span className="sr-only">Search media</span>
-            <input
-              type="search"
+          <div className="w-full sm:w-72 lg:w-80 xl:w-96">
+            <SearchField
+              surface="tinted"
               value={props.searchInput}
-              onChange={(event) => props.onSearchInputChange(event.target.value)}
+              onChange={props.onSearchInputChange}
               placeholder={props.searchPlaceholder}
-              aria-label="Search media"
-              className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+              ariaLabel="Search media"
             />
-          </label>
+          </div>
           <div className="flex items-center justify-end gap-3">
             <div className="relative">
-              <button
-                type="button"
+              <Button
+                variant="tinted"
+                icon={<Calendar className="h-4 w-4" />}
                 aria-label={`Group timeline by period: ${currentGroupByLabel}`}
+                aria-expanded={showGroupByMenu}
+                aria-haspopup="menu"
                 onClick={() => setShowGroupByMenu((visible) => !visible)}
-                className="flex min-h-11 items-center gap-2 rounded-lg bg-muted px-4 py-2 text-sm font-medium transition-colors hover:bg-muted/80"
               >
-                <Calendar className="h-4 w-4" />
                 {currentGroupByLabel}
-                <ChevronDown className="h-4 w-4" />
-              </button>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </Button>
               {showGroupByMenu && (
                 <>
                   <button
                     type="button"
                     aria-label="Close grouping menu"
-                    className="fixed inset-0 z-40"
+                    className="fixed inset-0 z-nav-scrim"
                     onClick={() => setShowGroupByMenu(false)}
                   />
-                  <div className="absolute right-0 top-full z-50 mt-2 min-w-[120px] rounded-lg border border-border bg-background py-1 shadow-lg">
-                    {groupByOptions.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => {
-                          props.onGroupByChange(option.value)
-                          setShowGroupByMenu(false)
-                        }}
-                        className={`w-full px-4 py-2 text-left text-sm transition-colors hover:bg-muted ${props.groupBy === option.value ? 'font-medium text-primary' : ''}`}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
+                  <GlassSurface
+                    material="thick"
+                    role="menu"
+                    className="absolute right-0 top-full z-nav mt-2 min-w-[148px] divide-y divide-[hsl(var(--separator)/var(--separator-alpha))] overflow-hidden rounded-md shadow-float"
+                  >
+                    {groupByOptions.map((option) => {
+                      const active = props.groupBy === option.value
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            props.onGroupByChange(option.value)
+                            setShowGroupByMenu(false)
+                          }}
+                          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 px-4 text-left text-body glass-foreground transition-colors hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+                        >
+                          <span className={active ? 'font-semibold' : undefined}>
+                            {option.label}
+                          </span>
+                          {active ? (
+                            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      )
+                    })}
+                  </GlassSurface>
                 </>
               )}
             </div>
@@ -219,19 +234,6 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
           onGroupByChange={setGroupBy}
           onStartSelection={startSelection}
         />
-        {selectionMode && (
-          <div className="mb-4">
-            <MediaSelectionToolbar
-              selectedCount={selectedMediaIds.size}
-              isProcessing={deleteMutation.isPending}
-              onClear={clearSelection}
-              onDone={cancelSelection}
-              onAddToAlbum={() => setShowAlbumPicker(true)}
-              onRemoveFromAlbum={null}
-              onMoveToTrash={() => setShowTrashConfirmation(true)}
-            />
-          </div>
-        )}
         {selectionError && (
           <p
             role="alert"
@@ -241,7 +243,9 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
           </p>
         )}
       </PageFrame>
-      <div className="min-h-0 flex-1 px-4 sm:px-6 md:px-8 xl:px-10">
+      <div
+        className={`min-h-0 flex-1 px-4 sm:px-6 md:px-8 xl:px-10 ${selectionMode ? 'pb-24' : ''}`}
+      >
         <TimelineView
           onPhotoClick={handlePhotoClick}
           selection={selectionMode ? { selectedMediaIds, toggleSelection } : null}
@@ -251,6 +255,29 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
           classification={classification}
         />
       </div>
+      {selectionMode && (
+        <SelectionBar
+          selectedCount={selectedMediaIds.size}
+          isProcessing={deleteMutation.isPending}
+          actions={[
+            {
+              label: 'Add to album',
+              icon: <FolderPlus className="h-4 w-4" />,
+              onClick: () => setShowAlbumPicker(true),
+              disabled: selectedMediaIds.size === 0,
+            },
+            {
+              label: 'Move to Trash',
+              icon: <Trash2 className="h-4 w-4" />,
+              onClick: () => setShowTrashConfirmation(true),
+              destructive: true,
+              disabled: selectedMediaIds.size === 0,
+            },
+          ]}
+          onClear={clearSelection}
+          onDone={cancelSelection}
+        />
+      )}
       <ManagedLightbox controller={lightbox} />
       {showAlbumPicker && selectedMediaIds.size > 0 && (
         <AddToAlbumModal

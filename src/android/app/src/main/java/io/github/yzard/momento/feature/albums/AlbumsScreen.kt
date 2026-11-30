@@ -63,9 +63,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoActionChip
+import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
+import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.model.Album
@@ -598,18 +601,12 @@ private fun AlbumTile(
     select: () -> Unit,
     delete: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics {
-                contentDescription = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}"
-            }
-            .clickable(enabled = enabled, onClick = select),
+    MomentoCollectionCard(
+        aspectRatio = 1f,
+        accessibilityLabel = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}",
+        enabled = enabled,
+        selected = false,
+        onClick = select,
     ) {
         AlbumThumbnailCollage(album, repository)
         MemoryCardOverlay(
@@ -626,7 +623,7 @@ private fun AlbumTile(
                 .padding(8.dp)
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f)),
+                .background(momentoMediaScrim),
         ) {
             Icon(
                 imageVector = Icons.Default.Delete,
@@ -718,6 +715,7 @@ private fun AlbumEditorDialog(
     var description by remember { mutableStateOf(initialDescription) }
     AlertDialog(
         onDismissRequest = { if (!working) dismiss() },
+        containerColor = momentoDialogContainerColor(),
         title = { Text(if (initialName.isEmpty()) "New album" else "Edit album") },
         text = {
             Column {

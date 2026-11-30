@@ -6,9 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 
 @Composable
 fun MemoryCardOverlay(title: String, subtitle: String?, badge: String, subtitleMaxLines: Int) {
@@ -29,9 +29,8 @@ fun MemoryCardOverlay(title: String, subtitle: String?, badge: String, subtitleM
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
-                        0.35f to Color.Transparent,
-                        0.68f to Color.Black.copy(alpha = 0.58f),
-                        1f to Color.Black.copy(alpha = 0.92f),
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.60f),
                     ),
                 ),
             ),
@@ -45,15 +44,14 @@ fun MemoryCardOverlay(title: String, subtitle: String?, badge: String, subtitleM
             Text(
                 text = title,
                 color = Color.White,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = 0.8f),
+                    color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis,
@@ -61,16 +59,16 @@ fun MemoryCardOverlay(title: String, subtitle: String?, badge: String, subtitleM
             }
         }
         Surface(
-            color = Color.Black.copy(alpha = 0.48f),
+            color = momentoMediaScrim,
             contentColor = Color.White,
-            shape = RoundedCornerShape(20.dp),
+            shape = CircleShape,
             modifier = Modifier.padding(start = 8.dp),
         ) {
             Text(
                 text = badge,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             )
         }
     }

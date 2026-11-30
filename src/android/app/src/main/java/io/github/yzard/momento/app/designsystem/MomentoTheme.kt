@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -24,8 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import androidx.core.graphics.drawable.toDrawable
 import io.github.yzard.momento.core.data.ThemePreference
@@ -110,35 +107,16 @@ private val darkColors = darkColorScheme(
 
 internal fun momentoColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) darkColors else lightColors
 
-private val defaultTypography = Typography()
-private val momentoTypography = Typography(
-    displaySmall = defaultTypography.displaySmall.copy(
-        fontWeight = FontWeight.SemiBold,
-        lineHeight = 46.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    headlineLarge = defaultTypography.headlineLarge.copy(
-        fontWeight = FontWeight.SemiBold,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    headlineSmall = defaultTypography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-    titleLarge = defaultTypography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-    titleMedium = defaultTypography.titleMedium.copy(fontWeight = FontWeight.Medium),
-    bodyLarge = defaultTypography.bodyLarge.copy(lineHeight = 24.sp),
-    bodyMedium = defaultTypography.bodyMedium.copy(lineHeight = 21.sp),
-    labelLarge = defaultTypography.labelLarge.copy(fontWeight = FontWeight.Medium),
-)
-
-private val momentoShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+internal val momentoShapes = Shapes(
+    small = RoundedCornerShape(momentoSmallRadius),
+    medium = RoundedCornerShape(momentoMediumRadius),
+    large = RoundedCornerShape(momentoLargeRadius),
+    extraLarge = RoundedCornerShape(momentoExtraLargeRadius),
 )
 
 data class FloatingControlColors(
     val container: Color,
+    val glassContainer: Color,
     val content: Color,
     val selected: Color,
     val outline: Color,
@@ -151,6 +129,7 @@ val LocalMomentoDarkTheme = staticCompositionLocalOf { false }
 
 fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = FloatingControlColors(
     container = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.97f) else Color.White.copy(alpha = 0.98f),
+    glassContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.72f),
     content = if (darkTheme) Color.White else Color.Black,
     selected = if (darkTheme) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
     outline = if (darkTheme) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
@@ -159,6 +138,12 @@ fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = Fl
 @Composable
 fun momentoFloatingControlColors(): FloatingControlColors =
     momentoFloatingControlColors(LocalMomentoDarkTheme.current)
+
+@Composable
+fun momentoDialogContainerColor(): Color {
+    val colors = momentoFloatingControlColors()
+    return if (LocalMomentoGlassEnabled.current) colors.glassContainer else colors.container
+}
 
 @Composable
 fun MomentoFloatingButton(
@@ -182,6 +167,7 @@ fun MomentoTheme(themePreference: ThemePreference, content: @Composable () -> Un
         ThemePreference.LIGHT -> false
         ThemePreference.DARK -> true
     }
+    val glassEnabled = rememberMomentoGlassEnabled()
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -195,7 +181,10 @@ fun MomentoTheme(themePreference: ThemePreference, content: @Composable () -> Un
             }
         }
     }
-    CompositionLocalProvider(LocalMomentoDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalMomentoDarkTheme provides darkTheme,
+        LocalMomentoGlassEnabled provides glassEnabled,
+    ) {
         MaterialTheme(
             colorScheme = momentoColorScheme(darkTheme),
             typography = momentoTypography,

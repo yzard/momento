@@ -96,7 +96,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.BuildConfig
+import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoTheme
+import io.github.yzard.momento.app.designsystem.momentoBackdropSource
+import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.navigation.Destination
 import io.github.yzard.momento.app.navigation.CapabilityState
 import io.github.yzard.momento.app.navigation.ShellOverlay
@@ -587,37 +590,49 @@ private fun MainShell(
             },
         ) {
             val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() }
+            val shellBackdrop = rememberMomentoBackdrop()
+            val showShellOverlay = shellState.contentRoute is MainRoute.Collection
             androidx.compose.runtime.CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {
             Box(Modifier.fillMaxSize()) {
-                ShellDestination(
-                    route = shellState.contentRoute,
-                    timelinePeriod = shellState.timelinePeriod,
-                    timelineSearchQuery = shellState.timelineSearchQuery,
-                    repository = repository,
-                    settingsStore = settingsStore,
-                    user = user,
-                    capabilityState = capabilityState,
-                    libraryChange = shellState.libraryChange,
-                    openAlbum = shellState::openAlbum,
-                    openPlace = shellState::openPlace,
-                    openFace = shellState::openFace,
-                    closeDetail = shellState::closeDetail,
-                    openMedia = { media, index ->
-                        shellState.openViewer(media, index)
-                    },
-                    logout = performLogout,
-                )
-                if (shellState.contentRoute is MainRoute.Collection) {
-                    ShellOverlay(
-                        destination = shellState.destination,
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .momentoBackdropSource(if (showShellOverlay) shellBackdrop else null),
+                ) {
+                    ShellDestination(
+                        route = shellState.contentRoute,
                         timelinePeriod = shellState.timelinePeriod,
-                        searchQuery = shellState.timelineSearchQuery,
-                        selectTimelinePeriod = shellState::selectTimelinePeriod,
-                        openMenu = { scope.launch { drawerState.open() } },
-                        search = { query ->
-                            shellState.updateTimelineSearchQuery(query)
+                        timelineSearchQuery = shellState.timelineSearchQuery,
+                        repository = repository,
+                        settingsStore = settingsStore,
+                        user = user,
+                        capabilityState = capabilityState,
+                        libraryChange = shellState.libraryChange,
+                        openAlbum = shellState::openAlbum,
+                        openPlace = shellState::openPlace,
+                        openFace = shellState::openFace,
+                        closeDetail = shellState::closeDetail,
+                        openMedia = { media, index ->
+                            shellState.openViewer(media, index)
                         },
+                        logout = performLogout,
                     )
+                }
+                if (showShellOverlay) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalMomentoBackdrop provides shellBackdrop,
+                    ) {
+                        ShellOverlay(
+                            destination = shellState.destination,
+                            timelinePeriod = shellState.timelinePeriod,
+                            searchQuery = shellState.timelineSearchQuery,
+                            selectTimelinePeriod = shellState::selectTimelinePeriod,
+                            openMenu = { scope.launch { drawerState.open() } },
+                            search = { query ->
+                                shellState.updateTimelineSearchQuery(query)
+                            },
+                        )
+                    }
                 }
             }
             }

@@ -1,14 +1,21 @@
 import { useMemo, useState } from 'react'
+import { AlertCircle, Folder, FolderPlus, Plus, X } from 'lucide-react'
 import { mediaApi } from '../../api/media'
-import { useAlbums, useCreateAlbum, useDeleteAlbum } from '../../hooks/useAlbums'
-import AlbumCard from './AlbumCard'
-import { Plus, FolderPlus, Loader2 } from 'lucide-react'
 import type { Album } from '../../api/types'
+import { useAlbums, useCreateAlbum, useDeleteAlbum } from '../../hooks/useAlbums'
 import ConfirmationDialog from '../common/ConfirmationDialog'
 import { PageHeader } from '../layout/PageLayout'
+import Button from '../ui/Button'
+import CollectionCard from '../ui/CollectionCard'
+import Dialog from '../ui/Dialog'
+import PageState from '../ui/PageState'
 
 interface AlbumListProps {
   onAlbumClick: (album: Album) => void
+}
+
+function memoryCountLabel(mediaCount: number): string {
+  return `${mediaCount} ${mediaCount === 1 ? 'memory' : 'memories'}`
 }
 
 function CreateAlbumDialog({
@@ -25,48 +32,40 @@ function CreateAlbumDialog({
   onClose: () => void
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-xl">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-album-title"
-        className="w-full max-w-md rounded-2xl border border-border/50 bg-card p-8 shadow-2xl animate-scale-in"
-      >
-        <h3 id="new-album-title" className="mb-2 font-display text-2xl font-medium">
-          New Album
-        </h3>
-        <p className="mb-8 text-sm font-medium text-muted-foreground">
-          Give your collection a meaningful name.
-        </p>
-        <input
-          type="text"
-          value={name}
-          onChange={(event) => onNameChange(event.target.value)}
-          placeholder="e.g. Summer Vacation 2024"
-          aria-label="Album name"
-          className="mb-8 w-full rounded-lg border border-input bg-muted/20 px-4 py-3 text-lg font-medium outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
-          autoFocus
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') onCreate()
-          }}
-        />
-        <div className="flex justify-end gap-4">
-          <button
-            onClick={onClose}
-            className="px-6 py-3 text-sm font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground"
-          >
+    <Dialog
+      title="New Album"
+      description="Give your collection a meaningful name."
+      closeDisabled={isPending}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="plain" onClick={onClose} disabled={isPending}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="filled"
             onClick={onCreate}
             disabled={!name.trim() || isPending}
-            className="rounded-full bg-primary px-8 py-3 text-sm font-medium uppercase tracking-wider text-primary-foreground shadow-lg disabled:opacity-50"
+            loading={isPending}
           >
             {isPending ? 'Creating...' : 'Create Album'}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </>
+      }
+    >
+      <input
+        type="text"
+        value={name}
+        onChange={(event) => onNameChange(event.target.value)}
+        placeholder="e.g. Summer Vacation 2024"
+        aria-label="Album name"
+        className="h-11 w-full rounded-md bg-secondary px-3.5 text-body text-secondary-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        autoFocus
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') onCreate()
+        }}
+      />
+    </Dialog>
   )
 }
 
@@ -85,32 +84,57 @@ function AlbumCollection({
 }) {
   if (albums.length === 0) {
     return (
-      <div className="flex h-80 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/10 text-muted-foreground">
-        <div className="mb-4 rounded-full border border-border bg-card p-6 shadow-sm">
-          <FolderPlus className="h-10 w-10 text-primary/80" />
-        </div>
-        <p className="mb-1 font-display text-xl font-medium text-foreground">No albums yet</p>
-        <p className="mb-8 text-sm font-medium">Create one to organize your photos.</p>
-        <button
-          onClick={onCreate}
-          className="text-xs font-bold uppercase tracking-wide text-primary hover:underline"
-        >
-          Create your first album
-        </button>
-      </div>
+      <PageState
+        kind="empty"
+        icon={<FolderPlus />}
+        title="No albums yet"
+        description="Create one to organize your photos."
+        action={
+          <Button variant="tinted" onClick={onCreate}>
+            Create your first album
+          </Button>
+        }
+      />
     )
   }
+
   return (
-    <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 sm:gap-8 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
-      {albums.map((album) => (
-        <AlbumCard
-          key={album.id}
-          album={album}
-          thumbnailUrls={album.thumbnailMediaIds.map((mediaId) => coverUrls.get(mediaId) ?? null)}
-          onClick={() => onAlbumClick(album)}
-          onDelete={() => onDelete(album.id)}
-        />
-      ))}
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+      {albums.map((album) => {
+        const thumbnailUrls = album.thumbnailMediaIds.map(
+          (mediaId) => coverUrls.get(mediaId) ?? null
+        )
+        return (
+          <CollectionCard
+            key={album.id}
+            title={album.name}
+            subtitle={null}
+            count={album.mediaCount}
+            countText={memoryCountLabel(album.mediaCount)}
+            coverUrl={thumbnailUrls[0] ?? null}
+            coverUrls={thumbnailUrls}
+            fallbackIcon={<Folder className="h-10 w-10 text-muted-foreground/50" />}
+            aspect="square"
+            ariaLabel={`${album.name}, ${memoryCountLabel(album.mediaCount)}`}
+            headingLevel="h3"
+            onActivate={() => onAlbumClick(album)}
+            trailingAction={
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onDelete(album.id)
+                }}
+                className="scrim-media press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`Delete ${album.name}`}
+                title="Delete album"
+              >
+                <X className="h-4 w-4" aria-hidden="true" strokeWidth={2} />
+              </button>
+            }
+          />
+        )
+      })}
     </div>
   )
 }
@@ -145,19 +169,17 @@ export default function AlbumList({ onAlbumClick }: AlbumListProps) {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[50vh] text-muted-foreground gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm font-medium">Loading your albums...</p>
-      </div>
-    )
+    return <PageState kind="loading" title="Loading albums" description="Loading your albums..." />
   }
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-[50vh] text-destructive gap-3">
-        <p className="text-lg font-semibold">Unable to load albums</p>
-      </div>
+      <PageState
+        kind="error"
+        icon={<AlertCircle />}
+        title="Unable to load albums"
+        description="Try again later."
+      />
     )
   }
 
@@ -167,14 +189,13 @@ export default function AlbumList({ onAlbumClick }: AlbumListProps) {
         title="Albums"
         description="Organize your favorite moments."
         actions={
-          <button
-            type="button"
+          <Button
+            variant="filled"
+            icon={<Plus className="h-4 w-4" strokeWidth={2} />}
             onClick={() => setShowCreateModal(true)}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-foreground px-5 py-2.5 text-sm font-semibold text-background shadow-sm transition-[background-color,transform] hover:bg-foreground/90 active:scale-[0.98]"
           >
-            <Plus className="h-4 w-4" strokeWidth={2} />
             Create Album
-          </button>
+          </Button>
         }
       />
 

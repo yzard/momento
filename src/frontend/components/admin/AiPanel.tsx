@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Bot, Eraser, Loader2, Play, Save, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import ConfirmationDialog from '../common/ConfirmationDialog'
+import Button from '../ui/Button'
 
 import {
   aiApi,
@@ -46,15 +47,15 @@ export default function AiPanel() {
   })
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-      <div className="border-b border-border bg-muted/30 px-5 py-5 sm:px-8 sm:py-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-primary shadow-sm">
-            <Bot className="h-5 w-5" />
+    <section className="hairline overflow-hidden rounded-md bg-card">
+      <div className="hairline-b px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-secondary text-foreground">
+            <Bot className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="font-display text-xl font-semibold text-foreground">AI</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-headline text-foreground">AI</h2>
+            <p className="mt-0.5 text-callout text-muted-foreground">
               Live work queues and system-timezone schedules.
             </p>
           </div>
@@ -84,16 +85,14 @@ function AiStatusTable({
   loading: boolean
 }) {
   return (
-    <div className="px-5 py-6 sm:px-8">
-      <h3 className="mb-4 text-sm font-bold uppercase tracking-wider text-muted-foreground">
-        AI work status
-      </h3>
-      <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="px-5 py-6 sm:px-6">
+      <h3 className="mb-3 text-footnote font-semibold text-muted-foreground">AI work status</h3>
+      <div className="hairline overflow-x-auto rounded-md">
         <table
           aria-label="AI work status"
-          className="w-full min-w-[680px] border-collapse text-left text-sm"
+          className="w-full min-w-[680px] border-collapse text-left text-callout"
         >
-          <thead className="bg-muted/50 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <thead className="hairline-b bg-muted/40 text-footnote font-semibold text-muted-foreground">
             <tr>
               <th scope="col" className="px-4 py-3">
                 Feature
@@ -105,7 +104,7 @@ function AiStatusTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-[hsl(var(--separator)/var(--separator-alpha))]">
             {FEATURES.map(({ feature, label }) => {
               const jobs = featureJobs(status, feature)
               return (
@@ -225,13 +224,13 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
   const cleanMutation = useAiActionMutation()
 
   return (
-    <div className="border-t border-border px-5 py-6 sm:px-8">
+    <div className="hairline-t px-5 py-6 sm:px-6">
       <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h3 className="mb-1 text-sm font-bold uppercase tracking-wider text-muted-foreground">
+          <h3 className="mb-1 text-footnote font-semibold text-muted-foreground">
             AI job controls
           </h3>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-callout text-muted-foreground">
             Cron schedules use five fields and the server's system timezone.
           </p>
         </div>
@@ -240,12 +239,12 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
           onCleanRequest={() => setCleanRequest({ label: 'all AI', action: aiApi.clean })}
         />
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border">
+      <div className="hairline overflow-x-auto rounded-md">
         <table
           aria-label="AI feature controls"
-          className="w-full min-w-[1120px] border-collapse text-left text-sm"
+          className="w-full min-w-[1120px] border-collapse text-left text-callout"
         >
-          <thead className="bg-muted/50 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <thead className="hairline-b bg-muted/40 text-footnote font-semibold text-muted-foreground">
             <tr>
               {[
                 'Feature',
@@ -268,7 +267,7 @@ function AiControlTable({ status }: { status: AiStatusResponse | undefined }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-[hsl(var(--separator)/var(--separator-alpha))]">
             {FEATURES.map(({ feature, label }) => (
               <FeatureControlRow
                 key={feature}
@@ -387,9 +386,7 @@ function GlobalAiControls({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        All AI Jobs
-      </span>
+      <span className="mr-1 text-footnote font-semibold text-muted-foreground">All AI Jobs</span>
       <ActionButton
         accessibleLabel={primaryActionLabel}
         visibleLabel={running ? 'Cancel all' : 'Start all'}
@@ -670,26 +667,28 @@ function ActionButton({
   variant,
   onClick,
 }: ActionButtonProps) {
+  const buttonVariant =
+    variant === 'primary'
+      ? 'filled'
+      : variant === 'destructive'
+        ? 'destructive-filled'
+        : variant === 'clean'
+          ? 'destructive'
+          : 'tinted'
+
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
+      variant={buttonVariant}
+      icon={icon}
+      loading={pending}
       aria-label={accessibleLabel}
       title={accessibleLabel}
       onClick={onClick}
       disabled={disabled}
-      className={cn(
-        'inline-flex min-h-10 min-w-20 items-center justify-center gap-2 rounded-md border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-        variant === 'primary' &&
-          'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-        variant === 'destructive' &&
-          'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        variant === 'clean' &&
-          'border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive/10',
-        variant === 'neutral' && 'border-border bg-card text-foreground hover:bg-muted'
-      )}
+      className="min-w-20"
     >
-      {pending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : icon}
       <span>{visibleLabel}</span>
-    </button>
+    </Button>
   )
 }

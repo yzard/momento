@@ -35,6 +35,7 @@ vi.mock('../../../src/frontend/utils/assetUrlLoader', () => ({
 vi.mock('../../../src/frontend/api/media', () => ({
   mediaApi: {
     delete: mocks.deleteMedia,
+    getThumbnailURL: (id: number) => `/api/v1/media/${id}/thumbnail`,
   },
 }))
 

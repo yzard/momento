@@ -54,7 +54,7 @@ function ScrubberMarkers({
             }}
           >
             {isYearStart && (
-              <span className="rounded bg-foreground px-1.5 py-0.5 text-[10px] font-semibold text-background">
+              <span className="rounded-full bg-foreground px-2 py-0.5 text-caption font-semibold tabular-nums text-background">
                 {marker.label.slice(0, 4)}
               </span>
             )}
@@ -62,7 +62,7 @@ function ScrubberMarkers({
               className={
                 index === activeMarkerIndex
                   ? 'h-1 w-7 rounded-full bg-primary'
-                  : 'h-px w-4 bg-muted-foreground/70'
+                  : 'h-[var(--hairline)] w-4 bg-muted-foreground/70'
               }
             />
           </button>
@@ -125,7 +125,7 @@ export default function TimelineScrubber({
 
   return (
     <aside
-      className="group/scrubber absolute inset-y-0 right-0 z-20 hidden w-28 md:block"
+      className="group/scrubber absolute inset-y-0 right-0 z-chrome hidden w-28 md:block"
       onWheel={onWheel}
     >
       <div
@@ -157,7 +157,7 @@ export default function TimelineScrubber({
           if (marker) onMarkerSelect(marker)
         }}
       >
-        <div className="absolute inset-y-0 right-2 w-px bg-border" />
+        <div className="absolute inset-y-0 right-2 w-[var(--hairline)] bg-[hsl(var(--separator)/var(--separator-alpha))]" />
         <ScrubberMarkers
           markers={markers}
           activeMarkerIndex={activeMarkerIndex}
@@ -166,7 +166,7 @@ export default function TimelineScrubber({
         />
         {visibleMarker && (
           <div
-            className="absolute right-7 -translate-y-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground shadow-md"
+            className="absolute right-7 -translate-y-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-1 text-caption font-semibold tabular-nums text-primary-foreground shadow-float"
             style={{ top: `${(visibleIndex / Math.max(markers.length - 1, 1)) * 100}%` }}
           >
             {formatMarkerLabel(visibleMarker)}

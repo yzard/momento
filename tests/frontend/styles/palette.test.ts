@@ -24,11 +24,28 @@ const neutral = [
   'border',
   'input',
   'ring',
+  'glass-fill',
+  'glass-foreground',
+  'glass-secondary-foreground',
+  'glass-edge',
+  'scrim-media',
+  'separator',
+  'sidebar',
 ]
 
 function luminance(lightness: number) {
   const channel = lightness / 100
   return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+function contrastRatio(firstLightness: number, secondLightness: number) {
+  const first = luminance(firstLightness)
+  const second = luminance(secondLightness)
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
+}
+
+function compositeLightness(fillLightness: number, alpha: number, backdropLightness: number) {
+  return fillLightness * alpha + backdropLightness * (1 - alpha)
 }
 
 describe.each([':root', '.dark'])('%s interface palette', (selector) => {
@@ -38,6 +55,9 @@ describe.each([':root', '.dark'])('%s interface palette', (selector) => {
       m[1],
       [Number(m[2]), Number(m[3]), Number(m[4])],
     ])
+  )
+  const alphas = Object.fromEntries(
+    [...block.matchAll(/--([\w-]+-alpha):\s*([\d.]+)\s*;/g)].map((m) => [m[1], Number(m[2])])
   )
 
   it('keeps interface colors achromatic and the canvas black or white', () => {
@@ -56,10 +76,28 @@ describe.each([':root', '.dark'])('%s interface palette', (selector) => {
     ['secondary-foreground', 'secondary'],
     ['muted-foreground', 'background'],
   ])('keeps %s readable against %s', (foreground, background) => {
-    const first = luminance(tokens[foreground]?.[2] ?? NaN)
-    const second = luminance(tokens[background]?.[2] ?? NaN)
     expect(
-      (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05)
+      contrastRatio(tokens[foreground]?.[2] ?? NaN, tokens[background]?.[2] ?? NaN)
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each([
+    ['glass-fill-alpha', 0],
+    ['glass-fill-alpha', 100],
+    ['glass-thick-alpha', 0],
+    ['glass-thick-alpha', 100],
+    ['glass-solid-alpha', 0],
+    ['glass-solid-alpha', 100],
+  ])('keeps glass text readable over %s composited on %i%% backdrop', (alphaToken, backdrop) => {
+    const fillLightness = tokens['glass-fill']?.[2] ?? NaN
+    const alpha = alphas[alphaToken] ?? NaN
+    const composited = compositeLightness(fillLightness, alpha, backdrop)
+
+    expect(
+      contrastRatio(tokens['glass-foreground']?.[2] ?? NaN, composited)
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrastRatio(tokens['glass-secondary-foreground']?.[2] ?? NaN, composited)
     ).toBeGreaterThanOrEqual(4.5)
   })
 })

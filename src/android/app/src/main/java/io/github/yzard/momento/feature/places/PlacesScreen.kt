@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
@@ -207,18 +208,12 @@ private fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->
             is RequestResult.Failure -> null
         }
     }
-    val shape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(3f / 2f)
-            .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .semantics {
-                contentDescription = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media"
-            }
-            .clickable(onClick = select),
+    MomentoCollectionCard(
+        aspectRatio = 3f / 2f,
+        accessibilityLabel = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media",
+        enabled = true,
+        selected = false,
+        onClick = select,
     ) {
         if (thumbnail != null) {
             MomentoAsyncImage(

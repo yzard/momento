@@ -84,12 +84,14 @@ struct MainShell: View {
                                 }
                                 .overlayPreferenceValue(SelectionActionsKey.self) { actions in
                                     if selected == destination && !navigationOpen && !destination.timeline {
-                                        HStack(spacing: 8) {
-                                            Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
-                                                .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
-                                            if let content = actions[destination] {
-                                                TrailingSelectionActions { content }
-                                            } else { Spacer() }
+                                        GlassEffectContainer(spacing: 8) {
+                                            HStack(spacing: 8) {
+                                                Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
+                                                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                                                if let content = actions[destination] {
+                                                    TrailingSelectionActions { content }
+                                                } else { Spacer() }
+                                            }
                                         }.padding(12).frame(maxHeight: .infinity, alignment: .bottom)
                                     }
                                 }
@@ -110,7 +112,7 @@ struct MainShell: View {
                     })
                         .frame(width: min(280, max(0, geometry.size.width - 48)))
                         .frame(maxHeight: .infinity)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        .glassEffect(.regular, in: .rect(cornerRadius: InterfaceMetrics.radiusLarge, style: .continuous))
                         .accessibilityAddTraits(.isModal)
                         .accessibilityAction(.escape) { navigationOpen = false }
                         .transition(.move(edge: .leading).combined(with: .opacity))

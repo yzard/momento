@@ -25,11 +25,11 @@ struct CollectionCover: View {
                         }
                     }
                     Spacer(minLength: 2)
-                    Text(badge).font(.caption.weight(.semibold)).padding(6).background(.black.opacity(0.6), in: .capsule)
+                    Text(badge).font(.caption.weight(.semibold)).monospacedDigit().padding(.horizontal, 8).padding(.vertical, 4).background(InterfaceMetrics.mediaScrim, in: .capsule)
                 }.foregroundStyle(.white).padding(10)
-                    .background(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(.rect(cornerRadius: 12))
+            .clipShape(.rect(cornerRadius: InterfaceMetrics.radiusMedium, style: .continuous))
     }
     @ViewBuilder private func thumbnail(_ index: Int) -> some View {
         if paths.indices.contains(index) { RemoteImage(path: paths[index]) }

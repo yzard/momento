@@ -37,7 +37,10 @@ struct MediaGrid: View {
         }
     }
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1), count: Self.columns(width: width)), spacing: 1) {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: InterfaceMetrics.gridGap), count: Self.columns(width: width)),
+            spacing: InterfaceMetrics.gridGap
+        ) {
             ForEach(media) { item in
                 Button {
                     if selecting { if !selection.insert(item.id).inserted { selection.remove(item.id) } }
@@ -50,7 +53,13 @@ struct MediaGrid: View {
                                 SelectionMark(selected: selection.contains(item.id)).padding(6)
                             } else if item.mediaType == "video" {
                                 Label(item.durationSeconds.map { Duration.seconds($0).formatted(.time(pattern: .minuteSecond)) } ?? "Video", systemImage: "play.fill")
-                                    .font(.caption).padding(5).background(.ultraThinMaterial, in: Capsule()).padding(5)
+                                    .font(.caption.weight(.medium))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 4)
+                                    .background(InterfaceMetrics.mediaScrim, in: Capsule())
+                                    .padding(6)
                             }
                         }.clipped().contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(item.originalFilename)

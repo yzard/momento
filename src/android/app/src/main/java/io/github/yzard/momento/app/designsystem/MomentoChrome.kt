@@ -1,7 +1,6 @@
 package io.github.yzard.momento.app.designsystem
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -27,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -139,11 +137,16 @@ fun MomentoActionChip(
     modifier: Modifier,
 ) {
     val colors = momentoFloatingControlColors()
+    val glassEnabled = LocalMomentoGlassEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val targetContainer = momentoActionChipContainerColor(colors, pressed, enabled)
-    val container by animateColorAsState(targetValue = targetContainer, label = "Momento action chip")
-    FloatingSurface(
+    val targetContainer = momentoActionChipContainerColor(colors, pressed, enabled, glassEnabled)
+    val container by animateColorAsState(
+        targetValue = targetContainer,
+        animationSpec = momentoQuickTween(),
+        label = "Momento action chip",
+    )
+    MomentoGlassSurface(
         modifier = modifier
             .height(momentoFloatingControlHeight)
             .clickable(
@@ -153,8 +156,8 @@ fun MomentoActionChip(
                 role = Role.Button,
                 onClick = onClick,
             ),
-        container = container,
-        colors = colors,
+        shape = CircleShape,
+        containerColor = container,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -171,33 +174,19 @@ internal fun momentoActionChipContainerColor(
     colors: FloatingControlColors,
     pressed: Boolean,
     enabled: Boolean,
+    glassEnabled: Boolean,
 ): Color {
-    if (!enabled) return colors.container.copy(alpha = colors.container.alpha * 0.55f)
-    if (!pressed) return colors.container
-    return colors.selected.compositeOver(colors.container)
+    val base = if (glassEnabled) colors.glassContainer else colors.container
+    if (!enabled) return base.copy(alpha = base.alpha * 0.55f)
+    if (!pressed) return base
+    return colors.selected.compositeOver(base)
 }
 
 @Composable
 fun MomentoFloatingSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    val colors = momentoFloatingControlColors()
-    FloatingSurface(modifier.height(momentoFloatingControlHeight), colors.container, colors, content)
-}
-
-@Composable
-private fun FloatingSurface(
-    modifier: Modifier,
-    container: Color,
-    colors: FloatingControlColors,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        modifier = modifier,
+    MomentoGlassSurface(
+        modifier = modifier.height(momentoFloatingControlHeight),
         shape = CircleShape,
-        color = container,
-        contentColor = colors.content,
-        border = BorderStroke(1.dp, colors.outline),
-        shadowElevation = momentoFloatingElevation,
-        tonalElevation = 0.dp,
         content = content,
     )
 }

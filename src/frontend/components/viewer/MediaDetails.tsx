@@ -113,24 +113,21 @@ export function MediaDetails({ media, className = '' }: MediaDetailsProps) {
   ].filter((item) => item.value !== null)
 
   return (
-    <div
-      className={cn(
-        'backdrop-blur-xl bg-card/95 rounded-2xl p-6 text-foreground border border-border shadow-2xl',
-        className
-      )}
-    >
+    <div className={cn('bg-card p-6 text-foreground', className)}>
       <div className="space-y-4">
         {details.map((item) => (
           <div key={item.label} className="flex items-start gap-3">
-            <item.icon className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-            <div className="flex-1 min-w-0">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold block mb-0.5">
+            <item.icon className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <span className="mb-0.5 block text-footnote font-semibold text-muted-foreground">
                 {item.label}
               </span>
               {item.label === 'Filename' ? (
-                <h3 className="text-sm text-foreground/90 font-medium break-all">{item.value}</h3>
+                <h3 className="break-all text-callout text-foreground">{item.value}</h3>
               ) : (
-                <div className="text-sm text-foreground/90 font-medium break-all">{item.value}</div>
+                <div className="break-all text-callout tabular-nums text-foreground">
+                  {item.value}
+                </div>
               )}
             </div>
           </div>

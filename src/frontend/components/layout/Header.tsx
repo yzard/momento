@@ -1,16 +1,18 @@
 import { Menu } from 'lucide-react'
+import Button from '../ui/Button'
 
 export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   return (
-    <header className="absolute left-4 top-4 z-20 md:hidden">
-      <button
-        type="button"
+    <header className="absolute left-4 top-4 z-chrome md:hidden">
+      <Button
+        variant="glass"
+        size="icon"
         aria-label="Open navigation"
         onClick={onMenuClick}
-        className="flex h-11 w-11 items-center justify-center rounded-lg border border-border/60 bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-muted hover:text-foreground"
+        className="shadow-float"
       >
-        <Menu className="h-5 w-5" />
-      </button>
+        <Menu className="h-5 w-5" aria-hidden="true" />
+      </Button>
     </header>
   )
 }

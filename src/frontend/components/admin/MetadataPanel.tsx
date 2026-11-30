@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
 import { metadataApi, type MetadataStatus } from '../../api/metadata'
 import { usePollingStatus } from '../../hooks/usePollingStatus'
 import { queryKeys } from '../../lib/queryKeys'
 import ConfirmationDialog from '../common/ConfirmationDialog'
+import Button from '../ui/Button'
 import { AdminFailureLog, AdminStatusMetrics } from './AdminComponents'
 
 type MetadataAction = 'generate' | 'cancel' | 'clean'
@@ -64,8 +65,10 @@ export default function MetadataPanel() {
         ]}
       />
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <button
-          type="button"
+        <Button
+          variant={generationIsActive ? 'destructive' : 'filled'}
+          icon={<RefreshCw className="h-4 w-4" />}
+          loading={busyAction === primaryAction}
           onClick={() =>
             void runAction(
               primaryAction,
@@ -73,32 +76,23 @@ export default function MetadataPanel() {
             )
           }
           disabled={busyAction !== null || cancellationIsSettling || cleaningIsActive}
-          className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-8 py-2.5 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
-            generationIsActive
-              ? 'border border-destructive/40 text-destructive hover:bg-destructive/10 focus-visible:ring-destructive'
-              : 'bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-primary'
-          }`}
+          className="w-full sm:w-auto"
         >
-          {busyAction === primaryAction ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
-          )}{' '}
           {primaryLabel}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="destructive"
           onClick={() => setPendingClean(true)}
           disabled={
             busyAction !== null || generationIsActive || cancellationIsSettling || cleaningIsActive
           }
-          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border border-destructive/40 px-8 py-2.5 text-sm font-semibold text-destructive transition-colors duration-200 hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          className="w-full sm:w-auto"
         >
           Clean Data
-        </button>
+        </Button>
       </div>
       {errorMessage && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
+        <p role="alert" className="mt-4 text-callout text-destructive">
           {errorMessage}
         </p>
       )}

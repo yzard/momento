@@ -110,41 +110,43 @@ struct TimelineView: View {
         .safeAreaBar(edge: .bottom) {
             if active {
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Button("Library", systemImage: "line.3.horizontal", action: openLibrary)
-                        .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
-                    if state.selecting {
-                        TrailingSelectionActions {
-                            HStack(spacing: 10) {
-                                Button("All") { state.selection = Set(state.media.map(\.id)) }
-                                Text("\(state.selection.count) selected")
-                                Button("Add to album", systemImage: "rectangle.stack.badge.plus") { albumPicker = true }.labelStyle(.iconOnly).disabled(state.selection.isEmpty)
-                                Button("Trash", systemImage: "trash", role: .destructive) { deleting = true }.labelStyle(.iconOnly).disabled(state.selection.isEmpty)
-                            }.font(.caption).padding(.horizontal, 12).frame(height: 44).glassEffect(in: .capsule)
-                        }
-                    } else {
-                    Spacer(minLength: 0)
-                    if editingSearch || !state.search.isEmpty {
-                        TextField("Search photos", text: $searchDraft).focused($searchFocused).submitLabel(.search)
-                            .onSubmit(submitSearch).padding(.horizontal, 14).frame(height: FloatingGlassControl.height).glassEffect(in: .capsule)
-                            .accessibilityIdentifier("timelineSearch")
-                    } else {
-                        HStack(spacing: 0) {
-                            ForEach(["day", "week", "month", "year"], id: \.self) { period in
-                                Button(period.capitalized) {
-                                    if state.period != period { state.period = period; load(reset: true, direction: "older") }
-                                }.font(.caption.weight(.semibold)).frame(minWidth: 40).frame(height: FloatingGlassControl.height)
-                                    .background(state.period == period ? Color.primary.opacity(0.14) : .clear, in: .capsule)
-                                    .accessibilityAddTraits(state.period == period ? .isSelected : [])
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button("Library", systemImage: "line.3.horizontal", action: openLibrary)
+                            .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                        if state.selecting {
+                            TrailingSelectionActions {
+                                HStack(spacing: 10) {
+                                    Button("All") { state.selection = Set(state.media.map(\.id)) }
+                                    Text("\(state.selection.count) selected")
+                                    Button("Add to album", systemImage: "rectangle.stack.badge.plus") { albumPicker = true }.labelStyle(.iconOnly).disabled(state.selection.isEmpty)
+                                    Button("Trash", systemImage: "trash", role: .destructive) { deleting = true }.labelStyle(.iconOnly).disabled(state.selection.isEmpty)
+                                }.font(.caption).padding(.horizontal, 12).frame(height: 44).glassEffect(in: .capsule)
                             }
-                        }.buttonStyle(.plain).glassEffect(in: .capsule)
-                    }
-                    Spacer(minLength: 0)
-                    Button(state.search.isEmpty ? "Search" : "Clear search", systemImage: state.search.isEmpty ? "magnifyingglass" : "xmark") {
-                        if !state.search.isEmpty { state.search = ""; searchDraft = ""; editingSearch = false; searchFocused = false }
-                        else if editingSearch { submitSearch() }
-                        else { editingSearch = true; searchFocused = true }
-                    }.labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                        } else {
+                        Spacer(minLength: 0)
+                        if editingSearch || !state.search.isEmpty {
+                            TextField("Search photos", text: $searchDraft).focused($searchFocused).submitLabel(.search)
+                                .onSubmit(submitSearch).padding(.horizontal, 14).frame(height: FloatingGlassControl.height).glassEffect(in: .capsule)
+                                .accessibilityIdentifier("timelineSearch")
+                        } else {
+                            HStack(spacing: 0) {
+                                ForEach(["day", "week", "month", "year"], id: \.self) { period in
+                                    Button(period.capitalized) {
+                                        if state.period != period { state.period = period; load(reset: true, direction: "older") }
+                                    }.font(.caption.weight(.semibold)).frame(minWidth: 40).frame(height: FloatingGlassControl.height)
+                                        .background(state.period == period ? Color.primary.opacity(0.14) : .clear, in: .capsule)
+                                        .accessibilityAddTraits(state.period == period ? .isSelected : [])
+                                }
+                            }.buttonStyle(.plain).glassEffect(in: .capsule)
+                        }
+                        Spacer(minLength: 0)
+                        Button(state.search.isEmpty ? "Search" : "Clear search", systemImage: state.search.isEmpty ? "magnifyingglass" : "xmark") {
+                            if !state.search.isEmpty { state.search = ""; searchDraft = ""; editingSearch = false; searchFocused = false }
+                            else if editingSearch { submitSearch() }
+                            else { editingSearch = true; searchFocused = true }
+                        }.labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                        }
                     }
                 }.padding(12)
             }
