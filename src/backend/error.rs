@@ -155,6 +155,7 @@ impl IntoResponse for AppError {
                 return (
                     StatusCode::CONFLICT,
                     [
+                        (header::RETRY_AFTER, "2"),
                         (header::CONTENT_TYPE, "application/json"),
                         (header::CACHE_CONTROL, "no-store"),
                     ],

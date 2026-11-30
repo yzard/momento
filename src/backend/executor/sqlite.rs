@@ -175,13 +175,17 @@ pub(crate) enum SqliteOperation {
     LoadTimelineMarkers(TimelineMarkersQuery),
     MoveMediaToTrash(MoveMediaToTrash),
     QueueIncompleteMetadata,
-    QueueMissingVideoArtifact(operations::VideoArtifactRepair),
+    QueueMissingMediaArtifact(
+        operations::MediaArtifactRepair,
+        crate::runtime::SchedulerHandle,
+    ),
     CancelActiveMetadataJobs,
     CleanMetadataPage {
         cleanup_group_id: Option<String>,
     },
     LoadMetadataJobStatus,
     ClaimNextMetadataJob {
+        media_id: Option<i64>,
         claim_token: String,
     },
     LoadNextMetadataJobDelay,
@@ -539,7 +543,7 @@ impl SqliteOperation {
             Self::LoadTimelineMarkers(_) => "load_timeline_markers",
             Self::MoveMediaToTrash(_) => "move_media_to_trash",
             Self::QueueIncompleteMetadata => "queue_incomplete_metadata",
-            Self::QueueMissingVideoArtifact(_) => "queue_missing_video_artifact",
+            Self::QueueMissingMediaArtifact(..) => "queue_missing_media_artifact",
             Self::CancelActiveMetadataJobs => "cancel_active_metadata_jobs",
             Self::CleanMetadataPage { .. } => "clean_metadata_page",
             Self::LoadMetadataJobStatus => "load_metadata_job_status",
@@ -887,7 +891,7 @@ impl SqliteOperation {
             | Self::LoadPublicShareContent(_)
             | Self::MoveMediaToTrash(_)
             | Self::QueueIncompleteMetadata
-            | Self::QueueMissingVideoArtifact(_)
+            | Self::QueueMissingMediaArtifact(..)
             | Self::CancelActiveMetadataJobs
             | Self::CleanMetadataPage { .. }
             | Self::ClaimNextMetadataJob { .. }
@@ -1066,6 +1070,15 @@ impl SqliteOperation {
     }
 }
 
+// The reply owns the wake until the request registers its demand. If the request
+// disconnects, dropping the undelivered reply still wakes the durable worker.
+pub(crate) struct QueuedMediaRepair(crate::runtime::SchedulerHandle);
+impl Drop for QueuedMediaRepair {
+    fn drop(&mut self) {
+        self.0.wake_metadata();
+    }
+}
+
 pub(crate) enum SqliteOutput {
     Probe { sequence: u64, thread_name: String },
     AuthAttempt(AuthAttemptDecision),
@@ -1112,7 +1125,7 @@ pub(crate) enum SqliteOutput {
     TimelineMarkers(Vec<TimelineMarkerRecord>),
     MediaMovedToTrash(usize),
     IncompleteMetadataQueued(usize),
-    MissingVideoArtifactQueued(bool),
+    MissingMediaArtifactQueued(Option<QueuedMediaRepair>),
     LlmVideoFrameRepair(operations::LlmVideoFrameRepairOutcome),
     ActiveMetadataJobsCancelled(usize),
     MetadataCleanStep(operations::CleanMetadataStepOutcome),
@@ -1282,7 +1295,7 @@ impl SqliteOutput {
             Self::TimelineMarkers(_) => "timeline_markers",
             Self::MediaMovedToTrash(_) => "media_moved_to_trash",
             Self::IncompleteMetadataQueued(_) => "incomplete_metadata_queued",
-            Self::MissingVideoArtifactQueued(_) => "missing_video_artifact_queued",
+            Self::MissingMediaArtifactQueued(_) => "missing_media_artifact_queued",
             Self::LlmVideoFrameRepair(_) => "llm_video_frame_repair",
             Self::ActiveMetadataJobsCancelled(_) => "active_metadata_jobs_cancelled",
             Self::MetadataCleanStep(_) => "metadata_clean_step",
@@ -1924,11 +1937,22 @@ impl SqliteExecutorHandle {
         &self,
         user_id: i64,
     ) -> Result<Option<UserRecord>, ExecutorError> {
+        self.load_user_record(user_id, SubmissionMode::Request)
+            .await
+    }
+    pub async fn user_exists_durable(&self, user_id: i64) -> Result<bool, ExecutorError> {
+        Ok(self
+            .load_user_record(user_id, SubmissionMode::Durable)
+            .await?
+            .is_some())
+    }
+    async fn load_user_record(
+        &self,
+        user_id: i64,
+        mode: SubmissionMode,
+    ) -> Result<Option<UserRecord>, ExecutorError> {
         match self
-            .submit(
-                SqliteOperation::LoadUserRecord { user_id },
-                SubmissionMode::Request,
-            )
+            .submit(SqliteOperation::LoadUserRecord { user_id }, mode)
             .await?
         {
             SqliteOutput::UserRecord(user) => Ok(user),
@@ -4398,19 +4422,20 @@ impl SqliteExecutorHandle {
             .await
     }
 
-    pub(crate) async fn queue_missing_video_artifact_request(
+    pub(crate) async fn queue_missing_media_artifact_request(
         &self,
-        repair: operations::VideoArtifactRepair,
-    ) -> Result<(), ExecutorError> {
+        repair: operations::MediaArtifactRepair,
+        scheduler: crate::runtime::SchedulerHandle,
+    ) -> Result<Option<QueuedMediaRepair>, ExecutorError> {
         match self
             .submit(
-                SqliteOperation::QueueMissingVideoArtifact(repair),
+                SqliteOperation::QueueMissingMediaArtifact(repair, scheduler),
                 SubmissionMode::Request,
             )
             .await?
         {
-            SqliteOutput::MissingVideoArtifactQueued(_) => Ok(()),
-            output => Err(output.mismatch("queue_missing_video_artifact")),
+            SqliteOutput::MissingMediaArtifactQueued(queued) => Ok(queued),
+            output => Err(output.mismatch("queue_missing_media_artifact")),
         }
     }
 
@@ -4525,13 +4550,17 @@ impl SqliteExecutorHandle {
         }
     }
 
-    pub async fn claim_next_metadata_job_durable(
+    pub async fn claim_metadata_job_durable(
         &self,
+        media_id: Option<i64>,
     ) -> Result<Option<MetadataJobClaim>, ExecutorError> {
         let claim_token = uuid::Uuid::new_v4().to_string();
         match self
             .submit(
-                SqliteOperation::ClaimNextMetadataJob { claim_token },
+                SqliteOperation::ClaimNextMetadataJob {
+                    claim_token,
+                    media_id,
+                },
                 SubmissionMode::Durable,
             )
             .await?
@@ -4569,10 +4598,7 @@ impl SqliteExecutorHandle {
                 "metadata claim token is invalid",
             ));
         }
-        if request
-            .error
-            .as_ref()
-            .is_some_and(|error| error.len() > 256 * 1024)
+        if matches!(&request.outcome,operations::MetadataOutcome::Failed{error,..} if error.len()>256*1024)
         {
             return Err(ExecutorError::new(
                 ExecutorErrorKind::InvalidInput,
@@ -5549,10 +5575,9 @@ fn run_worker(context: SqliteWorkerContext, receiver: Receiver<SqliteCommand>, r
         }
         if matches!(
             &operation_result,
-            Ok(SqliteOutput::MissingVideoArtifactQueued(true)
-                | SqliteOutput::LlmVideoFrameRepair(
-                    operations::LlmVideoFrameRepairOutcome::QueuedMetadata
-                ))
+            Ok(SqliteOutput::LlmVideoFrameRepair(
+                operations::LlmVideoFrameRepairOutcome::QueuedMetadata
+            ))
         ) {
             context.metadata_work.notify();
         }
@@ -6229,9 +6254,13 @@ fn execute_with_connection(
                 .map(SqliteOutput::IncompleteMetadataQueued)
                 .map_err(|error| map_sqlite_error(operation_name, error))
         }
-        SqliteOperation::QueueMissingVideoArtifact(repair) => {
-            operations::queue_missing_video_artifact(connection, repair)
-                .map(SqliteOutput::MissingVideoArtifactQueued)
+        SqliteOperation::QueueMissingMediaArtifact(repair, scheduler) => {
+            operations::queue_missing_media_artifact(connection, repair)
+                .map(|queued| {
+                    SqliteOutput::MissingMediaArtifactQueued(
+                        queued.then(|| QueuedMediaRepair(scheduler)),
+                    )
+                })
                 .map_err(|error| map_sqlite_error(operation_name, error))
         }
         SqliteOperation::CancelActiveMetadataJobs => {
@@ -6247,11 +6276,12 @@ fn execute_with_connection(
         SqliteOperation::LoadMetadataJobStatus => operations::load_metadata_job_status(connection)
             .map(SqliteOutput::MetadataJobStatus)
             .map_err(|error| map_sqlite_error(operation_name, error)),
-        SqliteOperation::ClaimNextMetadataJob { claim_token } => {
-            operations::claim_next_metadata_job(connection, &claim_token)
-                .map(SqliteOutput::MetadataJobClaimed)
-                .map_err(|error| map_sqlite_error(operation_name, error))
-        }
+        SqliteOperation::ClaimNextMetadataJob {
+            claim_token,
+            media_id,
+        } => operations::claim_metadata_job(connection, media_id, &claim_token)
+            .map(SqliteOutput::MetadataJobClaimed)
+            .map_err(|error| map_sqlite_error(operation_name, error)),
         SqliteOperation::LoadNextMetadataJobDelay => {
             operations::next_metadata_job_delay_seconds(connection)
                 .map(SqliteOutput::NextMetadataJobDelay)

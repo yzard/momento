@@ -24,7 +24,12 @@ import BackgroundTasks
             } message: { Text(model.error ?? "") }
         }
         .onChange(of: phase) { _, phase in
-            if phase == .background { model.backup?.schedule() }
+            if phase == .background {
+                model.backup?.schedule()
+                Task { await model.api.loads.end(api: model.api) }
+            } else if phase == .active && model.session != nil {
+                Task { await model.api.loads.begin(api: model.api) }
+            }
         }
     }
 }

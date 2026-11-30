@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { useCurrentLocation } from '../../hooks/useCurrentLocation'
+import {
+  Circle,
+  CircleMarker,
+  Pane,
+  MapContainer,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet'
 import type { LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import MapClusterMarkers from './MapClusterMarkers'
@@ -42,6 +51,53 @@ function MapViewportPersistence() {
     },
   })
   return null
+}
+
+function LocationOverlay({
+  fix,
+  moved,
+}: {
+  fix: GeolocationCoordinates | null
+  moved: React.MutableRefObject<boolean>
+}) {
+  const centering = useRef(false)
+  const centered = useRef<GeolocationCoordinates | null>(null)
+  const trackMovement = () => {
+    if (!centering.current) moved.current = true
+  }
+  const map = useMapEvents({
+    dragstart: trackMovement,
+    movestart: trackMovement,
+    zoomstart: trackMovement,
+  })
+  useEffect(() => {
+    if (!fix || fix === centered.current || moved.current) return
+    centered.current = fix
+    centering.current = true
+    try {
+      map.setView([fix.latitude, fix.longitude], Math.max(12, map.getZoom()), { animate: false })
+    } finally {
+      centering.current = false
+    }
+  }, [fix, map, moved])
+  if (!fix) return null
+  const center: LatLngTuple = [fix.latitude, fix.longitude]
+  return (
+    <Pane name="device-location" style={{ zIndex: 420, pointerEvents: 'none' }}>
+      <Circle
+        center={center}
+        radius={fix.accuracy}
+        interactive={false}
+        pathOptions={{ color: '#2580db', weight: 1 }}
+      />
+      <CircleMarker
+        center={center}
+        radius={6}
+        interactive={false}
+        pathOptions={{ color: '#fff', fillColor: '#2580db', fillOpacity: 1, weight: 2 }}
+      />
+    </Pane>
+  )
 }
 
 interface MapViewProps {
@@ -99,6 +155,8 @@ function MapViewportTracker({
 }
 
 export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) {
+  const location = useCurrentLocation()
+  const moved = useRef(false)
   const savedViewport = getSavedViewport()
   const initialCenter: LatLngTuple = savedViewport?.center ?? [0, 0]
   const initialZoom = savedViewport?.zoom ?? 2
@@ -155,6 +213,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
         style={{ height: '100%', width: '100%' }}
       >
         <MapViewportPersistence />
+        <LocationOverlay fix={location.fix} moved={moved} />
         <MapViewportTracker onViewportChange={handleViewportChange} />
         <TileLayer
           attribution={OPENSTREETMAP_ATTRIBUTION}
@@ -165,6 +224,22 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
         />
         <MapClusterMarkers clusters={clusters} onClusterClick={handleClusterClick} />
       </MapContainer>
+      <div className="absolute bottom-5 left-3 z-[1000]">
+        <button
+          className="rounded bg-card p-2"
+          onClick={() => {
+            moved.current = false
+            location.locate()
+          }}
+        >
+          Locate me
+        </button>
+        {location.denied && (
+          <p role="status" className="bg-card p-1">
+            Location access is turned off.
+          </p>
+        )}
+      </div>
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 z-chrome flex items-center justify-center">
           <GlassSurface

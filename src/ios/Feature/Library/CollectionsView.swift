@@ -223,7 +223,7 @@ struct CollectionsView: View {
                     trashSelecting = true
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                 } label: {
-                    CollectionCover(paths: ["trash/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: retention(item), aspect: 1)
+                    CollectionCover(paths: ["trash/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: retention(item), aspect: 1,progressiveId:item.id,imageMedia:item.mediaType=="image")
                         .overlay(alignment: .topLeading) {
                             if trashSelecting { SelectionMark(selected: selection.contains(item.id)).padding(6) }
                         }

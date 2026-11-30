@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
+import { waitFor, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ThumbnailStrip } from '../../../../src/frontend/components/viewer/ThumbnailStrip'
 
+useAssetFixture()
 describe('ThumbnailStrip', () => {
   let resize: () => void
   let width: number
@@ -26,13 +28,14 @@ describe('ThumbnailStrip', () => {
     vi.unstubAllGlobals()
   })
 
-  it('virtualizes a large group, loads tiny thumbnails and selects by global index', () => {
+  it('virtualizes a large group, loads tiny thumbnails and selects by global index', async () => {
     const ids = Array.from({ length: 1500 }, (_, i) => i + 100)
     const select = vi.fn()
     const view = render(<ThumbnailStrip mediaIds={ids} currentIndex={0} onIndexChange={select} />)
     const strip = screen.getByRole('region', { name: 'Media thumbnails' })
     expect(within(strip).getAllByRole('button').length).toBeLessThanOrEqual(14)
-    expect(strip.querySelector('img')?.getAttribute('src')).toBe('/api/v1/media/100/thumbnail/tiny')
+    await waitFor(() => expect(strip.querySelector('img')?.src).toMatch(/^blob:/))
+    expect(fetch).toHaveBeenCalledWith('/api/v1/media/100/thumbnail/tiny', expect.anything())
     expect(screen.getByRole('button', { name: 'View media 1' }).getAttribute('aria-current')).toBe(
       'true'
     )

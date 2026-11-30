@@ -133,6 +133,7 @@ pub(crate) async fn run_storage_media_tool(
     maximum_stdout_bytes: usize,
     maximum_stderr_bytes: usize,
     descriptors: Vec<StorageChildDescriptor>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExternalProcessOutput, ExternalProcessError> {
     run_storage_media_tool_inner(
         cpu,
@@ -145,6 +146,7 @@ pub(crate) async fn run_storage_media_tool(
             descriptors,
             stdout_child_fd: None,
         },
+        cancellation,
     )
     .await
 }
@@ -157,6 +159,7 @@ pub(crate) async fn run_storage_media_tool_with_stdout(
     maximum_stderr_bytes: usize,
     descriptors: Vec<StorageChildDescriptor>,
     stdout_child_fd: i32,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExternalProcessOutput, ExternalProcessError> {
     run_storage_media_tool_inner(
         cpu,
@@ -169,6 +172,7 @@ pub(crate) async fn run_storage_media_tool_with_stdout(
             descriptors,
             stdout_child_fd: Some(stdout_child_fd),
         },
+        cancellation,
     )
     .await
 }
@@ -177,7 +181,11 @@ async fn run_storage_media_tool_inner(
     cpu: &CpuExecutorHandle,
     file_io: &FileIoExecutorHandle,
     request: StorageMediaToolRequest,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExternalProcessOutput, ExternalProcessError> {
+    if cancellation.is_some_and(|token| token.is_cancelled()) {
+        return Err(ExternalProcessError::Setup("media demand released".into()));
+    }
     let StorageMediaToolRequest {
         tool,
         arguments,
@@ -249,7 +257,7 @@ async fn run_storage_media_tool_inner(
             .map_err(ExternalProcessError::Setup)?;
     }
     let mut completion = cpu
-        .supervise_child_process_durable(spec)
+        .supervise_child_process_durable(spec, cancellation)
         .await
         .map_err(|error| ExternalProcessError::Executor(error.to_string()))?;
     if completion.leases.len() != descriptors.len() {
@@ -268,10 +276,12 @@ async fn run_storage_media_tool_inner(
             .map_err(|error| ExternalProcessError::Executor(error.to_string()))?;
         returned.push((descriptor, session));
     }
-    let process_succeeded = completion
-        .result
-        .as_ref()
-        .is_ok_and(|output| output.status.success());
+    let released = cancellation.is_some_and(|t| t.is_cancelled());
+    let process_succeeded = !released
+        && completion
+            .result
+            .as_ref()
+            .is_ok_and(|output| output.status.success());
     let mut cleanup_error = None;
     for (descriptor, session) in returned {
         let result = match descriptor {
@@ -320,6 +330,11 @@ async fn run_storage_media_tool_inner(
     }
     if let Some(error) = cleanup_error {
         return Err(ExternalProcessError::Executor(error.to_string()));
+    }
+    if released {
+        return Err(ExternalProcessError::Executor(
+            "media demand released".into(),
+        ));
     }
     completion.result
 }
@@ -1343,7 +1358,7 @@ pub async fn validate_storage_image_dimensions(
     path: NormalizedStoragePath,
     config: &MediaProcessConfig,
 ) -> Result<(), ImageDimensionError> {
-    inspect_storage_image_dimensions(cpu, file_io, storage_root, path, config)
+    inspect_storage_image_dimensions(cpu, file_io, storage_root, path, config, None)
         .await
         .map(|_| ())
 }
@@ -1354,6 +1369,7 @@ pub async fn inspect_storage_image_dimensions(
     storage_root: StorageRootId,
     path: NormalizedStoragePath,
     config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(u32, u32), ImageDimensionError> {
     const INPUT_DESCRIPTOR: i32 = 10;
     let mut descriptor_path = OsString::from(format!("/proc/self/fd/{INPUT_DESCRIPTOR}"));
@@ -1377,6 +1393,7 @@ pub async fn inspect_storage_image_dimensions(
             path,
             child_fd: INPUT_DESCRIPTOR,
         }],
+        cancellation,
     )
     .await
     .map_err(ImageDimensionError::Process)?;
@@ -1389,11 +1406,19 @@ pub async fn inspect_storage_oriented_image_dimensions(
     storage_root: StorageRootId,
     path: NormalizedStoragePath,
     config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(u32, u32), ImageDimensionError> {
     const INPUT_DESCRIPTOR: i32 = 10;
 
-    let (width, height) =
-        inspect_storage_image_dimensions(cpu, file_io, storage_root, path.clone(), config).await?;
+    let (width, height) = inspect_storage_image_dimensions(
+        cpu,
+        file_io,
+        storage_root,
+        path.clone(),
+        config,
+        cancellation,
+    )
+    .await?;
 
     let mut source = OsString::from(format!("/proc/self/fd/{INPUT_DESCRIPTOR}"));
     source.push("[0]");
@@ -1420,6 +1445,7 @@ pub async fn inspect_storage_oriented_image_dimensions(
             path,
             child_fd: INPUT_DESCRIPTOR,
         }],
+        cancellation,
     )
     .await
     .map_err(ImageDimensionError::Process)?;

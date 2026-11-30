@@ -944,11 +944,16 @@ pub struct MetadataJobClaim {
 }
 
 #[derive(Debug, Clone)]
+pub enum MetadataOutcome {
+    Completed,
+    Failed { error: String, retryable: bool },
+    DemandReleased,
+}
+#[derive(Debug, Clone)]
 pub struct FinishMetadataJob {
     pub media_id: i64,
     pub claim_token: String,
-    pub error: Option<String>,
-    pub retryable: bool,
+    pub outcome: MetadataOutcome,
 }
 
 #[derive(Debug)]
@@ -1231,7 +1236,7 @@ pub struct BinaryMediaQuery {
 }
 
 #[derive(Debug)]
-pub(crate) struct VideoArtifactRepair {
+pub(crate) struct MediaArtifactRepair {
     pub media_id: i64,
     pub user_id: i64,
     pub storage_root: StorageRootId,
@@ -3915,13 +3920,13 @@ pub(crate) fn load_face_group(
     }))
 }
 
-pub(crate) fn queue_missing_video_artifact(
+pub(crate) fn queue_missing_media_artifact(
     connection: &Connection,
-    repair: VideoArtifactRepair,
+    repair: MediaArtifactRepair,
 ) -> rusqlite::Result<bool> {
     connection
         .execute(
-            queries::metadata_jobs::QUEUE_MISSING_VIDEO_ARTIFACT,
+            queries::metadata_jobs::QUEUE_MISSING_MEDIA_ARTIFACT,
             params![
                 repair.media_id,
                 repair.user_id,
@@ -3965,22 +3970,29 @@ pub(crate) fn load_metadata_job_status(
     Ok(MetadataJobStatus { counts, errors })
 }
 
-pub(crate) fn claim_next_metadata_job(
+pub(crate) fn claim_metadata_job(
     connection: &mut Connection,
+    media_id: Option<i64>,
     claim_token: &str,
 ) -> rusqlite::Result<Option<MetadataJobClaim>> {
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let claim = transaction
-        .query_row(
+    let (sql, parameters) = match media_id {
+        Some(_) => (
+            queries::metadata_jobs::CLAIM_DEMANDED_QUEUED,
+            params![claim_token, media_id],
+        ),
+        None => (
             queries::metadata_jobs::CLAIM_NEXT_QUEUED,
-            [claim_token],
-            |row| {
-                Ok(MetadataJobClaim {
-                    media_id: row.get(0)?,
-                    claim_token: row.get(1)?,
-                })
-            },
-        )
+            params![claim_token],
+        ),
+    };
+    let claim = transaction
+        .query_row(sql, parameters, |row| {
+            Ok(MetadataJobClaim {
+                media_id: row.get(0)?,
+                claim_token: row.get(1)?,
+            })
+        })
         .optional()?;
     transaction.commit()?;
     Ok(claim)
@@ -4000,19 +4012,21 @@ pub(crate) fn finish_metadata_job(
     connection: &Connection,
     request: FinishMetadataJob,
 ) -> rusqlite::Result<()> {
-    let changed = match request.error {
-        None => connection.execute(
+    let changed = match request.outcome {
+        MetadataOutcome::DemandReleased => {
+            let args = params![request.media_id, request.claim_token];
+            if connection.execute(queries::metadata_jobs::MARK_DEMAND_RELEASED, args)? == 0 {
+                connection.execute(queries::metadata_jobs::FINISH_CANCELLING, args)?;
+            }
+            return Ok(());
+        }
+        MetadataOutcome::Completed => connection.execute(
             queries::metadata_jobs::MARK_COMPLETED,
             params![request.media_id, request.claim_token],
         )?,
-        Some(error) => connection.execute(
+        MetadataOutcome::Failed { error, retryable } => connection.execute(
             queries::metadata_jobs::MARK_FAILURE,
-            params![
-                error,
-                request.media_id,
-                request.claim_token,
-                request.retryable
-            ],
+            params![error, request.media_id, request.claim_token, retryable],
         )?,
     };
     if changed != 1 {

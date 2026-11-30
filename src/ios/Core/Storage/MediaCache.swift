@@ -13,15 +13,22 @@ actor MediaCache {
 
     func setLimit(_ value: Int) throws { limit = value; try evict() }
 
-    func data(path: String, api: APIClient) async throws -> Data {
+    func data(path: String, api: APIClient, priority:Int) async throws -> Data {
+        try await api.loads.load(path:path,priority:priority){ try await self.read(path:path,api:api,priority:priority) }
+    }
+    private func read(path:String,api:APIClient,priority:Int) async throws -> Data {
         let key = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
         let file = root.appending(path: key)
         if FileManager.default.fileExists(atPath: file.path) {
+            if priority == 5, (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max) > 8 * 1024 * 1024 {
+                throw ClientError.message("Preview exceeds tile allowance.")
+            }
             let data = try Data(contentsOf: file)
             try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
             return data
         }
-        let data = try await api.bytes(path: path, method: "GET", body: nil, contentType: nil, headers: [:], cellular: true)
+        let data = try await api.asset(path:path,priority:priority)
+        try Task.checkCancellation()
         if limit > 0 && data.count <= limit {
             try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             try evict()

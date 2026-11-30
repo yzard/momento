@@ -89,6 +89,9 @@ macro_rules! control_request_types {
 
 control_request_types! {
     AiScheduleUpdate => AiScheduleUpdateRequest,
+    BeginLoad => BeginLoadRequest,
+    EndLoad => EndLoadRequest,
+    GenerationConcurrency => GenerationConcurrencyRequest,
     UserCreate => UserCreateRequest,
     UserUpdate => UserUpdateRequest,
     UserDelete => UserDeleteRequest,
@@ -186,6 +189,7 @@ pub struct HealthcheckResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CapabilitiesResponse {
+    pub thumbnails_max_size: u32,
     pub app_version: String,
     pub api_version: u8,
     pub supported_media_extensions: Vec<String>,
@@ -196,6 +200,7 @@ pub struct CapabilitiesResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeatureFlagsResponse {
+    pub media_load_sessions: bool,
     pub llm: bool,
     pub image_tagging: bool,
     pub deduplicate: bool,
@@ -250,6 +255,8 @@ control_response_types! {
     AiStatus => AiStatusResponse,
     AiFeatureSchedule => AiFeatureScheduleResponse,
     User => UserResponse,
+    BeginLoad => BeginLoadResponse,
+    EndLoad => EndLoadResponse,
     UserList => UserListResponse,
     FaceGroupsList => FaceGroupsListResponse,
     FaceGroupMedia => FaceGroupMediaResponse,

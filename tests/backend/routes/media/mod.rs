@@ -461,7 +461,7 @@ async fn video_preview_uses_persisted_path_not_extension_and_preserves_original_
 }
 
 #[tokio::test]
-async fn missing_video_artifacts_queue_one_repair_and_are_rebuilt_from_the_original() {
+async fn missing_media_artifacts_queue_one_repair_and_are_rebuilt_from_the_original() {
     use crate::test_utils::{test_config, test_executor_handles};
     use momento_api::database::operations::FinishMetadataJob;
     use momento_api::processor::metadata::generate_media_metadata;
@@ -542,18 +542,18 @@ async fn missing_video_artifacts_queue_one_repair_and_are_rebuilt_from_the_origi
 
     let claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(claim.media_id, media);
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_none());
-    generate_media_metadata(&executors, media, &claim.claim_token, &test_config())
+    generate_media_metadata(&executors, media, &claim.claim_token, &test_config(), None)
         .await
         .unwrap();
     executors
@@ -561,8 +561,7 @@ async fn missing_video_artifacts_queue_one_repair_and_are_rebuilt_from_the_origi
         .finish_metadata_job_durable(FinishMetadataJob {
             media_id: media,
             claim_token: claim.claim_token,
-            error: None,
-            retryable: false,
+            outcome: momento_api::database::operations::MetadataOutcome::Completed,
         })
         .await
         .unwrap();
@@ -837,6 +836,7 @@ async fn thumbnail_endpoints_require_a_persisted_thumbnail_reference() {
             .await;
         response.assert_status(StatusCode::CONFLICT);
         response.assert_header(CACHE_CONTROL, "no-store");
+        response.assert_header("retry-after", "2");
         assert_eq!(response.json::<Value>()["code"], "thumbnail_not_ready");
     }
 
@@ -1814,4 +1814,157 @@ async fn timeline_list_handles_non_ascii_date_taken_without_panicking() {
     let body: Value = response.json();
     assert_eq!(body["groups"][0]["date"], "Unknown");
     assert_eq!(body["groups"][0]["media"][0]["id"], json!(media_id));
+}
+
+#[tokio::test]
+async fn missing_image_requeues_once_and_trash_only_serves_published_preview() {
+    let (app, pool) = create_test_app();
+    let user = create_test_user(&pool, "image-repair", "image@example.com");
+    let media = crate::test_utils::create_test_media(&pool, "repair.jpg");
+    grant_media_access(&pool, media, user);
+    let data = test_data_directory(&pool);
+    std::fs::write(data.join("originals/image.jpg"), b"original").unwrap();
+    let db = pool.get().unwrap();
+    db.execute(
+        "UPDATE media SET file_path='image.jpg',import_state='imported' WHERE id=?",
+        [media],
+    )
+    .unwrap();
+    db.execute("UPDATE media_metadata SET thumbnail_path='missing.jpg',preview_path='published.jpg' WHERE media_id=?",[media]).unwrap();
+    db.execute(
+        "INSERT INTO media_metadata_jobs(media_id,status) VALUES (?,'completed')",
+        [media],
+    )
+    .unwrap();
+    let server = TestServer::new(app).unwrap();
+    let auth = format!("Bearer {}", access_token(user));
+    let path = format!("/api/v1/media/{media}/thumbnail");
+    let session = uuid::Uuid::new_v4().to_string();
+    server
+        .get(&path)
+        .add_header(AUTHORIZATION, auth.clone())
+        .add_header("momento-load-session", session.clone())
+        .add_header("momento-load-generation", "1")
+        .await
+        .assert_status_not_found();
+    let status = || {
+        db.query_row(
+            "SELECT status FROM media_metadata_jobs WHERE media_id=?",
+            [media],
+            |row| row.get::<_, String>(0),
+        )
+        .unwrap()
+    };
+    assert_eq!(status(), "queued");
+    let ended = server
+        .post("/api/v1/media-load/end")
+        .add_header(AUTHORIZATION, auth.clone())
+        .json(&json!({"sessionId":session}))
+        .await;
+    assert_eq!(ended.json::<Value>()["cancelled"], 1);
+    db.execute(
+        "UPDATE media_metadata_jobs SET status='completed' WHERE media_id=?",
+        [media],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE media_access SET deleted_at=datetime('now') WHERE media_id=?",
+        [media],
+    )
+    .unwrap();
+    let trash = format!("/api/v1/trash/{media}/preview");
+    server
+        .get(&trash)
+        .add_header(AUTHORIZATION, auth.clone())
+        .await
+        .assert_status_not_found();
+    assert_eq!(status(), "completed");
+    std::fs::write(data.join("previews/published.jpg"), b"preview").unwrap();
+    let published = server
+        .get(&trash)
+        .add_header(AUTHORIZATION, auth.clone())
+        .await;
+    published.assert_status_ok();
+    assert_eq!(published.as_bytes().as_ref(), b"preview");
+    db.execute(
+        "UPDATE media_metadata SET preview_path=NULL WHERE media_id=?",
+        [media],
+    )
+    .unwrap();
+    server
+        .get(&trash)
+        .add_header(AUTHORIZATION, auth)
+        .await
+        .assert_status_not_found();
+}
+
+#[tokio::test]
+async fn demanded_claim_obeys_job_guards_and_stale_release_cannot_undo_admin_cancel() {
+    use momento_api::database::operations::{FinishMetadataJob, MetadataOutcome};
+    let pool = crate::test_utils::create_test_db();
+    let first = crate::test_utils::create_test_media(&pool, "first.jpg");
+    let target = crate::test_utils::create_test_media(&pool, "target.jpg");
+    let db = pool.get().unwrap();
+    for media in [first, target] {
+        db.execute(
+            "INSERT INTO media_metadata_jobs(media_id,status) VALUES (?,'queued')",
+            [media],
+        )
+        .unwrap();
+    }
+    let sql = crate::test_utils::test_executor_handles(pool.clone()).sqlite;
+    let demanded = sql
+        .claim_metadata_job_durable(Some(target))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(demanded.media_id, target);
+    assert!(sql
+        .claim_metadata_job_durable(Some(target))
+        .await
+        .unwrap()
+        .is_none());
+    let release = |token: String| FinishMetadataJob {
+        media_id: target,
+        claim_token: token,
+        outcome: MetadataOutcome::DemandReleased,
+    };
+    sql.finish_metadata_job_durable(release(demanded.claim_token.clone()))
+        .await
+        .unwrap();
+    let row = || {
+        db.query_row(
+            "SELECT status,attempts FROM media_metadata_jobs WHERE media_id=?",
+            [target],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .unwrap()
+    };
+    assert_eq!(row(), ("queued".into(), 0));
+    let second = sql
+        .claim_metadata_job_durable(Some(target))
+        .await
+        .unwrap()
+        .unwrap();
+    sql.finish_metadata_job_durable(release(demanded.claim_token))
+        .await
+        .unwrap();
+    assert_eq!(row(), ("processing".into(), 1));
+    db.execute(
+        "UPDATE media_metadata_jobs SET status='cancelling' WHERE media_id=?",
+        [target],
+    )
+    .unwrap();
+    sql.finish_metadata_job_durable(release(second.claim_token))
+        .await
+        .unwrap();
+    assert_eq!(row(), ("cancelled".into(), 1));
+    assert_eq!(
+        sql.claim_metadata_job_durable(None)
+            .await
+            .unwrap()
+            .unwrap()
+            .media_id,
+        first
+    );
 }

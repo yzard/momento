@@ -235,6 +235,7 @@ private fun TimelinePageContent(
         refreshVersion += 1
     }
 
+    LaunchedEffect(page, period, search, anchorDate) { io.github.yzard.momento.core.media.loading.MediaLoadSession.begin() }
     LaunchedEffect(repository, page, period, search, anchorDate, refreshVersion, libraryChange?.sequence) {
         load(reset = true, direction = TimelineDirection.OLDER)
     }

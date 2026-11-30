@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../../src/frontend/api/media', () => ({
   mediaApi: {
     getFileStreamURL: mocks.getFileStreamURL,
+    getPreviewURL: (id: number) => `/api/v1/media/${id}/preview`,
     getThumbnailURL: mocks.getThumbnailURL,
   },
 }))
@@ -39,9 +42,9 @@ describe('PhotoGrid', () => {
 
   it('requests a stream ticket only after the hover preview delay', async () => {
     const view = render(<PhotoGrid media={[video]} onPhotoClick={vi.fn()} selection={null} />)
-    const thumbnail = view.getByRole('img', { name: 'preview.mp4' })
+    const tile = view.getByRole('button')
 
-    fireEvent.mouseEnter(thumbnail.parentElement as HTMLElement)
+    fireEvent.mouseEnter(tile)
     expect(mocks.getFileStreamURL).not.toHaveBeenCalled()
     await act(async () => {
       vi.advanceTimersByTime(500)

@@ -10,6 +10,7 @@ mod file_stream;
 mod import;
 mod map;
 mod media;
+mod media_load;
 mod metadata;
 mod places;
 mod public;

@@ -59,7 +59,9 @@ pub struct SchedulerHandle {
     shared: Arc<SchedulerShared>,
 }
 
+pub mod media_demand;
 struct SchedulerShared {
+    media_demand: media_demand::MediaDemandRegistry,
     state: AtomicU8,
     connections: AdmissionCounter,
     durable: AdmissionCounter,
@@ -180,6 +182,7 @@ impl SchedulerHandle {
                 file_chunks: AdmissionCounter::new(sizing.active_file_chunks),
                 durable_by_source: std::array::from_fn(|_| AtomicUsize::new(0)),
                 durable_by_kind: std::array::from_fn(|_| AtomicUsize::new(0)),
+                media_demand: Default::default(),
                 active_claim_tokens: Mutex::new(HashSet::new()),
                 durable_claim_registry_capacity: sizing.durable_claim_registry_capacity,
                 journal_recovery_capacity: sizing.storage_io_workers - 1,
@@ -713,6 +716,10 @@ impl SchedulerHandle {
 
     pub async fn webdav_import_notified(&self) {
         self.shared.webdav_import_wake.notified().await;
+    }
+
+    pub fn media_demand(&self) -> &media_demand::MediaDemandRegistry {
+        &self.shared.media_demand
     }
 
     pub fn wake_metadata(&self) {

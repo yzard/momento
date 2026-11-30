@@ -43,6 +43,8 @@ trusted_proxy_ip_addresses = {{TRUSTED_PROXY_IP_ADDRESSES}}
 refresh_token_cleanup_interval_seconds = {{REFRESH_TOKEN_CLEANUP_INTERVAL_SECONDS}}
 
 [media_process]
+# Maximum demand jobs per user, from 1 through cpu_workers.
+user_generation_concurrency = {{USER_GENERATION_CONCURRENCY}}
 # Shared quota for ImageMagick processes only. Restart required.
 # Tasks wait for quota; disk-backed pixel caches remain allowed.
 magick_memory_quota_bytes = 4294967296
@@ -51,6 +53,9 @@ maximum_stderr_bytes = {{MEDIA_PROCESS_MAXIMUM_STDERR_BYTES}}
 maximum_metadata_output_bytes = {{MEDIA_PROCESS_MAXIMUM_METADATA_OUTPUT_BYTES}}
 maximum_normalized_image_output_bytes = {{MEDIA_PROCESS_MAXIMUM_NORMALIZED_IMAGE_OUTPUT_BYTES}}
 maximum_decoded_image_pixels = {{MEDIA_PROCESS_MAXIMUM_DECODED_IMAGE_PIXELS}}
+
+[media_process.user_generation_concurrency_overrides]
+# Each positive user ID can override the default up to cpu_workers.
 
 [webdav]
 # WebDAV is always available; uploads are staged below data_dir/webdav and imported automatically.

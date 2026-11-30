@@ -9,8 +9,15 @@ import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import android.graphics.Bitmap
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import coil.compose.AsyncImage
+import io.github.yzard.momento.core.media.loading.*
+import io.github.yzard.momento.core.model.Media
+import kotlinx.coroutines.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -20,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
-import coil.request.ImageRequest
 import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
 
 @Composable
@@ -75,6 +81,93 @@ private fun MomentoImagePlaceholder(loading: Boolean) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             )
+        }
+    }
+}
+
+@Composable
+fun ScheduledThumbnail(
+    mediaId: Long,
+    repository: AuthenticatedMediaRepository,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val generation by MediaLoadSession.generation.collectAsState()
+    var pixels by remember { mutableIntStateOf(0) }
+    var bitmap by remember(repository, mediaId) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(repository, mediaId) { mutableStateOf(false) }
+    LaunchedEffect(repository, mediaId, pixels, generation) {
+        if (pixels == 0 || bitmap != null) return@LaunchedEffect
+        failed = false
+        try {
+            val url = repository.thumbnailUrl(mediaId, false)
+            bitmap = MediaPrefetcher.load(context, repository, url, 2, pixels)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    Box(modifier.onGloballyPositioned {
+        pixels = if (it.boundsInWindow().isEmpty) 0 else maxOf(it.size.width, it.size.height)
+    }) {
+        if (bitmap == null) MomentoImagePlaceholder(!failed)
+        else AsyncImage(
+            model = bitmap,
+            imageLoader = repository.authenticatedImageLoader(context),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+fun ProgressiveMomentoImage(
+    media: Media, repository: AuthenticatedMediaRepository, trashed: Boolean, tiny: Boolean,
+    viewer: Boolean, focused: Boolean, contentScale: ContentScale, modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val generation by MediaLoadSession.generation.collectAsState()
+    val imageLoader = remember(context, repository) { repository.authenticatedImageLoader(context) }
+    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var pixels by remember { mutableIntStateOf(0) }
+    val visible = !bounds.isEmpty
+    var thumbnail by remember(media.id, repository, trashed, tiny) { mutableStateOf<Bitmap?>(null) }
+    var preview by remember(media.id, repository, trashed) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(media.id) { mutableStateOf(false) }
+    suspend fun thumbnailUrl() = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
+    suspend fun previewUrl() = thumbnailUrl().substringBeforeLast("/thumbnail") + "/preview"
+
+    LaunchedEffect(media.id, trashed, tiny, generation, pixels, visible, focused) {
+        if (!visible || pixels == 0) return@LaunchedEffect
+        failed = false
+        if (focused && media.mediaType == "image") launch {
+            try { preview = MediaPrefetcher.load(context, repository, previewUrl(), 0, 0) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* The thumbnail remains available. */ }
+        }
+        try {
+            val priority = if (focused) 1 else if (viewer) 3 else 2
+            thumbnail = MediaPrefetcher.load(context, repository, thumbnailUrl(), priority, pixels)
+        } catch (error: CancellationException) { throw error } catch (_: Exception) { failed = true }
+    }
+    LaunchedEffect(media.id, bounds, generation, thumbnail, viewer) {
+        if (!visible || viewer || tiny || thumbnail == null || preview != null) return@LaunchedEffect
+        if (!UpgradePolicy.eligible(media.mediaType == "image", pixels, MediaLoadSession.thumbnailSize, UpgradePolicy.metered(context))) return@LaunchedEffect
+        delay(300)
+        try { preview = MediaPrefetcher.load(context, repository, previewUrl(), 5, pixels) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* Keep the displayed thumbnail. */ }
+    }
+    Box(modifier.onGloballyPositioned {
+        pixels = maxOf(it.size.width, it.size.height)
+        bounds = it.boundsInWindow()
+    }) {
+        if (thumbnail == null && preview == null) MomentoImagePlaceholder(!failed)
+        thumbnail?.let {
+            SubcomposeAsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
+                contentScale = contentScale, modifier = Modifier.fillMaxSize())
+        }
+        preview?.let {
+            AsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
+                contentScale = contentScale, modifier = Modifier.fillMaxSize())
         }
     }
 }

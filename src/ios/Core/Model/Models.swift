@@ -25,6 +25,8 @@ struct MessageResponse: Codable, Sendable {
 }
 
 struct User: Codable, Sendable {
+    var generationConcurrency:Int?
+    var effectiveGenerationConcurrency:Int?
     var id: Int64
     var username: String
     var email: String
@@ -36,6 +38,8 @@ struct User: Codable, Sendable {
 }
 
 struct UsersResponse: Codable, Sendable {
+    var generationConcurrencyDefault:Int?
+    var generationConcurrencyMaximum:Int?
     var users: [User]
 }
 

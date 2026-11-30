@@ -115,6 +115,7 @@ pub(super) async fn generate(
     maximum_bytes: u64,
     plan: &PreviewPlan,
     maximum_stderr_bytes: usize,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let mut arguments = ffmpeg_single_thread_arguments();
     arguments
@@ -215,6 +216,7 @@ pub(super) async fn generate(
                 maximum_bytes,
             },
         ],
+        cancellation,
     )
     .await
     .map_err(|error| format!("video preview generation failed: {error}"))?;

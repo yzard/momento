@@ -68,6 +68,7 @@ pub async fn generate_image_thumbnail(
     quality: u8,
     process_config: &MediaProcessConfig,
     owner: ArtifactPublicationOwner<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let maximum_output_bytes = maximum_jpeg_output_bytes(
         max_size,
@@ -85,6 +86,7 @@ pub async fn generate_image_thumbnail(
         },
         process_config,
         OutputMode::Managed(owner),
+        cancellation,
     )
     .await
 }
@@ -97,6 +99,7 @@ pub async fn generate_image_preview(
     quality: u8,
     process_config: &MediaProcessConfig,
     owner: ArtifactPublicationOwner<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let maximum_output_bytes = maximum_jpeg_output_bytes(
         max_size,
@@ -114,6 +117,7 @@ pub async fn generate_image_preview(
         },
         process_config,
         OutputMode::Managed(owner),
+        cancellation,
     )
     .await
 }
@@ -126,6 +130,7 @@ pub(crate) async fn generate_image_thumbnail_prepared(
     quality: u8,
     maximum_output_bytes: u64,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     generate_image_variant_with_fallback(
         executors,
@@ -139,6 +144,7 @@ pub(crate) async fn generate_image_thumbnail_prepared(
         },
         process_config,
         OutputMode::Prepared,
+        cancellation,
     )
     .await
 }
@@ -151,6 +157,7 @@ pub async fn generate_video_thumbnail_prepared(
     quality: u8,
     maximum_output_bytes: u64,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     generate_video_variant(
         executors,
@@ -164,6 +171,7 @@ pub async fn generate_video_thumbnail_prepared(
         },
         process_config,
         OutputMode::Prepared,
+        cancellation,
     )
     .await
 }
@@ -175,6 +183,7 @@ pub(crate) async fn generate_image_preview_prepared(
     quality: u8,
     maximum_output_bytes: u64,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let dimensions = crate::executor::process::inspect_storage_image_dimensions(
         &executors.cpu,
@@ -182,6 +191,7 @@ pub(crate) async fn generate_image_preview_prepared(
         source.storage_root,
         source.path.clone(),
         process_config,
+        cancellation,
     )
     .await
     .map_err(|error| error.to_string())?;
@@ -198,6 +208,7 @@ pub(crate) async fn generate_image_preview_prepared(
         },
         process_config,
         OutputMode::Prepared,
+        cancellation,
     )
     .await?;
     let output_dimensions = crate::executor::process::inspect_storage_image_dimensions(
@@ -206,6 +217,7 @@ pub(crate) async fn generate_image_preview_prepared(
         output.storage_root,
         output.path.clone(),
         process_config,
+        cancellation,
     )
     .await
     .map_err(|error| error.to_string())?;
@@ -241,18 +253,32 @@ async fn generate_image_variant_with_fallback(
     spec: ImageVariantSpec,
     process_config: &MediaProcessConfig,
     mode: OutputMode<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
-    let direct_error =
-        match generate_image_variant(executors, source, output, spec, process_config, mode).await {
-            Ok(()) => return Ok(()),
-            Err(error) => error,
-        };
+    let direct_error = match generate_image_variant(
+        executors,
+        source,
+        output,
+        spec,
+        process_config,
+        mode,
+        cancellation,
+    )
+    .await
+    {
+        Ok(()) => return Ok(()),
+        Err(error) => error,
+    };
+    if cancellation.is_some_and(|token| token.is_cancelled()) {
+        return Err(direct_error);
+    }
     let embedded = extract_embedded_image_preview(
         executors,
         source,
         output,
         process_config,
         mode.embedded_owner(),
+        cancellation,
     )
     .await
         .map_err(|embedded_error| {
@@ -261,8 +287,16 @@ async fn generate_image_variant_with_fallback(
                 source.path.relative_path()
             ))
         })?;
-    let conversion =
-        generate_image_variant(executors, &embedded, output, spec, process_config, mode).await;
+    let conversion = generate_image_variant(
+        executors,
+        &embedded,
+        output,
+        spec,
+        process_config,
+        mode,
+        cancellation,
+    )
+    .await;
     let retirement = retire_artifact(executors, embedded.storage_root, embedded.path).await;
     match (conversion, retirement) {
         (Ok(()), Ok(())) => Ok(()),
@@ -281,6 +315,7 @@ async fn generate_image_variant(
     spec: ImageVariantSpec,
     process_config: &MediaProcessConfig,
     mode: OutputMode<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let (width, height) = inspect_storage_image_dimensions(
         &executors.cpu,
@@ -288,6 +323,7 @@ async fn generate_image_variant(
         source.storage_root,
         source.path.clone(),
         process_config,
+        cancellation,
     )
     .await
     .map_err(|error| {
@@ -344,6 +380,7 @@ async fn generate_image_variant(
             maximum_output_bytes: spec.maximum_output_bytes,
         },
         process_config,
+        cancellation,
     )
     .await
 }
@@ -365,6 +402,7 @@ async fn generate_video_variant(
     spec: ImageVariantSpec,
     process_config: &MediaProcessConfig,
     mode: OutputMode<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let filter = format!(
         "scale={0}:{0}:force_original_aspect_ratio=increase,crop={0}:{0}",
@@ -402,6 +440,7 @@ async fn generate_video_variant(
             maximum_output_bytes: spec.maximum_output_bytes,
         },
         process_config,
+        cancellation,
     )
     .await
 }
@@ -413,6 +452,7 @@ async fn run_generated_tool_for_mode(
     mode: OutputMode<'_>,
     generated: GeneratedMediaTool,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     match mode {
         OutputMode::Managed(owner) => {
@@ -431,6 +471,7 @@ async fn run_generated_tool_for_mode(
                 generated.arguments,
                 generated.maximum_output_bytes,
                 process_config,
+                cancellation,
             )
             .await
         }
@@ -443,6 +484,7 @@ async fn run_generated_tool_for_mode(
                 generated.arguments,
                 generated.maximum_output_bytes,
                 process_config,
+                cancellation,
             )
             .await
         }
@@ -457,6 +499,7 @@ async fn run_generated_tool_to_prepared_output(
     arguments: Vec<OsString>,
     maximum_output_bytes: u64,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let executable = tool.executable().to_string_lossy().into_owned();
     let completion = run_storage_media_tool(
@@ -481,6 +524,7 @@ async fn run_generated_tool_to_prepared_output(
                 maximum_bytes: maximum_output_bytes,
             },
         ],
+        cancellation,
     )
     .await
     .map_err(|error| format!("failed to execute {executable}: {error}"))?;
@@ -523,6 +567,7 @@ async fn run_generated_tool(
     arguments: Vec<OsString>,
     maximum_output_bytes: u64,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let executable = tool.executable().to_string_lossy().into_owned();
     let result = run_storage_media_tool(
@@ -547,6 +592,7 @@ async fn run_generated_tool(
                 maximum_bytes: maximum_output_bytes,
             },
         ],
+        cancellation,
     )
     .await;
     let output = match result {
@@ -577,6 +623,7 @@ async fn extract_embedded_image_preview(
     output: &StorageMediaFile,
     process_config: &MediaProcessConfig,
     owner: ArtifactPublicationOwner<'_>,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<StorageMediaFile, String> {
     let (source_session, source_snapshot) = executors
         .file_io
@@ -640,6 +687,7 @@ async fn extract_embedded_image_preview(
                 },
             ],
             11,
+            cancellation,
         )
         .await;
         match command {

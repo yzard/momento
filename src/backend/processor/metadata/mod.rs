@@ -117,8 +117,10 @@ pub async fn generate_media_metadata(
     media_id: i64,
     claim_token: &str,
     config: &Config,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), MetadataGenerationError> {
-    generation::generate_media_metadata(executors, media_id, claim_token, config).await
+    generation::generate_media_metadata(executors, media_id, claim_token, config, cancellation)
+        .await
 }
 
 mod generation;
@@ -368,6 +370,7 @@ pub async fn extract_image_metadata(
     storage_root: StorageRootId,
     storage_path: &NormalizedStoragePath,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExtractedMediaMetadata, String> {
     let mut extracted = extract_exif_metadata(
         executors,
@@ -375,6 +378,7 @@ pub async fn extract_image_metadata(
         storage_root,
         storage_path,
         process_config,
+        cancellation,
     )
     .await?;
 
@@ -396,6 +400,7 @@ async fn extract_exif_metadata(
     storage_root: StorageRootId,
     storage_path: &NormalizedStoragePath,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExtractedMediaMetadata, String> {
     let mut metadata = MediaMetadata::default();
     let mut sources = Vec::new();
@@ -412,6 +417,7 @@ async fn extract_exif_metadata(
             path: storage_path.clone(),
             child_fd: 10,
         }],
+        cancellation,
     )
     .await
     .map_err(|error| {
@@ -536,6 +542,7 @@ pub async fn extract_video_metadata(
     storage_root: StorageRootId,
     storage_path: &NormalizedStoragePath,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<ExtractedMediaMetadata, String> {
     let mut extracted = extract_exif_metadata(
         executors,
@@ -543,6 +550,7 @@ pub async fn extract_video_metadata(
         storage_root,
         storage_path,
         process_config,
+        cancellation,
     )
     .await?;
 
@@ -569,6 +577,7 @@ pub async fn extract_video_metadata(
             path: storage_path.clone(),
             child_fd: 10,
         }],
+        cancellation,
     )
     .await
     .map_err(|error| {

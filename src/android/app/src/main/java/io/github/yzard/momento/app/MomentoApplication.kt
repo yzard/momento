@@ -982,6 +982,7 @@ private fun ShellDestination(
     openMedia: (List<Media>, Int) -> Unit,
     logout: () -> Unit,
 ) {
+    LaunchedEffect(route){io.github.yzard.momento.core.media.loading.MediaLoadSession.begin()}
     if (route is MainRoute.AlbumDetail) {
         AlbumDetailScreen(repository, route.albumId, closeDetail, libraryChange, openMedia)
         return

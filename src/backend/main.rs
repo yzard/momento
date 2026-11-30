@@ -71,6 +71,7 @@ fn start_background_tasks(
     let maintenance_executors = executors.clone();
     scheduler.spawn_control(async move {
         loop {
+            refresh_token_scheduler.media_demand().expire();
             match refresh_token_scheduler
                 .acquire_durable(
                     DurableSourceId::Maintenance,
@@ -135,7 +136,7 @@ fn start_background_tasks(
         })
         .expect("failed to register scheduler-owned AI timers");
 
-    let metadata_config = Arc::clone(&config);
+    let metadata_config = config_manager.clone();
     let metadata_executors = executors.clone();
     let metadata_scheduler = scheduler.clone();
     scheduler.spawn_control(async move {
@@ -411,6 +412,14 @@ async fn run(
                 let admin_id = ensure_default_admin(&startup_executors)
                     .await
                     .expect("Failed to initialize administrator");
+                for id in startup_config.media_process.user_generation_concurrency_overrides.keys(){
+                    let user=id.parse().expect("validated user ID");
+                    match startup_executors.sqlite.user_exists_durable(user).await {
+                        Ok(false)=>tracing::warn!(user,"Ignoring generation concurrency override for a deleted user"),
+                        Err(error)=>tracing::warn!(user,%error,"Could not inspect generation concurrency override"),
+                        Ok(true)=>{}
+                    }
+                }
                 let admin_password_reset_user_id = if startup_config.server.reset_admin_password {
                     prepare_admin_password_reset(&startup_executors, admin_id)
                         .await

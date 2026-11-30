@@ -1,5 +1,6 @@
 package io.github.yzard.momento.core.data
 
+import io.github.yzard.momento.core.media.loading.MediaLoadSession
 import io.github.yzard.momento.core.model.*
 import io.github.yzard.momento.core.network.MomentoApi
 import io.github.yzard.momento.core.network.NetworkClient
@@ -31,10 +32,18 @@ class MomentoRepository(
     AndroidUpdateRepository {
     private suspend fun api(): MomentoApi = networkClient.api(requireNotNull(settingsStore.settings.first().origin) { "Choose a server first" })
 
-    override suspend fun capabilities(origin: String): Capabilities = networkClient.api(origin).capabilities()
+    override suspend fun capabilities(origin: String): Capabilities = networkClient.api(origin).let { service ->
+        service.capabilities().also { capabilities ->
+            MediaLoadSession.configure(service, capabilities.features.mediaLoadSessions, capabilities.thumbnailsMaxSize)
+        }
+    }
     suspend fun login(username: String, password: String): User {
         val service = api()
-        tokenStore.saveLoginTokens(service.login(basicAuthorization(username, password)))
+        val tokens = service.login(basicAuthorization(username, password))
+        withContext(Dispatchers.Main.immediate) {
+            MediaLoadSession.rotateIdentity()
+        }
+        tokenStore.saveLoginTokens(tokens)
         return try {
             service.currentUser()
         } catch (error: IOException) {
@@ -52,6 +61,9 @@ class MomentoRepository(
     fun requirePasswordChange() = tokenStore.markAuthenticationIncomplete()
     suspend fun currentUser(): User = api().currentUser()
     suspend fun logout(clearLocalBackupState: suspend () -> Unit = {}) {
+        withContext(Dispatchers.Main.immediate) {
+            MediaLoadSession.reset()
+        }
         val refresh = tokenStore.refreshToken()
         runBestEffortLogout(
             remoteLogout = {
@@ -105,7 +117,11 @@ class MomentoRepository(
     suspend fun emptyTrash(): MessageResponse = api().emptyTrash()
     suspend fun duplicateGroups(cursor: String?): DeduplicateGroupsResponse = api().duplicates(PageRequest(cursor, 20))
     suspend fun moveToTrash(ids: List<Long>): MessageResponse = api().moveToTrash(MediaIdsRequest(ids))
-    override suspend fun users(): List<User> = api().users().users
+    override suspend fun users(): UsersResponse = api().users()
+    override suspend fun generationConcurrency(id: Long, limit: Int?): User = api().generationConcurrency(kotlinx.serialization.json.buildJsonObject {
+        put("userId", kotlinx.serialization.json.JsonPrimitive(id))
+        put("generationConcurrency", kotlinx.serialization.json.JsonPrimitive(limit))
+    })
     override suspend fun createUser(username: String, email: String, password: String, role: String?): User = api().createUser(AdminUserCreateRequest(username, email, password, role))
     override suspend fun updateUser(id: Long, role: String?, active: Boolean?): User = api().updateUser(AdminUserUpdateRequest(id, role, active))
     override suspend fun deleteUser(id: Long): MessageResponse = api().deleteUser(AdminUserIdRequest(id))

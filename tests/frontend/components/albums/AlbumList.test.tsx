@@ -1,3 +1,4 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -51,6 +52,7 @@ vi.mock('../../../../src/frontend/hooks/useAlbums', () => ({
 
 import AlbumList from '../../../../src/frontend/components/albums/AlbumList'
 
+useAssetFixture()
 describe('AlbumList', () => {
   beforeEach(() => {
     mocks.getThumbnailURL.mockReset()
@@ -61,7 +63,7 @@ describe('AlbumList', () => {
 
   afterEach(cleanup)
 
-  it('passes direct binary cover URLs to cards', async () => {
+  it('loads and shares visible album cover thumbnails', async () => {
     render(<AlbumList onAlbumClick={vi.fn()} />)
 
     expect(screen.getByRole('heading', { name: 'Albums' })).toBeTruthy()
@@ -70,16 +72,14 @@ describe('AlbumList', () => {
     expect(mocks.getThumbnailURL).toHaveBeenCalledWith(20, 'normal')
     await waitFor(() => {
       const firstCard = screen.getByRole('button', { name: 'First, 4 memories' })
-      expect([...firstCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
-        '10-cover',
-        '11-cover',
-        '12-cover',
-        '13-cover',
-      ])
       const secondCard = screen.getByRole('button', { name: 'Second, 2 memories' })
-      expect([...secondCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(
-        ['20-cover', '11-cover']
-      )
+      const first = [...firstCard.querySelectorAll('img')].map((img) => img.src)
+      const second = [...secondCard.querySelectorAll('img')].map((img) => img.src)
+      expect(first).toHaveLength(4)
+      expect(first.every((url) => url.startsWith('blob:'))).toBe(true)
+      expect(second[1]).toEqual(first[1])
+      for (const id of [10, 11, 12, 13, 20])
+        expect(fetch).toHaveBeenCalledWith(id + '-cover', expect.anything())
     })
   })
 

@@ -3,7 +3,8 @@ package io.github.yzard.momento.core.data
 import io.github.yzard.momento.core.model.*
 
 interface AdministrationRepository {
-    suspend fun users(): List<User>
+    suspend fun users(): UsersResponse
+    suspend fun generationConcurrency(id:Long,limit:Int?):User
     suspend fun createUser(username: String, email: String, password: String, role: String?): User
     suspend fun updateUser(id: Long, role: String?, active: Boolean?): User
     suspend fun deleteUser(id: Long): MessageResponse

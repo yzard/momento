@@ -190,20 +190,25 @@ async fn missing_video_frame_is_rebuilt_once_for_multiple_queued_jobs() {
     let generate = || async {
         let claim = executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap()
             .unwrap();
-        generate_media_metadata(&executors, media_id, &claim.claim_token, &test_config())
-            .await
-            .unwrap();
+        generate_media_metadata(
+            &executors,
+            media_id,
+            &claim.claim_token,
+            &test_config(),
+            None,
+        )
+        .await
+        .unwrap();
         executors
             .sqlite
             .finish_metadata_job_durable(FinishMetadataJob {
                 media_id,
                 claim_token: claim.claim_token,
-                error: None,
-                retryable: false,
+                outcome: momento_api::database::operations::MetadataOutcome::Completed,
             })
             .await
             .unwrap();

@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
 import CollectionCard from '../../../../src/frontend/components/ui/CollectionCard'
 
+useAssetFixture()
 describe('CollectionCard', () => {
   afterEach(cleanup)
 

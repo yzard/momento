@@ -268,6 +268,10 @@ impl Default for MetadataConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MediaProcessConfig {
+    #[serde(default = "defaults::user_generation_concurrency")]
+    pub user_generation_concurrency: usize,
+    #[serde(default)]
+    pub user_generation_concurrency_overrides: std::collections::BTreeMap<String, usize>,
     /// Shared ImageMagick process admission quota (restart required).
     #[serde(default = "defaults::magick_memory_quota_bytes")]
     pub magick_memory_quota_bytes: u64,
@@ -284,6 +288,8 @@ pub struct MediaProcessConfig {
 impl Default for MediaProcessConfig {
     fn default() -> Self {
         Self {
+            user_generation_concurrency: defaults::user_generation_concurrency(),
+            user_generation_concurrency_overrides: Default::default(),
             magick_memory_quota_bytes: defaults::magick_memory_quota_bytes(),
             maximum_stderr_bytes: defaults::MEDIA_PROCESS_MAXIMUM_STDERR_BYTES,
             maximum_metadata_output_bytes: defaults::MEDIA_PROCESS_MAXIMUM_METADATA_OUTPUT_BYTES,
@@ -295,7 +301,37 @@ impl Default for MediaProcessConfig {
 }
 
 impl MediaProcessConfig {
-    fn validate(&self) -> std::io::Result<()> {
+    pub fn effective_generation_concurrency(&self, user: i64) -> usize {
+        self.user_generation_concurrency_overrides
+            .get(&user.to_string())
+            .copied()
+            .unwrap_or(self.user_generation_concurrency)
+    }
+    fn validate(&mut self, cpu_workers: usize) -> std::io::Result<()> {
+        let bounds = 1..=cpu_workers;
+        if !bounds.contains(&self.user_generation_concurrency) {
+            return Err(std::io::Error::other(
+                "user_generation_concurrency must be within 1..=cpu_workers",
+            ));
+        }
+        let mut overrides = std::collections::BTreeMap::new();
+        for (key, value) in &self.user_generation_concurrency_overrides {
+            let user = key
+                .parse::<i64>()
+                .ok()
+                .filter(|id| *id > 0)
+                .ok_or_else(|| {
+                    std::io::Error::other(
+                        "generation concurrency override requires a positive user ID",
+                    )
+                })?;
+            if !bounds.contains(value) || overrides.insert(user.to_string(), *value).is_some() {
+                return Err(std::io::Error::other(
+                    "each user requires one generation concurrency override within 1..=cpu_workers",
+                ));
+            }
+        }
+        self.user_generation_concurrency_overrides = overrides;
         if self.maximum_stderr_bytes == 0
             || self.maximum_metadata_output_bytes == 0
             || self.maximum_normalized_image_output_bytes == 0
@@ -608,6 +644,21 @@ impl ConfigManager {
         if !self.current().server.reset_admin_password {
             return Ok(false);
         }
+        self.apply_config_edit(ConfigEdit::ConsumeReset).await?;
+        Ok(true)
+    }
+
+    pub async fn set_generation_concurrency(
+        &self,
+        user: i64,
+        limit: Option<usize>,
+    ) -> std::io::Result<()> {
+        let _guard = self.update_lock.lock().await;
+        self.apply_config_edit(ConfigEdit::GenerationConcurrency { user, limit })
+            .await
+    }
+
+    async fn apply_config_edit(&self, edit: ConfigEdit) -> std::io::Result<()> {
         let identity = self.config_identity.lock().await.clone();
         let contents = self
             .file_io
@@ -616,7 +667,7 @@ impl ConfigManager {
             .map_err(executor_io_error)?;
         let (updated_contents, updated_config) = self
             .cpu
-            .prepare_admin_password_reset_update_durable(identity.clone(), contents)
+            .prepare_config_edit_durable(identity.clone(), contents, edit)
             .await
             .map_err(executor_io_error)?;
         let updated_identity = self
@@ -628,7 +679,7 @@ impl ConfigManager {
         self.config_sender.send_replace(Arc::new(updated_config));
         self.scheduler
             .signal_control(crate::runtime::SchedulerControlSource::ConfigChanged);
-        Ok(true)
+        Ok(())
     }
 }
 
@@ -678,10 +729,12 @@ fn parse_config_contents(config_path: &Path, content: &str) -> std::io::Result<C
     config.security.validate()?;
     config.webdav.validate()?;
     config.backup.validate()?;
-    config.media_process.validate()?;
     config
         .thread_pool
         .validate(config.media_process.magick_memory_quota_bytes)?;
+    config
+        .media_process
+        .validate(config.thread_pool.cpu_workers)?;
     config.llm.validate()?;
     config.face_group.validate()?;
     Ok(config)
@@ -840,7 +893,13 @@ pub(crate) fn prepare_llm_cron_update(
     Ok((updated_contents, updated_config))
 }
 
-pub(crate) fn prepare_admin_password_reset_update(
+#[derive(Debug)]
+pub(crate) enum ConfigEdit {
+    ConsumeReset,
+    GenerationConcurrency { user: i64, limit: Option<usize> },
+}
+pub(crate) fn prepare_config_edit(
+    edit: ConfigEdit,
     config_path: &Path,
     contents: &str,
 ) -> std::io::Result<(String, Config)> {
@@ -850,11 +909,39 @@ pub(crate) fn prepare_admin_password_reset_update(
             config_path.display()
         ))
     })?;
-    let server = document
-        .get_mut("server")
-        .and_then(toml_edit::Item::as_table_mut)
-        .ok_or_else(|| std::io::Error::other("config server section is missing"))?;
-    server["reset_admin_password"] = value(false);
+    match edit {
+        ConfigEdit::ConsumeReset => {
+            let server = document
+                .get_mut("server")
+                .and_then(toml_edit::Item::as_table_mut)
+                .ok_or_else(|| std::io::Error::other("config server section is missing"))?;
+            server["reset_admin_password"] = value(false);
+        }
+        ConfigEdit::GenerationConcurrency { user, limit } => {
+            let table = &mut document["media_process"]["user_generation_concurrency_overrides"];
+            if table.is_none() {
+                *table = toml_edit::Item::Table(Default::default());
+            }
+            let table = table
+                .as_table_like_mut()
+                .ok_or_else(|| std::io::Error::other("expected override table"))?;
+            let key = table
+                .iter()
+                .find(|(key, _)| key.parse::<i64>().ok() == Some(user))
+                .map(|(key, _)| key.to_owned())
+                .unwrap_or_else(|| user.to_string());
+            if let Some(n) = limit {
+                let mut updated =
+                    toml_edit::Value::from(i64::try_from(n).map_err(std::io::Error::other)?);
+                if let Some(old) = table.get(&key).and_then(|entry| entry.as_value()) {
+                    *updated.decor_mut() = old.decor().clone();
+                }
+                table.insert(&key, toml_edit::Item::Value(updated));
+            } else {
+                table.remove(&key);
+            }
+        }
+    }
     let updated_contents = document.to_string();
     let updated_config = parse_config_contents(config_path, &updated_contents)?;
     Ok((updated_contents, updated_config))

@@ -10,6 +10,7 @@ mod timezone;
 
 pub use bootstrap::{ApplicationRuntime, RuntimeBuildError, RuntimeBuilder};
 pub use config_bootstrap::ConfigFileIdentity;
+pub use control::media_demand::DemandCancellation;
 pub use control::{
     schedule_client_request, ActiveDurableClaim, BackupTransferAdmission, ConnectionAdmission,
     DurableAdmission, FileChunkAdmission, HttpRequestAdmission, OutboundStreamAdmission,

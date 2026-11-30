@@ -1,6 +1,7 @@
 import Foundation
 
 actor APIClient {
+    let loads = MediaLoadSession()
     private let transport: URLSession
     private var session: SavedSession?
     private var refreshTask: Task<TokenPair, Error>?
@@ -34,6 +35,7 @@ actor APIClient {
         let user: User = try await publicRequest(origin: origin, path: "user/get", method: "POST", body: EmptyRequest(), authorization: "Bearer \(tokens.accessToken)")
         let saved = SavedSession(origin: origin, tokens: tokens, user: user, namespace: UUID().uuidString)
         try vault.write(saved)
+        await loads.rotateIdentity()
         session = saved
         return saved
     }
@@ -60,7 +62,9 @@ actor APIClient {
 
     func capabilities() async throws -> Capabilities {
         let data = try await bytes(path: "client/capabilities", method: "GET", body: nil, contentType: nil, headers: [:], cellular: true)
-        return try JSONDecoder().decode(Capabilities.self, from: data)
+        let capabilities = try JSONDecoder().decode(Capabilities.self, from: data)
+        await loads.configure(capabilities.features.mediaLoadSessions == true)
+        return capabilities
     }
 
     func download(path: String, destination: URL) async throws {
@@ -97,7 +101,13 @@ actor APIClient {
             headers: ["Content-Length": String(length)], cellular: cellular, delegate: SameOriginDelegate(progress: progress)).0
     }
 
-    private enum Payload: Sendable { case data(Data?); case file(URL) }
+    private enum Payload: Sendable { case data(Data?); case file(URL); case asset(Int) }
+    func asset(path: String, priority: Int) async throws -> Data {
+        try await response(path: path, method: "GET", payload: .asset(priority), contentType: nil,
+                           headers: [:], cellular: priority != 5, delegate: nil).0
+    }
+    private struct PendingAsset: Decodable { let code: String }
+    enum AssetWait: Error { case pending(Double?) }
 
     func mediaRange(path: String, offset: Int64, length: Int) async throws -> MediaByteRange {
         guard offset >= 0, length > 0, length <= 1024 * 1024 else { throw ClientError.message("Invalid media byte range.") }
@@ -131,6 +141,31 @@ actor APIClient {
             let response: URLResponse
             switch payload {
             case .data: (data, response) = try await transport.data(for: request)
+            case .asset(let priority):
+                if path.hasPrefix("media/") || path.hasPrefix("trash/"){
+                    for (key,value) in await loads.headers(){request.setValue(value,forHTTPHeaderField:key)}
+                }
+                if priority == 5 {
+                    request.allowsExpensiveNetworkAccess = false
+                    request.allowsConstrainedNetworkAccess = false
+                    let (bytes,head) = try await transport.bytes(for:request)
+                    if (head as? HTTPURLResponse)?.statusCode == 200 {
+                        guard (0...8*1024*1024).contains(head.expectedContentLength) else {
+                            bytes.task.cancel()
+                            throw ClientError.message("Preview exceeds tile allowance.")
+                        }
+                    }
+                    var buffer=Data()
+                    for try await byte in bytes {
+                        if buffer.count >= 8*1024*1024 {bytes.task.cancel();throw ClientError.message("Preview exceeds tile allowance.")}
+                        buffer.append(byte)
+                    }
+                    (data,response)=(buffer,head)
+                } else { (data,response)=try await transport.data(for:request) }
+                if let http=response as? HTTPURLResponse,http.statusCode==409,
+                   (try? JSONDecoder().decode(PendingAsset.self,from:data))?.code=="thumbnail_not_ready" {
+                    throw AssetWait.pending(http.value(forHTTPHeaderField:"Retry-After").flatMap(Double.init))
+                }
             case .file(let file): (data, response) = try await transport.upload(for: request, fromFile: file, delegate: delegate)
             }
             guard session?.namespace == initial.namespace else { throw CancellationError() }
@@ -161,6 +196,7 @@ actor APIClient {
         guard var saved = session, saved.namespace == namespace else { throw CancellationError() }
         saved.tokens = tokens
         try vault.write(saved)
+        await loads.rotateIdentity()
         session = saved
     }
 
@@ -168,6 +204,7 @@ actor APIClient {
         guard var saved = session else { return }
         saved.user = user
         try vault.write(saved)
+        await loads.rotateIdentity()
         session = saved
     }
 
@@ -175,10 +212,11 @@ actor APIClient {
         if let active = session {
             let _: MessageResponse = try await call("user/logout", LogoutRequest(refreshToken: active.tokens.refreshToken))
         }
-        try forgetSession()
+        try await forgetSession()
     }
 
-    func forgetSession() throws {
+    func forgetSession() async throws {
+        await loads.reset()
         try vault.clear()
         refreshTask?.cancel()
         refreshTask = nil

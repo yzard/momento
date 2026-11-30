@@ -7,6 +7,8 @@ mod deduplicate;
 mod imports;
 mod map;
 mod media;
+mod media_load;
+pub use media_load::*;
 mod metadata;
 mod places;
 mod share;

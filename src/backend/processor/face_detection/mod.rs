@@ -654,6 +654,7 @@ async fn write_crop(
         storage_root,
         input_path.clone(),
         process_config,
+        None,
     )
     .await
     .map_err(|error| {
@@ -726,6 +727,7 @@ async fn write_crop(
                 maximum_bytes: process_config.maximum_normalized_image_output_bytes as u64,
             },
         ],
+        None,
     )
     .await;
     let output = match output {

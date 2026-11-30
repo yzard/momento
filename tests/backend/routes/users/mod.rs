@@ -119,3 +119,88 @@ fn database_rejects_direct_reserved_admin_deactivation_and_deletion() {
         .to_string()
         .contains("reserved admin account cannot be deleted"));
 }
+
+#[tokio::test]
+async fn concurrency_override_is_admin_only_and_can_be_cleared() {
+    let pool = crate::test_utils::create_test_db();
+    let manager = crate::test_utils::create_test_config_manager(crate::test_utils::test_config());
+    let app = momento_api::app::create_app(
+        manager.clone(),
+        crate::test_utils::test_app_dependencies(pool.clone(), None),
+    );
+    let admin = create_test_user(&pool, "concurrency-admin", "admin@example.com");
+    let target = create_test_user(&pool, "concurrency-target", "target@example.com");
+    pool.get()
+        .unwrap()
+        .execute("UPDATE users SET role='admin' WHERE id=?", [admin])
+        .unwrap();
+    let auth = |id, role| {
+        format!(
+            "Bearer {}",
+            create_access_token(id, 0, "test", role, &crate::test_utils::test_config(), None)
+                .unwrap()
+        )
+    };
+    let server = TestServer::new(app).unwrap();
+    let path = "/api/v1/user/update-generation-concurrency";
+    let body = json!({"userId":target,"generationConcurrency":1});
+    server
+        .post(path)
+        .add_header(AUTHORIZATION, auth(target, "user"))
+        .json(&body)
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+    let listed = server
+        .post("/api/v1/user/list")
+        .add_header(AUTHORIZATION, auth(admin, "admin"))
+        .await
+        .json::<serde_json::Value>();
+    let maximum = listed["generationConcurrencyMaximum"].as_i64().unwrap();
+    let default = listed["generationConcurrencyDefault"].as_i64().unwrap();
+    for n in [0, maximum + 1] {
+        server
+            .post(path)
+            .add_header(AUTHORIZATION, auth(admin, "admin"))
+            .json(&json!({"userId":target,"generationConcurrency":n}))
+            .await
+            .assert_status_bad_request();
+    }
+    server
+        .post(path)
+        .add_header(AUTHORIZATION, auth(admin, "admin"))
+        .json(&json!({"userId":-1,"generationConcurrency":1}))
+        .await
+        .assert_status_not_found();
+    for (limit, effective) in [(Some(1), 1), (None, default)] {
+        let changed = server
+            .post(path)
+            .add_header(AUTHORIZATION, auth(admin, "admin"))
+            .json(&json!({"userId":target,"generationConcurrency":limit}))
+            .await;
+        changed.assert_status_ok();
+        let user = server
+            .post("/api/v1/user/get")
+            .add_header(AUTHORIZATION, auth(target, "user"))
+            .await
+            .json::<serde_json::Value>();
+        assert_eq!(user["generationConcurrency"], json!(limit));
+        assert_eq!(user["effectiveGenerationConcurrency"], effective);
+    }
+    server
+        .post(path)
+        .add_header(AUTHORIZATION, auth(admin, "admin"))
+        .json(&body)
+        .await
+        .assert_status_ok();
+    server
+        .post("/api/v1/user/delete")
+        .add_header(AUTHORIZATION, auth(admin, "admin"))
+        .json(&json!({"userId":target}))
+        .await
+        .assert_status_ok();
+    assert!(!manager
+        .current()
+        .media_process
+        .user_generation_concurrency_overrides
+        .contains_key(&target.to_string()));
+}

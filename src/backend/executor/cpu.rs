@@ -139,7 +139,8 @@ pub(crate) enum CpuOperation {
         feature_name: &'static str,
         cron_expression: String,
     },
-    PrepareAdminPasswordResetUpdate {
+    PrepareConfigEdit {
+        edit: crate::config::ConfigEdit,
         identity: ConfigFileIdentity,
         contents: String,
     },
@@ -169,7 +170,11 @@ pub(crate) enum CpuOperation {
         page: crate::processor::face_detection::FaceRepresentativeReductionPage,
     },
     SuperviseChildProcess {
-        spec: ChildProcessSpec,
+        pending: std::sync::Weak<
+            std::sync::Mutex<Option<(ChildProcessSpec, ChildProcessAdmissionGuard)>>,
+        >,
+        input_bytes: usize,
+        output_bytes: usize,
     },
 }
 
@@ -194,7 +199,7 @@ impl CpuOperation {
             Self::HashPassword { .. } => "hash_password",
             Self::VerifyPassword { .. } => "verify_password",
             Self::PrepareLlmCronUpdate { .. } => "prepare_llm_cron_update",
-            Self::PrepareAdminPasswordResetUpdate { .. } => "prepare_admin_password_reset_update",
+            Self::PrepareConfigEdit { .. } => "prepare_config_edit",
             Self::InitializeReverseGeocoder => "initialize_reverse_geocoder",
             Self::ComputeCronCatchUpPage { .. } => "compute_cron_catch_up_page",
             Self::DeriveMediaLocation { .. } => "derive_media_location",
@@ -321,7 +326,7 @@ impl CpuOperation {
                 maximum_temporary_bytes: 2 * crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
                     as usize,
             },
-            Self::PrepareAdminPasswordResetUpdate { .. } => OperationSpec {
+            Self::PrepareConfigEdit { .. } => OperationSpec {
                 domain: ExecutorDomain::Cpu,
                 maximum_input_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES as usize
                     + crate::runtime::config_bootstrap::MAX_CONFIG_PATH_BYTES,
@@ -357,10 +362,14 @@ impl CpuOperation {
                 maximum_output_bytes: 64 * 1024,
                 maximum_temporary_bytes: 64 * 1024,
             },
-            Self::SuperviseChildProcess { spec } => OperationSpec {
+            Self::SuperviseChildProcess {
+                input_bytes,
+                output_bytes,
+                ..
+            } => OperationSpec {
                 domain: ExecutorDomain::Cpu,
-                maximum_input_bytes: spec.maximum_input_bytes(),
-                maximum_output_bytes: spec.maximum_output_bytes(),
+                maximum_input_bytes: *input_bytes,
+                maximum_output_bytes: *output_bytes,
                 maximum_temporary_bytes: 2 * 16 * 1024,
             },
         }
@@ -400,7 +409,7 @@ pub(crate) enum CpuOutput {
         contents: String,
         config: Box<crate::config::Config>,
     },
-    AdminPasswordResetUpdate {
+    ConfigEdited {
         contents: String,
         config: Box<crate::config::Config>,
     },
@@ -435,7 +444,7 @@ impl CpuOutput {
             Self::PasswordHash(_) => "password_hash",
             Self::PasswordVerified(_) => "password_verified",
             Self::LlmCronUpdate { .. } => "llm_cron_update",
-            Self::AdminPasswordResetUpdate { .. } => "admin_password_reset_update",
+            Self::ConfigEdited { .. } => "admin_password_reset_update",
             Self::ReverseGeocoderInitialized(_) => "reverse_geocoder_initialized",
             Self::CronCatchUpPage(_) => "cron_catch_up_page",
             Self::MediaLocation(_) => "media_location",
@@ -454,7 +463,6 @@ impl CpuOutput {
 pub(crate) struct CpuCommand {
     operation: CpuOperation,
     reply: oneshot::Sender<Result<CpuOutput, ExecutorError>>,
-    _child_process_admission: Option<ChildProcessAdmissionGuard>,
 }
 
 impl CpuCommand {
@@ -462,23 +470,7 @@ impl CpuCommand {
         operation: CpuOperation,
         reply: oneshot::Sender<Result<CpuOutput, ExecutorError>>,
     ) -> Self {
-        Self {
-            operation,
-            reply,
-            _child_process_admission: None,
-        }
-    }
-
-    fn with_child_process_admission(
-        operation: CpuOperation,
-        reply: oneshot::Sender<Result<CpuOutput, ExecutorError>>,
-        child_process_admission: ChildProcessAdmissionGuard,
-    ) -> Self {
-        Self {
-            operation,
-            reply,
-            _child_process_admission: Some(child_process_admission),
-        }
+        Self { operation, reply }
     }
 
     pub(crate) fn reject(self, error: ExecutorError) {
@@ -984,20 +976,25 @@ impl CpuExecutorHandle {
         }
     }
 
-    pub(crate) async fn prepare_admin_password_reset_update_durable(
+    pub(crate) async fn prepare_config_edit_durable(
         &self,
         identity: ConfigFileIdentity,
         contents: String,
+        edit: crate::config::ConfigEdit,
     ) -> Result<(String, crate::config::Config), ExecutorError> {
         match self
             .submit(
-                CpuOperation::PrepareAdminPasswordResetUpdate { identity, contents },
+                CpuOperation::PrepareConfigEdit {
+                    identity,
+                    contents,
+                    edit,
+                },
                 SubmissionMode::Durable,
             )
             .await?
         {
-            CpuOutput::AdminPasswordResetUpdate { contents, config } => Ok((contents, *config)),
-            output => Err(output.mismatch("prepare_admin_password_reset_update")),
+            CpuOutput::ConfigEdited { contents, config } => Ok((contents, *config)),
+            output => Err(output.mismatch("prepare_config_edit")),
         }
     }
 
@@ -1179,6 +1176,11 @@ impl CpuExecutorHandle {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn magick_test_budget(&self) -> &Arc<crate::runtime::memory::MemoryBudget> {
+        &self.magick_memory
+    }
+
     pub fn magick_memory_quota_bytes(&self) -> u64 {
         self.magick_memory.maximum()
     }
@@ -1186,30 +1188,60 @@ impl CpuExecutorHandle {
     pub(crate) async fn supervise_child_process_durable(
         &self,
         mut spec: ChildProcessSpec,
+        cancellation: Option<&crate::runtime::DemandCancellation>,
     ) -> Result<ChildProcessCompletion, ExecutorError> {
         const OPERATION: &str = "supervise_child_process";
-        spec.reserve_magick_memory(&self.magick_memory)
-            .await
-            .map_err(|error| {
-                ExecutorError::new(ExecutorErrorKind::InvalidInput, OPERATION, error)
-            })?;
-        let admission = self.child_process_admission.acquire().await;
-        let (reply, response) = oneshot::channel();
-        self.ingress
-            .submit_cpu(
-                CpuCommand::with_child_process_admission(
-                    CpuOperation::SuperviseChildProcess { spec },
-                    reply,
-                    admission,
-                ),
-                SubmissionMode::Durable,
+        let cancelled = async {
+            match cancellation {
+                Some(token) => token.cancelled().await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::pin!(cancelled);
+        let cancel_error = || {
+            ExecutorError::new(
+                ExecutorErrorKind::InvalidInput,
                 OPERATION,
+                "media demand released",
             )
-            .await?;
-        match response
-            .await
-            .map_err(|_| ExecutorError::shutting_down(OPERATION))??
-        {
+        };
+        let prepare = async {
+            spec.reserve_magick_memory(&self.magick_memory)
+                .await
+                .map_err(|error| {
+                    ExecutorError::new(ExecutorErrorKind::InvalidInput, OPERATION, error)
+                })?;
+            Ok::<_, ExecutorError>(self.child_process_admission.acquire().await)
+        };
+        let admission = tokio::select! {biased; _=&mut cancelled=>return Err(cancel_error()), result=prepare=>result?};
+        let input_bytes = spec.maximum_input_bytes();
+        let output_bytes = spec.maximum_output_bytes();
+        // Only the caller owns queued resources. The worker takes them atomically at dispatch.
+        let pending = Arc::new(std::sync::Mutex::new(Some((spec, admission))));
+        let (reply, response) = oneshot::channel();
+        let submit = self.ingress.submit_cpu(
+            CpuCommand::new(
+                CpuOperation::SuperviseChildProcess {
+                    pending: Arc::downgrade(&pending),
+                    input_bytes,
+                    output_bytes,
+                },
+                reply,
+            ),
+            SubmissionMode::Durable,
+            OPERATION,
+        );
+        tokio::select! {biased; _=&mut cancelled=>return Err(cancel_error()),r=submit=>r?}
+        tokio::pin!(response);
+        let result = tokio::select! {biased;
+            _=&mut cancelled=>{
+                if pending.lock().unwrap().take().is_some(){ return Err(cancel_error()) }
+                tracing::info!(metric="media_demand_released_with_running_child","Waiting for dispatched child");
+                response.await
+            },
+            result=&mut response=>result
+        };
+        match result.map_err(|_| ExecutorError::shutting_down(OPERATION))?? {
             CpuOutput::ChildProcessSupervised(completion) => Ok(completion),
             output => Err(output.mismatch(OPERATION)),
         }
@@ -1269,7 +1301,7 @@ impl ChildProcessAdmission {
     }
 }
 
-struct ChildProcessAdmissionGuard {
+pub(crate) struct ChildProcessAdmissionGuard {
     admission: Arc<ChildProcessAdmission>,
 }
 
@@ -1602,20 +1634,22 @@ fn execute(operation: CpuOperation) -> Result<CpuOutput, ExecutorError> {
                 error.to_string(),
             )
         }),
-        CpuOperation::PrepareAdminPasswordResetUpdate { identity, contents } => {
-            crate::config::prepare_admin_password_reset_update(&identity.canonical_path, &contents)
-                .map(|(contents, config)| CpuOutput::AdminPasswordResetUpdate {
-                    contents,
-                    config: Box::new(config),
-                })
-                .map_err(|error| {
-                    ExecutorError::new(
-                        ExecutorErrorKind::InvalidInput,
-                        "prepare_admin_password_reset_update",
-                        error.to_string(),
-                    )
-                })
-        }
+        CpuOperation::PrepareConfigEdit {
+            identity,
+            contents,
+            edit,
+        } => crate::config::prepare_config_edit(edit, &identity.canonical_path, &contents)
+            .map(|(contents, config)| CpuOutput::ConfigEdited {
+                contents,
+                config: Box::new(config),
+            })
+            .map_err(|error| {
+                ExecutorError::new(
+                    ExecutorErrorKind::InvalidInput,
+                    "prepare_config_edit",
+                    error.to_string(),
+                )
+            }),
         CpuOperation::InitializeReverseGeocoder => ReverseGeocoderSnapshot::from_embedded()
             .map(CpuOutput::ReverseGeocoderInitialized)
             .map_err(|error| {
@@ -1738,65 +1772,22 @@ fn execute(operation: CpuOperation) -> Result<CpuOutput, ExecutorError> {
                     )
                 })
         }
-        CpuOperation::SuperviseChildProcess { spec } => {
+        CpuOperation::SuperviseChildProcess { pending, .. } => {
+            let (spec, _admission) = pending
+                .upgrade()
+                .and_then(|p| p.lock().unwrap().take())
+                .ok_or_else(|| {
+                    ExecutorError::new(
+                        ExecutorErrorKind::InvalidInput,
+                        "supervise_child_process",
+                        "queued submission dropped",
+                    )
+                })?;
             Ok(CpuOutput::ChildProcessSupervised(spec.run()))
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use super::{ChildProcessAdmission, CpuCommand, CpuOperation};
-
-    #[test]
-    fn child_process_admission_leaves_one_worker_for_short_cpu_work() {
-        assert_eq!(ChildProcessAdmission::new(1).maximum, 1);
-        assert_eq!(ChildProcessAdmission::new(2).maximum, 1);
-        assert_eq!(ChildProcessAdmission::new(8).maximum, 7);
-    }
-
-    #[tokio::test]
-    async fn child_process_admission_releases_capacity_when_a_process_finishes() {
-        let admission = Arc::new(ChildProcessAdmission::new(2));
-        let first = admission.acquire().await;
-
-        assert!(
-            tokio::time::timeout(Duration::from_millis(20), admission.acquire())
-                .await
-                .is_err(),
-            "a second child process must wait while the only child slot is occupied"
-        );
-
-        drop(first);
-        tokio::time::timeout(Duration::from_secs(1), admission.acquire())
-            .await
-            .expect("released child slot must wake the next waiter");
-    }
-
-    #[tokio::test]
-    async fn submitted_command_owns_child_capacity_until_the_worker_drops_it() {
-        let admission = Arc::new(ChildProcessAdmission::new(2));
-        let guard = admission.acquire().await;
-        let (reply, _response) = tokio::sync::oneshot::channel();
-        let command = CpuCommand::with_child_process_admission(
-            CpuOperation::Probe { sequence: 1 },
-            reply,
-            guard,
-        );
-
-        assert!(
-            tokio::time::timeout(Duration::from_millis(20), admission.acquire())
-                .await
-                .is_err(),
-            "the submitted command must retain child-process capacity"
-        );
-
-        drop(command);
-        tokio::time::timeout(Duration::from_secs(1), admission.acquire())
-            .await
-            .expect("dropping the worker command must release child-process capacity");
-    }
-}
+#[path = "../../../tests/backend/executor/cpu.rs"]
+mod tests;

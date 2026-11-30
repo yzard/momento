@@ -74,6 +74,9 @@ internal fun UserAdministration(
     currentUserId: Long?,
     refreshVersion: Int,
 ) {
+    var edit by remember { mutableStateOf<User?>(null) }
+    var maximum by remember { mutableStateOf<Int?>(null) }
+    var defaultLimit by remember { mutableStateOf<Int?>(null) }
     var users by remember(repository) { mutableStateOf<List<User>?>(null) }
     var error by remember(repository) { mutableStateOf<String?>(null) }
     var createUser by remember { mutableStateOf(false) }
@@ -84,7 +87,10 @@ internal fun UserAdministration(
 
     suspend fun loadUsers() {
         try {
-            users = repository.users()
+            val response = repository.users()
+            users = response.users
+            maximum = response.generationConcurrencyMaximum
+            defaultLimit = response.generationConcurrencyDefault
             error = null
         } catch (_: IOException) {
             error = "Could not load users"
@@ -95,6 +101,48 @@ internal fun UserAdministration(
         }
     }
 
+    edit?.let { user ->
+        var value by remember(user.id) { mutableStateOf(user.generationConcurrency?.toString().orEmpty()) }
+        var saveError by remember(user.id) { mutableStateOf<String?>(null) }
+        val saving = user.id in busyUserIds
+        fun save(limit: Int?) {
+            if (saving) return
+            busyUserIds = busyUserIds + user.id
+            scope.launch {
+                try {
+                    repository.generationConcurrency(user.id, limit)
+                    edit = null
+                    loadUsers()
+                } catch (e: IOException) {
+                    saveError = e.localizedMessage
+                } catch (e: HttpException) {
+                    saveError = "Server rejected the generation limit (HTTP ${e.code()})."
+                } catch (_: SerializationException) {
+                    saveError = "The server returned invalid user data."
+                } finally {
+                    busyUserIds = busyUserIds - user.id
+                }
+            }
+        }
+        MomentoAlertDialog(
+            onDismissRequest = { if (!saving) edit = null },
+            title = "Generation concurrency",
+            text = {
+                Column {
+                    OutlinedTextField(value = value, onValueChange = { value = it },
+                        placeholder = { Text("Default ($defaultLimit)") }, singleLine = true)
+                    saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmLabel = "Save",
+            confirmDestructive = false,
+            confirmEnabled = !saving && (value.toIntOrNull() ?: 0) in 1..(maximum ?: 0),
+            confirm = { save(value.toInt()) },
+            dismissLabel = "Use default",
+            dismissEnabled = !saving,
+            dismiss = { save(null) },
+        )
+    }
     suspend fun updateUser(user: User, role: String?, active: Boolean?) {
         if (user.id in busyUserIds) return
         if (active == false && (user.isReserved || user.id == currentUserId)) return
@@ -157,6 +205,7 @@ internal fun UserAdministration(
                     busyUserIds = busyUserIds,
                     changeRole = { user, role -> pendingRoleChange = user to role },
                     toggleActive = { user -> scope.launch { updateUser(user, null, !user.isActive) } },
+                    editLimit = if (maximum == null) null else { user -> edit = user },
                     delete = { user -> pendingDelete = user },
                 )
             }
@@ -224,6 +273,7 @@ internal fun UsersTable(
     busyUserIds: Set<Long>,
     changeRole: (User, String) -> Unit,
     toggleActive: (User) -> Unit,
+    editLimit: ((User) -> Unit)?,
     delete: (User) -> Unit,
 ) {
     val columnWidths = listOf(190.dp, 250.dp, 150.dp, 120.dp, 210.dp)
@@ -245,6 +295,7 @@ internal fun UsersTable(
                         columnWidths = columnWidths,
                         changeRole = changeRole,
                         toggleActive = toggleActive,
+                        editLimit = editLimit,
                         delete = delete,
                     )
                 }
@@ -276,6 +327,7 @@ private fun UserTableRow(
     columnWidths: List<Dp>,
     changeRole: (User, String) -> Unit,
     toggleActive: (User) -> Unit,
+    editLimit: ((User) -> Unit)?,
     delete: (User) -> Unit,
 ) {
     val protectedUser = user.isReserved || user.id == currentUserId
@@ -285,6 +337,9 @@ private fun UserTableRow(
     ) {
         Column(Modifier.width(columnWidths[0]).padding(12.dp)) {
             Text(user.username, fontWeight = FontWeight.SemiBold)
+            if (editLimit != null) {
+                TextButton(onClick = { editLimit(user) }) { Text("Generation concurrency") }
+            }
             if (user.isReserved) {
                 Text(
                     "RESERVED",

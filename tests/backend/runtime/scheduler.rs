@@ -14,6 +14,18 @@ fn ingress(capacity: usize) -> (SchedulerIngress, mpsc::Receiver<SchedulerComman
     )
 }
 
+impl SchedulerIngress {
+    pub(crate) fn deferred_cpu_for_test() -> (Self, impl Future<Output = CpuCommand>) {
+        let (ingress, mut receiver) = ingress(1);
+        (ingress, async move {
+            match receiver.recv().await.expect("expected a queued operation") {
+                SchedulerCommand::Cpu { command, .. } => command,
+                _ => panic!("expected a CPU operation"),
+            }
+        })
+    }
+}
+
 #[tokio::test]
 async fn sqlite_dispatch_uses_operation_semantics_not_load_names() {
     let (ingress, mut receiver) = ingress(2);

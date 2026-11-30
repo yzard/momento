@@ -67,6 +67,16 @@ function mediaAssetURL(mediaId: number, assetPath: string): string {
 }
 
 export const mediaApi = {
+  beginLoadSession: (sessionId: string, generation: number) =>
+    apiClient.post('/media-load/begin', { sessionId, generation }),
+  endLoadSession: (sessionId: string) =>
+    fetch('/api/v1/media-load/end', {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    }),
   getThumbnailURL: (mediaId: number, size: ThumbnailSize): string => {
     const assetPath = size === 'tiny' ? 'thumbnail/tiny' : 'thumbnail'
     return mediaAssetURL(mediaId, assetPath)

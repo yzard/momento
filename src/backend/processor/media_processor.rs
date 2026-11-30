@@ -37,6 +37,7 @@ pub async fn generate_complete_metadata(
     storage_path: &NormalizedStoragePath,
     media_type: &str,
     process_config: &MediaProcessConfig,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<CompleteMediaMetadata, String> {
     let source_path = Path::new(storage_path.relative_path());
     let mut extracted = if media_type == "image" {
@@ -46,6 +47,7 @@ pub async fn generate_complete_metadata(
             storage_root,
             storage_path,
             process_config,
+            cancellation,
         )
         .await?
     } else {
@@ -55,6 +57,7 @@ pub async fn generate_complete_metadata(
             storage_root,
             storage_path,
             process_config,
+            cancellation,
         )
         .await?
     };

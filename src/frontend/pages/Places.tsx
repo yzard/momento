@@ -1,3 +1,4 @@
+import { useScheduledAsset } from '../hooks/useScheduledAsset'
 import { useCollectionScrollAnchor } from '../hooks/useCollectionScrollAnchor'
 import { useCallback, useRef, type RefObject } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -15,11 +16,10 @@ import PageState from '../components/ui/PageState'
 import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import { useCollectionLightbox } from '../hooks/useCollectionLightbox'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
-import { useLazyImage } from '../hooks/useLazyImage'
+import { useEffect, useState } from 'react'
 import { queryKeys } from '../lib/queryKeys'
 
 const PAGE_LIMIT = 100
-const placeCoverLoader = { load: placesApi.getCover }
 
 export default function Places() {
   const { placeId } = useParams()
@@ -129,12 +129,28 @@ function PlaceList() {
 }
 
 function PlaceCard({ place }: { place: PlaceSummary }) {
-  const { targetRef: cardRef, imageUrl: thumbnailUrl } = useLazyImage<HTMLAnchorElement, string>({
-    resourceId: place.placeId,
-    loader: placeCoverLoader,
-    getCachedUrl: null,
-    rootMargin: '400px',
-  })
+  const cardRef = useRef<HTMLAnchorElement>(null)
+  const [path, setPath] = useState<string | null>(null)
+  const thumbnailUrl = useScheduledAsset(path, 2)
+  useEffect(() => {
+    if (!cardRef.current) return
+    let active = true
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          void placesApi.getCover(place.placeId).then((url) => {
+            if (active) setPath(url)
+          })
+        } else setPath(null)
+      },
+      { rootMargin: '400px' }
+    )
+    observer.observe(cardRef.current)
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [place.placeId])
   const region = [place.state, place.country].filter(Boolean).join(', ')
   const accessibleLocation = [place.city, place.state, place.country].filter(Boolean).join(', ')
 
@@ -149,7 +165,7 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
       title={place.city}
       subtitle={region || null}
       count={place.mediaCount}
-      coverUrl={thumbnailUrl}
+      coverUrl={thumbnailUrl ?? null}
       fallbackIcon={<MapPinned className="h-9 w-9 text-muted-foreground/40" aria-hidden="true" />}
       headingLevel="h2"
     />

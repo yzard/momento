@@ -93,3 +93,15 @@ The Dockerfiles and entrypoints use `PUID`/`PGID`/`UMASK`/`TZ`; Compose addition
 `LLM_SERVICE_API_KEY`. They prepare
 filesystem ownership and invoke each binary with its generated config path. `RUST_LOG` and `RUST_BACKTRACE` are ecosystem-standard runtime knobs read
 by `tracing-subscriber`, not application config.
+
+## Per-user generation limits
+
+In `config.toml`, `[media_process].user_generation_concurrency` limits simultaneous demand claims per user. The default is 2.
+The value and each override must range from 1 through `[thread_pool].cpu_workers`.
+The table `[media_process.user_generation_concurrency_overrides]` maps quoted decimal user IDs to limits.
+
+Administrators can send `userId` and `generationConcurrency` to `POST /api/v1/user/update-generation-concurrency`.
+An integer sets an override. JSON null restores the default.
+The writer preserves other TOML entries and publishes the new configuration after file replacement succeeds.
+A lower limit takes effect on the next admission. Existing claims finish normally.
+Deleting a user prunes the override. Back up the configuration file to retain these limits with a database backup.

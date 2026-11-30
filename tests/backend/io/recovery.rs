@@ -497,7 +497,7 @@ async fn failed_discard_keeps_metadata_queued_until_cleanup_can_retry() {
     );
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_none());
@@ -537,7 +537,7 @@ async fn failed_discard_keeps_metadata_queued_until_cleanup_can_retry() {
     );
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_some());
@@ -593,7 +593,7 @@ async fn thumbnail_rollback_preserves_the_metadata_workers_failure() {
             .unwrap();
         let job = executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap()
             .unwrap();
@@ -625,8 +625,10 @@ async fn thumbnail_rollback_preserves_the_metadata_workers_failure() {
                 .finish_metadata_job_durable(FinishMetadataJob {
                     media_id,
                     claim_token: job.claim_token.clone(),
-                    error: Some("decoder_unsupported: test fixture".to_string()),
-                    retryable: false,
+                    outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                        error: "decoder_unsupported: test fixture".to_string(),
+                        retryable: false,
+                    },
                 })
         };
         if finish_before_rollback {
@@ -646,7 +648,7 @@ async fn thumbnail_rollback_preserves_the_metadata_workers_failure() {
         assert!(status.counts.contains(&("failed".to_string(), 1)));
         assert!(executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap()
             .is_none());
@@ -691,7 +693,7 @@ async fn discarded_metadata_is_requeued_only_after_cleanup_and_preserves_success
             .unwrap();
         assert!(executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap()
             .is_none());
@@ -700,7 +702,7 @@ async fn discarded_metadata_is_requeued_only_after_cleanup_and_preserves_success
             .unwrap();
         let job = executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap();
         assert_eq!(job.is_some(), !succeeded);
@@ -916,7 +918,7 @@ async fn background_recovery_leaves_video_frame_publication_to_the_live_metadata
             .unwrap();
         let claim = executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .unwrap()
             .unwrap();
@@ -953,8 +955,10 @@ async fn background_recovery_leaves_video_frame_publication_to_the_live_metadata
             .finish_metadata_job_durable(FinishMetadataJob {
                 media_id,
                 claim_token: claim.claim_token,
-                error: Some("publication interrupted".to_string()),
-                retryable: true,
+                outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                    error: "publication interrupted".to_string(),
+                    retryable: true,
+                },
             })
             .await
             .unwrap();

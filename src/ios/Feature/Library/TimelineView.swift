@@ -172,7 +172,7 @@ struct TimelineView: View {
         editingSearch = false; searchFocused = false
         load(reset: true, direction: "older")
     }
-    private func load(reset: Bool, direction: String) { Task { await state.load(api: model.api, destination: destination, reset: reset, direction: direction) } }
+    private func load(reset: Bool, direction: String) { Task { if reset && active { await model.api.loads.begin(api: model.api) }; await state.load(api: model.api, destination: destination, reset: reset, direction: direction) } }
 }
 
 private struct TimelineFilterView: View {

@@ -6,6 +6,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface AdministrationApi {
+    @POST("api/v1/user/update-generation-concurrency") suspend fun generationConcurrency(@Body request: kotlinx.serialization.json.JsonObject): User
     @POST("api/v1/user/list") suspend fun users(): UsersResponse
     @POST("api/v1/user/create") suspend fun createUser(@Body request: AdminUserCreateRequest): User
     @POST("api/v1/user/update") suspend fun updateUser(@Body request: AdminUserUpdateRequest): User

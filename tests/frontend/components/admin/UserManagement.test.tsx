@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   listUsers: vi.fn(),
   createUser: vi.fn(),
+  setGenerationConcurrency: vi.fn(),
   updateUser: vi.fn(),
   deleteUser: vi.fn(),
 }))
@@ -31,7 +32,11 @@ function renderUserManagement() {
 describe('UserManagement', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset()
-    mocks.listUsers.mockResolvedValue([])
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [],
+    })
   })
 
   afterEach(cleanup)
@@ -56,18 +61,22 @@ describe('UserManagement', () => {
   })
 
   it('sends the user ID in the update request body', async () => {
-    mocks.listUsers.mockResolvedValue([
-      {
-        id: 7,
-        username: 'member',
-        email: 'member@example.com',
-        role: 'user',
-        isReserved: false,
-        mustChangePassword: false,
-        isActive: true,
-        createdAt: '2024-01-01T00:00:00Z',
-      },
-    ])
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
     mocks.updateUser.mockResolvedValue(undefined)
     renderUserManagement()
 
@@ -79,19 +88,59 @@ describe('UserManagement', () => {
     })
   })
 
+  it('shows the default, saves a limit, displays a server rejection and clears the override', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          role: 'user',
+          isActive: true,
+          email: 'member@example.com',
+          createdAt: '2024-01-01',
+        },
+      ],
+    })
+    renderUserManagement()
+    const edit = () =>
+      screen
+        .findByRole('button', { name: 'Generation concurrency' })
+        .then((b) => userEvent.click(b))
+    await edit()
+    const input = screen.getByPlaceholderText('Default (2)')
+    await userEvent.type(input, '4')
+    const { AxiosError } = await import('axios')
+    const rejection = new AxiosError('Bad request')
+    Object.assign(rejection, { response: { status: 400, data: { detail: 'Limit above maximum' } } })
+    mocks.setGenerationConcurrency.mockRejectedValueOnce(rejection)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Limit above maximum')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mocks.setGenerationConcurrency).toHaveBeenCalledWith(7, 4)
+    await edit()
+    await userEvent.click(screen.getByRole('button', { name: 'Use default' }))
+    expect(mocks.setGenerationConcurrency).toHaveBeenCalledWith(7, null)
+  })
+
   it('requires explicit confirmation before deleting a user', async () => {
-    mocks.listUsers.mockResolvedValue([
-      {
-        id: 7,
-        username: 'member',
-        email: 'member@example.com',
-        role: 'user',
-        isReserved: false,
-        mustChangePassword: false,
-        isActive: true,
-        createdAt: '2024-01-01T00:00:00Z',
-      },
-    ])
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
     mocks.deleteUser.mockResolvedValue(undefined)
     renderUserManagement()
 
@@ -103,28 +152,32 @@ describe('UserManagement', () => {
   })
 
   it('renders one table row per user and protects the reserved admin actions', async () => {
-    mocks.listUsers.mockResolvedValue([
-      {
-        id: 2,
-        username: 'admin',
-        email: 'admin@example.com',
-        role: 'admin',
-        isReserved: true,
-        mustChangePassword: false,
-        isActive: true,
-        createdAt: '2024-01-01T00:00:00Z',
-      },
-      {
-        id: 7,
-        username: 'member',
-        email: 'member@example.com',
-        role: 'user',
-        isReserved: false,
-        mustChangePassword: false,
-        isActive: true,
-        createdAt: '2024-01-01T00:00:00Z',
-      },
-    ])
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 2,
+          username: 'admin',
+          email: 'admin@example.com',
+          role: 'admin',
+          isReserved: true,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
     renderUserManagement()
 
     const table = await screen.findByRole('table', { name: 'Managed users' })
@@ -139,18 +192,22 @@ describe('UserManagement', () => {
   })
 
   it('updates an existing user role from the same table', async () => {
-    mocks.listUsers.mockResolvedValue([
-      {
-        id: 7,
-        username: 'member',
-        email: 'member@example.com',
-        role: 'user',
-        isReserved: false,
-        mustChangePassword: false,
-        isActive: true,
-        createdAt: '2024-01-01T00:00:00Z',
-      },
-    ])
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
     mocks.updateUser.mockResolvedValue(undefined)
     renderUserManagement()
 
