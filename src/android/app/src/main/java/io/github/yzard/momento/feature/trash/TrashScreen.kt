@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.app.designsystem.momentoGridGap
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
@@ -159,6 +158,7 @@ fun TrashScreen(repository: MomentoRepository) {
     MomentoPageScaffold(
         title = "Trash",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
@@ -292,29 +292,31 @@ fun TrashScreen(repository: MomentoRepository) {
     }
 
     confirmAction?.let { action ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!working) confirmAction = null },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text(if (action == TrashAction.EMPTY) "Empty Trash?" else "Delete selected media?") },
+            title = if (action == TrashAction.EMPTY) "Empty Trash?" else "Delete selected media?",
             text = { Text("This permanently deletes the media and cannot be undone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = { scope.launch { perform(action) } },
-                    enabled = !working,
-                ) { Text("Delete forever") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmAction = null }, enabled = !working) { Text("Cancel") }
-            },
+            confirmLabel = "Delete forever",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = { scope.launch { perform(action) } },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { confirmAction = null },
         )
     }
     if (current != null && error != null) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { error = null },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text("Trash unavailable") },
+            title = "Trash unavailable",
             text = { Text(error!!) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            confirmLabel = "OK",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = { error = null },
+            dismissLabel = null,
+            dismissEnabled = true,
+            dismiss = { error = null },
         )
     }
 }

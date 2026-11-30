@@ -152,7 +152,7 @@ internal fun ShellOverlay(
                             keyboardActions = KeyboardActions(onSearch = { submitSearch() }),
                             decorationBox = { innerTextField ->
                                 Box {
-                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.content.copy(alpha = 0.75f))
+                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.secondaryContent)
                                     innerTextField()
                                 }
                             },

@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -35,12 +35,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 val momentoMediaViewerContentPadding = PaddingValues(top = 104.dp, bottom = 104.dp)
+
+data class MomentoPageTitleAction(
+    val contentDescription: String,
+    val icon: ImageVector,
+    val testTag: String,
+    val perform: () -> Unit,
+)
 
 @Composable
 fun MomentoPageTitle(text: String, modifier: Modifier) {
@@ -59,10 +69,12 @@ fun MomentoPageTitle(text: String, modifier: Modifier) {
 fun MomentoPageHeader(
     title: String,
     subtitle: String?,
+    titleAction: MomentoPageTitleAction?,
     modifier: Modifier,
     leadingContent: (@Composable RowScope.() -> Unit)?,
     trailingContent: (@Composable RowScope.() -> Unit)?,
 ) {
+    val colors = momentoFloatingControlColors()
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Start,
@@ -72,12 +84,40 @@ fun MomentoPageHeader(
             leadingContent()
             Spacer(Modifier.width(4.dp))
         }
-        Column(Modifier.weight(1f)) {
-            MomentoPageTitle(title, Modifier.fillMaxWidth())
+        val titleColumnModifier = if (titleAction != null) {
+            Modifier
+                .weight(1f)
+                .height(momentoFloatingControlHeight)
+                .testTag(titleAction.testTag)
+                .clickable(role = Role.Button, onClick = titleAction.perform)
+                .semantics { contentDescription = titleAction.contentDescription }
+        } else {
+            Modifier.weight(1f)
+        }
+        Column(
+            modifier = titleColumnModifier,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (titleAction != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MomentoPageTitle(title, Modifier.weight(1f, fill = false))
+                    Icon(
+                        imageVector = titleAction.icon,
+                        contentDescription = null,
+                        tint = colors.content,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            } else {
+                MomentoPageTitle(title, Modifier.fillMaxWidth())
+            }
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.secondaryContent,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -103,6 +143,7 @@ fun MomentoDetailPageHeader(
     MomentoPageHeader(
         title = title,
         subtitle = subtitle,
+        titleAction = null,
         modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
         leadingContent = {
             IconButton(onClick = onBack, enabled = enabled) {
@@ -137,10 +178,17 @@ fun MomentoActionChip(
     modifier: Modifier,
 ) {
     val colors = momentoFloatingControlColors()
-    val glassEnabled = LocalMomentoGlassEnabled.current
+    val nested = LocalMomentoGlassNesting.current
+    val backdrop = LocalMomentoBackdrop.current
+    val effectiveMode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null)
+    val base = if (nested) {
+        Color.Transparent
+    } else {
+        momentoGlassFill(colors, effectiveMode, MomentoGlassMaterial.CHROME)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val targetContainer = momentoActionChipContainerColor(colors, pressed, enabled, glassEnabled)
+    val targetContainer = momentoActionChipContainerColor(base, colors, pressed, enabled)
     val container by animateColorAsState(
         targetValue = targetContainer,
         animationSpec = momentoQuickTween(),
@@ -157,7 +205,11 @@ fun MomentoActionChip(
                 onClick = onClick,
             ),
         shape = CircleShape,
-        containerColor = container,
+        material = MomentoGlassMaterial.CHROME,
+        fillOverride = container,
+        edge = MomentoGlassEdge.OUTLINE,
+        elevated = !nested,
+        backdrop = backdrop,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -171,12 +223,11 @@ fun MomentoActionChip(
 }
 
 internal fun momentoActionChipContainerColor(
+    base: Color,
     colors: FloatingControlColors,
     pressed: Boolean,
     enabled: Boolean,
-    glassEnabled: Boolean,
 ): Color {
-    val base = if (glassEnabled) colors.glassContainer else colors.container
     if (!enabled) return base.copy(alpha = base.alpha * 0.55f)
     if (!pressed) return base
     return colors.selected.compositeOver(base)
@@ -187,6 +238,11 @@ fun MomentoFloatingSurface(modifier: Modifier, content: @Composable () -> Unit) 
     MomentoGlassSurface(
         modifier = modifier.height(momentoFloatingControlHeight),
         shape = CircleShape,
+        material = MomentoGlassMaterial.CHROME,
+        fillOverride = null,
+        edge = MomentoGlassEdge.OUTLINE,
+        elevated = true,
+        backdrop = LocalMomentoBackdrop.current,
         content = content,
     )
 }

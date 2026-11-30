@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,9 +59,9 @@ import io.github.yzard.momento.core.data.userMessage
 import io.github.yzard.momento.core.model.FaceGroup
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.ui.MomentoAsyncImage
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionMark
@@ -164,6 +163,7 @@ fun FacesScreen(
     MomentoPageScaffold(
         title = "Faces",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
@@ -252,43 +252,58 @@ fun FacesScreen(
     }
     }
 
-    if (confirmReject && isAdmin) AlertDialog(
-        onDismissRequest = { if (!working) confirmReject = false },
-        title = { Text("Not a face?") },
-        text = { Text("Exclude the selected groups for everyone. Media will be kept. Only Clean AI Face Data can reset exclusions.") },
-        confirmButton = { TextButton(enabled = !working, onClick = {
-            working = true
-            scope.launch {
-                when (val result = runRequest { repository.rejectFaces(RejectFacesRequest(rejectionId, selectedIds.toList(), null, emptyList())) }) {
-                    is RequestResult.Success -> { selectedIds = emptySet(); confirmReject = false; working = false; loadGroups(true) }
-                    is RequestResult.Failure -> { actionError = result.error.userMessage("Could not exclude faces"); working = false }
+    if (confirmReject && isAdmin) {
+        MomentoAlertDialog(
+            onDismissRequest = { if (!working) confirmReject = false },
+            title = "Not a face?",
+            text = { Text("Exclude the selected groups for everyone. Media will be kept. Only Clean AI Face Data can reset exclusions.") },
+            confirmLabel = "Not a face",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = {
+                working = true
+                scope.launch {
+                    when (val result = runRequest { repository.rejectFaces(RejectFacesRequest(rejectionId, selectedIds.toList(), null, emptyList())) }) {
+                        is RequestResult.Success -> { selectedIds = emptySet(); confirmReject = false; working = false; loadGroups(true) }
+                        is RequestResult.Failure -> { actionError = result.error.userMessage("Could not exclude faces"); working = false }
+                    }
                 }
-            }
-        }) { Text("Not a face") } },
-        dismissButton = { TextButton(enabled = !working, onClick = { confirmReject = false }) { Text("Cancel") } },
-    )
+            },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { confirmReject = false },
+        )
+    }
     if (actionError != null) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { actionError = null },
-            title = { Text("People unavailable") },
+            title = "People unavailable",
             text = { Text(requireNotNull(actionError)) },
-            confirmButton = { TextButton(onClick = { actionError = null }) { Text("OK") } },
+            confirmLabel = "OK",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = { actionError = null },
+            dismissLabel = null,
+            dismissEnabled = true,
+            dismiss = { actionError = null },
         )
     }
 
     if (confirmMerge) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!working) confirmMerge = false },
-            containerColor = momentoDialogContainerColor(),
-            title = { Text("Merge ${selectedIds.size} people?") },
+            title = "Merge ${selectedIds.size} people?",
             text = { Text("Their face groups will become one person. Media files are not changed.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmMerge = false
-                    scope.launch { mergeSelected() }
-                }, enabled = !working) { Text("Merge") }
+            confirmLabel = "Merge",
+            confirmDestructive = false,
+            confirmEnabled = !working,
+            confirm = {
+                confirmMerge = false
+                scope.launch { mergeSelected() }
             },
-            dismissButton = { TextButton(onClick = { confirmMerge = false }, enabled = !working) { Text("Cancel") } },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { confirmMerge = false },
         )
     }
 }
@@ -374,26 +389,34 @@ internal fun FaceGroupDetailScreen(
             }
         },
     )
-    if (confirmReject && isAdmin) AlertDialog(
-        onDismissRequest = { if (!working) confirmReject = false }, title = { Text("Not a face?") },
-        text = { Text("Exclude only these detections for everyone. Media and other faces will be kept.") },
-        confirmButton = { TextButton(enabled = !working, onClick = {
-            working = true
-            scope.launch {
-                when (val result = runRequest { repository.rejectFaces(RejectFacesRequest(rejectionId, emptyList(), group.faceGroupId, selectedFaces.toList())) }) {
-                    is RequestResult.Success -> { selectedFaces = emptySet(); selectedMedia = emptySet(); confirmReject = false
-                        when (val refreshed = runRequest { repository.faceGroup(group.faceGroupId) }) {
-                            is RequestResult.Success -> { pageState = refreshed.response.media.asReadyPage(); detections = refreshed.response.faces; if (refreshed.response.media.isEmpty()) close() }
-                            is RequestResult.Failure -> close()
+    if (confirmReject && isAdmin) {
+        MomentoAlertDialog(
+            onDismissRequest = { if (!working) confirmReject = false },
+            title = "Not a face?",
+            text = { Text("Exclude only these detections for everyone. Media and other faces will be kept.") },
+            confirmLabel = "Not a face",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = {
+                working = true
+                scope.launch {
+                    when (val result = runRequest { repository.rejectFaces(RejectFacesRequest(rejectionId, emptyList(), group.faceGroupId, selectedFaces.toList())) }) {
+                        is RequestResult.Success -> { selectedFaces = emptySet(); selectedMedia = emptySet(); confirmReject = false
+                            when (val refreshed = runRequest { repository.faceGroup(group.faceGroupId) }) {
+                                is RequestResult.Success -> { pageState = refreshed.response.media.asReadyPage(); detections = refreshed.response.faces; if (refreshed.response.media.isEmpty()) close() }
+                                is RequestResult.Failure -> close()
+                            }
                         }
+                        is RequestResult.Failure -> error = result.error.userMessage("Could not exclude faces")
                     }
-                    is RequestResult.Failure -> error = result.error.userMessage("Could not exclude faces")
+                    working = false
                 }
-                working = false
-            }
-        }) { Text("Not a face") } },
-        dismissButton = { TextButton(enabled = !working, onClick = { confirmReject = false }) { Text("Cancel") } },
-    )
+            },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { confirmReject = false },
+        )
+    }
 
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
@@ -90,7 +91,7 @@ fun MomentoSelectionActionButton(action: MomentoSelectionAction, modifier: Modif
         enabled = action.enabled,
         modifier = modifier,
         colors = ButtonDefaults.textButtonColors(
-            contentColor = if (action.destructive) Color(0xFFFF453A) else colors.content,
+            contentColor = if (action.destructive) MaterialTheme.colorScheme.error else colors.content,
         ),
     ) {
         Icon(action.icon, contentDescription = null)

@@ -6,10 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,9 +24,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
-import io.github.yzard.momento.app.designsystem.LocalMomentoGlassEnabled
+import io.github.yzard.momento.app.designsystem.LocalMomentoGlassState
+import io.github.yzard.momento.app.designsystem.MomentoGlassBar
+import io.github.yzard.momento.app.designsystem.MomentoGlassMode
+import io.github.yzard.momento.app.designsystem.MomentoGlassState
+import io.github.yzard.momento.app.designsystem.MomentoPageHeader
+import io.github.yzard.momento.app.designsystem.MomentoPageTitleAction
 import io.github.yzard.momento.app.designsystem.MomentoTheme
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.momentoGridGap
@@ -39,19 +44,21 @@ class TimelineGlassPerformanceInstrumentedTest {
     @get:Rule val rule = createComposeRule()
 
     @Test
-    fun timelineWith2000ItemsScrollsWithGlassAndSolidFallback() {
-        var glassEnabled by mutableStateOf(false)
+    fun timelineWith2000ItemsScrollsInSolidTintAndBlurModes() {
+        var glassMode by mutableStateOf(MomentoGlassMode.SOLID)
         var targetIndex by mutableStateOf(0)
 
         rule.setContent {
             MomentoTheme(ThemePreference.DARK) {
-                CompositionLocalProvider(LocalMomentoGlassEnabled provides glassEnabled) {
+                CompositionLocalProvider(
+                    LocalMomentoGlassState provides MomentoGlassState(glassMode, crossWindowBlur = false),
+                ) {
                     val backdrop = rememberMomentoBackdrop()
                     val gridState = rememberLazyGridState()
                     LaunchedEffect(targetIndex) {
                         gridState.scrollToItem(targetIndex)
                     }
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    Box(Modifier.fillMaxSize()) {
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(4),
                             state = gridState,
@@ -60,7 +67,8 @@ class TimelineGlassPerformanceInstrumentedTest {
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("perf-timeline-grid")
-                                .momentoBackdropSource(backdrop),
+                                .momentoBackdropSource(backdrop)
+                                .background(MaterialTheme.colorScheme.background),
                         ) {
                             items(2_000, key = { it }) { index ->
                                 val tone = ((index * 37) % 200) + 32
@@ -73,13 +81,21 @@ class TimelineGlassPerformanceInstrumentedTest {
                             }
                         }
                         CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
-                            FloatingTimelineHeader(
-                                label = "2026-11-07",
-                                choosePeriod = {},
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 12.dp),
-                            )
+                            MomentoGlassBar(modifier = Modifier.align(Alignment.TopStart)) {
+                                MomentoPageHeader(
+                                    title = "2026-11-07",
+                                    subtitle = "Timeline",
+                                    titleAction = MomentoPageTitleAction(
+                                        contentDescription = "Choose period",
+                                        icon = Icons.Default.CalendarMonth,
+                                        testTag = "timeline-date-control",
+                                        perform = {},
+                                    ),
+                                    modifier = Modifier,
+                                    leadingContent = null,
+                                    trailingContent = null,
+                                )
+                            }
                         }
                     }
                 }
@@ -88,9 +104,9 @@ class TimelineGlassPerformanceInstrumentedTest {
 
         val steps = listOf(0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 1990)
 
-        fun measureScroll(enableGlass: Boolean): Long {
+        fun measureScroll(mode: MomentoGlassMode): Long {
             rule.runOnUiThread {
-                glassEnabled = enableGlass
+                glassMode = mode
                 targetIndex = 0
             }
             rule.waitForIdle()
@@ -104,9 +120,18 @@ class TimelineGlassPerformanceInstrumentedTest {
             return elapsedMs
         }
 
-        val solidMs = measureScroll(enableGlass = false)
-        val glassMs = measureScroll(enableGlass = true)
-        println("MOMENTO_GLASS_PERF solidMs=$solidMs glassMs=$glassMs")
-        assertTrue("Expected glass scroll ($glassMs ms) to finish within bounded budget vs solid ($solidMs ms)", glassMs <= maxOf(solidMs * 4L, solidMs + 4_000L))
+        val solidMs = measureScroll(MomentoGlassMode.SOLID)
+        val tintMs = measureScroll(MomentoGlassMode.TINT)
+        val blurMs = measureScroll(MomentoGlassMode.BLUR)
+        println("MOMENTO_GLASS_PERF solidMs=$solidMs tintMs=$tintMs blurMs=$blurMs")
+        val budgetMs = maxOf(solidMs * 4L, solidMs + 4_000L)
+        assertTrue(
+            "Expected tint scroll ($tintMs ms) to finish within bounded budget ($budgetMs ms) vs solid ($solidMs ms)",
+            tintMs <= budgetMs,
+        )
+        assertTrue(
+            "Expected blur scroll ($blurMs ms) to finish within bounded budget ($budgetMs ms) vs solid ($solidMs ms)",
+            blurMs <= budgetMs,
+        )
     }
 }

@@ -446,9 +446,12 @@ the material class names.
 - Popovers and menus (filters, sort, choice buttons): `.glass-thick`, `radius-md`, 44 px rows
   with hairline separators, and a check mark on the current choice (branding: "dropdowns mark the
   current choice").
-- Android: `ModalBottomSheet` and `AlertDialog` get `containerColor = glassContainer` when glass
-  is enabled. Sheets do not use a real backdrop blur; they use the thick-alpha fill. The scrim
-  already dims the content behind them, so a blur is not worth its cost there.
+- Android: `MomentoAlertDialog`, `MomentoModalBottomSheet`, and `MomentoDropdownMenu`
+  (`MomentoDialogs.kt`) use the thick material (`glassThickContainer` 0.86/0.84 with
+  `FLAG_BLUR_BEHIND` at 40 dp when cross-window blur is enabled, `tintThickContainer`
+  0.90/0.88 over the modal scrim otherwise, and `container` 0.98/0.97 in `SOLID` mode).
+  Menus use the thick tint/solid fill because popups have no blur-behind. See
+  [android_glass_plan.md](android_glass_plan.md).
 - iOS: native `.sheet` with `presentationBackground` left at the system default. Do not override
   it with a material.
 
@@ -494,7 +497,7 @@ green, the 56 dp Android controls, and the selection mark.
 
 | Screen | Web | Android | iOS |
 |---|---|---|---|
-| **Login** | `Login.tsx`: the right panel holds the form, centered at 360 px, with no card. Brand mark at 64 px, then the `large-title` "Momento", then a `callout` subtitle. Inputs are 44 px `tinted` `radius-md`. Submit is a full-width `filled` Button. Remove the uppercase labels and use `footnote` 600 labels. The left panel keeps its artwork on `bg-muted`. No glass. | Same hierarchy with the typography tokens. No glass. | No change beyond the text styles. |
+| **Login** | `Login.tsx`: the right panel holds the form, centered at 360 px, with no card. Brand mark at 64 px, then the `large-title` "Momento", then a `callout` subtitle. Inputs are 44 px `tinted` `radius-md`. Submit is a full-width `filled` Button. Remove the uppercase labels and use `footnote` 600 labels. The left panel keeps its artwork on `bg-muted`. No glass. | Thick glass card (`MomentoGlassSurface`, `THICK`) over decorative brand artwork (`momentoArtworkKnockoutWhite`); see [android_glass_plan.md](android_glass_plan.md). | No change beyond the text styles. |
 | **Timeline** | `Timeline.tsx` / `TimelineView.tsx` / `DateHeader.tsx`: the page header scrolls with the content. `DateHeader` becomes the single sticky `.glass-chrome` strip (`z-sticky`, 56 px, `title3` date, `footnote` count in `glass-secondary`, no pill, `hairline-b`), full bleed over the grid. The search, filters, and Select controls sit in the page header. The "Updating timeline" chip becomes a glass capsule. The scrubber label becomes a `filled` capsule with `caption` tabular text and the track becomes a hairline. Remove the radial dot pattern from `Layout.tsx`. | `TimelineScreen.kt` / `ShellOverlay.kt`: the date, Select, menu, period, and search controls become glass (56 dp is kept). Grid gap 2 dp. | Already glass. Replace the tile badge material (§5.1) and group the toolbar capsules in a `GlassEffectContainer`. |
 | **Albums** | `AlbumList.tsx`: a grid of `CollectionCard`s. "New album" is a `filled` Button in the header. `AlbumView.tsx`: a grid of `MediaTile`s with drag ordering kept, header with back as a `plain` icon, `title` name, `footnote` count, and the `SelectionBar`. | `AlbumsScreen.kt`: `MomentoCollectionCard` and the glass dock. | `CollectionsView.swift`: keep `.glass`. Use the text styles. |
 | **Places** | `Places.tsx`: `CollectionCard aspect="landscape"`, count at the bottom right (branding). The detail view reuses `MediaTile`. Pagination status uses `footnote` in `muted-foreground`. | `PlacesScreen.kt`: the card keeps the two-line region wrap. | Text styles only. |
@@ -550,14 +553,19 @@ green, the 56 dp Android controls, and the selection mark.
     surface-sized `GraphicsLayer` with `renderEffect = BlurEffect(24.dp.toPx(), 24.dp.toPx(),
     TileMode.Clamp)`. It draws that layer, then the `glassContainer` fill, then the outline. The
     blur cost scales with the area of the chrome, not the area of the screen.
-  - When glass is disabled (§8) or `backdrop == null`, the surface renders exactly as
-    `FloatingSurface` does today. This is also the path for sheets and dialogs (§5.9).
+  - When `LocalMomentoGlassState` resolves to `TINT` (below API 31, power-save on, or
+    `backdrop == null`), surfaces use visibly translucent tint fills (`tintContainer` 0.80/0.78
+    for chrome, `tintThickContainer` 0.90/0.88 for thick) with top/bottom edge scrims on photo
+    pages. `SOLID` (`container` 0.98/0.97) is used only when reduce transparency is enabled.
+    In `BLUR` mode, `MomentoGlassSurface` chains a 1.8× saturation `ColorMatrixColorFilter`
+    with a padded `RenderEffect` blur; nested glass surfaces render plain (`ProvideMomentoGlassContent`).
+    See [android_glass_plan.md](android_glass_plan.md).
 - Do not use `Modifier.blur` on content, `RenderScript`, or `Haze` and other third-party blur
   libraries. Do not make a blurred copy of each thumbnail bitmap. Coil loads stay as they are.
-- Performance gate: on the emulator, scroll a timeline with 2000 or more items using the
-  `instrumented-test` target. There must be no jank regression compared with the glass-disabled
-  path. If the gate fails, glass stays enabled for the static chrome (viewer and docks) and the
-  timeline header uses the solid fallback. Report this in the phase result.
+- Performance budget: on the emulator, `TimelineGlassPerformanceInstrumentedTest` scrolls a
+  2,000-item timeline in `SOLID`, `TINT`, and `BLUR` modes through `instrumented-test` and
+  asserts that `TINT` and `BLUR` stay within a bounded budget relative to `SOLID` (no runtime
+  gate turns glass off). See [android_glass_plan.md](android_glass_plan.md).
 - All builds and tests go through `./build_android_client.sh verify` and `instrumented-test`. Do
   not run host Gradle. Update `tests/android/.../designsystem/MomentoThemeTest.kt`,
   `MomentoChromeTest.kt`, and `AndroidVisualQaMatrixTest.kt` for the new typography and the glass
@@ -585,11 +593,11 @@ green, the 56 dp Android controls, and the selection mark.
 
 | Signal | Web | Android | iOS |
 |---|---|---|---|
-| Reduce transparency | `@media (prefers-reduced-transparency: reduce)`: `.glass-*` get `backdrop-filter: none` and the `--glass-solid-alpha` fill. | No system setting exists. Glass is disabled when `Build.VERSION.SDK_INT < 31` (no `RenderEffect`), `PowerManager.isPowerSaveMode`, or "Remove animations" is on (`Settings.Global.ANIMATOR_DURATION_SCALE == 0`, the nearest accessibility signal). Expose the result as `LocalMomentoGlassEnabled`. No new Settings row. | Native glass and materials follow `accessibilityReduceTransparency` automatically. |
+| Reduce transparency | `@media (prefers-reduced-transparency: reduce)`: `.glass-*` get `backdrop-filter: none` and the `--glass-solid-alpha` fill. | Three modes via `LocalMomentoGlassState`: `BLUR` on API 31+ with power-save off and reduce transparency off; `TINT` below API 31 or in `PowerManager.isPowerSaveMode` (visibly translucent tint plus edge scrims); `SOLID` when Samsung `accessibility_reduce_transparency == 1`. `ANIMATOR_DURATION_SCALE` is not an input. No new Settings row. See [android_glass_plan.md](android_glass_plan.md). | Native glass and materials follow `accessibilityReduceTransparency` automatically. |
 | Increased contrast | `@media (prefers-contrast: more)`: solid fill, `--glass-edge-alpha` 0.35, `--separator-alpha` 0.30. `glass-secondary` uses the `glass-foreground` value. | Follow the system font scale. The fallback edge is already visible. | Native. |
 | Forced colors | `@media (forced-colors: active)`: no blur and no shadows, `border: 1px solid CanvasText` on glass. | – | – |
-| No backdrop support | `@supports` default path (solid). | API below 31 path. | – |
-| Reduce motion | `@media (prefers-reduced-motion: reduce)`: no scale or translate, crossfades only, `.press` changes opacity only. The existing `motion-reduce:` utilities stay. | Compose animations follow the animator scale. The dock and sheet entry use a fade only when the scale is 0. | `accessibilityReduceMotion` on the custom transitions. System transitions are already handled. |
+| No backdrop support | `@supports` default path (solid). | API below 31 path (`TINT`). | – |
+| Reduce motion | `@media (prefers-reduced-motion: reduce)`: no scale or translate, crossfades only, `.press` changes opacity only. The existing `motion-reduce:` utilities stay. | Compose animations follow the system animator scale; static glass (`BLUR`/`TINT`) stays active when animations are reduced or off. See [android_glass_plan.md](android_glass_plan.md). | `accessibilityReduceMotion` on the custom transitions. System transitions are already handled. |
 
 Additional rules:
 

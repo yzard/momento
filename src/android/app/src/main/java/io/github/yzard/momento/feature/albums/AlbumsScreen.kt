@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,10 +62,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoActionChip
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.navigation.LibraryChange
@@ -126,6 +125,7 @@ fun AlbumsScreen(
     MomentoPageScaffold(
         title = "Albums",
         subtitle = null,
+        titleAction = null,
         backContentDescription = null,
         onBack = null,
         trailingContent = {
@@ -197,35 +197,30 @@ fun AlbumsScreen(
         )
     }
     albumPendingDeletion?.let { album ->
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!working) albumPendingDeletion = null },
-            title = { Text("Delete ${album.name}?") },
+            title = "Delete ${album.name}?",
             text = { Text("Media remains in your library.") },
-            confirmButton = {
-                TextButton(
-                    enabled = !working,
-                    onClick = {
-                        scope.launch {
-                            if (working) return@launch
-                            working = true
-                            val deleted = executeAlbumOperation { repository.deleteAlbum(album.id) }
-                            if (deleted) {
-                                albumPendingDeletion = null
-                                loadAlbums()
-                            } else {
-                                error = "Could not delete album"
-                            }
-                            working = false
-                        }
-                    },
-                ) { Text("Delete") }
+            confirmLabel = "Delete",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = {
+                scope.launch {
+                    if (working) return@launch
+                    working = true
+                    val deleted = executeAlbumOperation { repository.deleteAlbum(album.id) }
+                    if (deleted) {
+                        albumPendingDeletion = null
+                        loadAlbums()
+                    } else {
+                        error = "Could not delete album"
+                    }
+                    working = false
+                }
             },
-            dismissButton = {
-                TextButton(
-                    enabled = !working,
-                    onClick = { albumPendingDeletion = null },
-                ) { Text("Cancel") }
-            },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { albumPendingDeletion = null },
         )
     }
 }
@@ -381,56 +376,51 @@ internal fun AlbumDetailScreen(
         )
     }
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete album?") },
+        MomentoAlertDialog(
+            onDismissRequest = { if (!working) deleting = false },
+            title = "Delete album?",
             text = { Text("Media remains in your library.") },
-            confirmButton = {
-                TextButton(
-                    enabled = !working,
-                    onClick = {
-                        scope.launch {
-                            if (working) return@launch
-                            working = true
-                            val deleted = executeAlbumOperation { repository.deleteAlbum(albumId) }
-                            if (deleted) {
-                                deleting = false
-                                close()
-                            } else {
-                                error = "Could not delete album"
-                            }
-                            working = false
-                        }
-                    },
-                ) { Text("Delete") }
+            confirmLabel = "Delete",
+            confirmDestructive = true,
+            confirmEnabled = !working,
+            confirm = {
+                scope.launch {
+                    if (working) return@launch
+                    working = true
+                    val deleted = executeAlbumOperation { repository.deleteAlbum(albumId) }
+                    if (deleted) {
+                        deleting = false
+                        close()
+                    } else {
+                        error = "Could not delete album"
+                    }
+                    working = false
+                }
             },
-            dismissButton = { TextButton({ deleting = false }, enabled = !working) { Text("Cancel") } },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { deleting = false },
         )
     }
     if (removingSelected) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { if (!working) removingSelected = false },
-            title = { Text("Remove ${selectedIds.size} media?") },
+            title = "Remove ${selectedIds.size} media?",
             text = { Text("The selected media remains in your library.") },
-            confirmButton = {
-                TextButton(
-                    enabled = !working && selectedIds.isNotEmpty(),
-                    onClick = {
-                        scope.launch {
-                            val removed = runMutation("Could not remove media") {
-                                repository.removeAlbumMedia(albumId, selectedIds.toList())
-                            }
-                            if (removed) removingSelected = false
-                        }
-                    },
-                ) { Text("Remove") }
+            confirmLabel = "Remove",
+            confirmDestructive = false,
+            confirmEnabled = !working && selectedIds.isNotEmpty(),
+            confirm = {
+                scope.launch {
+                    val removed = runMutation("Could not remove media") {
+                        repository.removeAlbumMedia(albumId, selectedIds.toList())
+                    }
+                    if (removed) removingSelected = false
+                }
             },
-            dismissButton = {
-                TextButton(
-                    enabled = !working,
-                    onClick = { removingSelected = false },
-                ) { Text("Cancel") }
-            },
+            dismissLabel = "Cancel",
+            dismissEnabled = !working,
+            dismiss = { removingSelected = false },
         )
     }
 }
@@ -713,18 +703,22 @@ private fun AlbumEditorDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var description by remember { mutableStateOf(initialDescription) }
-    AlertDialog(
+    MomentoAlertDialog(
         onDismissRequest = { if (!working) dismiss() },
-        containerColor = momentoDialogContainerColor(),
-        title = { Text(if (initialName.isEmpty()) "New album" else "Edit album") },
+        title = if (initialName.isEmpty()) "New album" else "Edit album",
         text = {
             Column {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") })
                 OutlinedTextField(description, { description = it }, label = { Text("Description") })
             }
         },
-        confirmButton = { TextButton({ if (name.isNotBlank()) save(name.trim(), description.ifBlank { null }) }, enabled = name.isNotBlank() && !working) { Text(confirmLabel) } },
-        dismissButton = { TextButton(dismiss, enabled = !working) { Text("Cancel") } },
+        confirmLabel = confirmLabel,
+        confirmDestructive = false,
+        confirmEnabled = name.isNotBlank() && !working,
+        confirm = { if (name.isNotBlank()) save(name.trim(), description.ifBlank { null }) },
+        dismissLabel = "Cancel",
+        dismissEnabled = !working,
+        dismiss = dismiss,
     )
 }
 

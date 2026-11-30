@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
@@ -18,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.core.data.AccountRepository
 import io.github.yzard.momento.core.model.User
 import io.github.yzard.momento.feature.auth.PasswordChangeFields
@@ -61,19 +61,20 @@ internal fun AccountSettingsSection(
 
     if (passwordDialog) PasswordDialog(repository) { passwordDialog = false }
     if (logoutDialog) {
-        AlertDialog(
+        MomentoAlertDialog(
             onDismissRequest = { logoutDialog = false },
-            title = { Text("Sign out?") },
+            title = "Sign out?",
             text = { Text("Are you sure you want to sign out?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        logoutDialog = false
-                        logout()
-                    },
-                ) { Text("Sign out") }
+            confirmLabel = "Sign out",
+            confirmDestructive = false,
+            confirmEnabled = true,
+            confirm = {
+                logoutDialog = false
+                logout()
             },
-            dismissButton = { TextButton(onClick = { logoutDialog = false }) { Text("Cancel") } },
+            dismissLabel = "Cancel",
+            dismissEnabled = true,
+            dismiss = { logoutDialog = false },
         )
     }
 }
@@ -88,9 +89,9 @@ private fun PasswordDialog(repository: AccountRepository, dismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text("Change password") },
+    MomentoAlertDialog(
+        onDismissRequest = { if (!submitting) dismiss() },
+        title = "Change password",
         text = {
             PasswordChangeFields(
                 currentPassword = currentPassword,
@@ -104,33 +105,33 @@ private fun PasswordDialog(repository: AccountRepository, dismiss: () -> Unit) {
                 modifier = Modifier,
             )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (submitting) return@TextButton
-                    val validation = validateNewPassword(newPassword, confirmation)
-                    if (validation != null) {
-                        error = validation
-                        return@TextButton
-                    }
-                    scope.launch {
-                        submitting = true
-                        try {
-                            repository.changePassword(currentPassword, newPassword)
-                            context.getSystemService(AutofillManager::class.java)?.commit()
-                            dismiss()
-                        } catch (_: HttpException) {
-                            error = "Could not change password"
-                        } catch (_: IOException) {
-                            error = "Could not reach the server"
-                        } finally {
-                            submitting = false
-                        }
-                    }
-                },
-                enabled = !submitting,
-            ) { Text(if (submitting) "Saving" else "Save") }
+        confirmLabel = if (submitting) "Saving" else "Save",
+        confirmDestructive = false,
+        confirmEnabled = !submitting,
+        confirm = {
+            if (submitting) return@MomentoAlertDialog
+            val validation = validateNewPassword(newPassword, confirmation)
+            if (validation != null) {
+                error = validation
+                return@MomentoAlertDialog
+            }
+            scope.launch {
+                submitting = true
+                try {
+                    repository.changePassword(currentPassword, newPassword)
+                    context.getSystemService(AutofillManager::class.java)?.commit()
+                    dismiss()
+                } catch (_: HttpException) {
+                    error = "Could not change password"
+                } catch (_: IOException) {
+                    error = "Could not reach the server"
+                } finally {
+                    submitting = false
+                }
+            }
         },
-        dismissButton = { TextButton(dismiss, enabled = !submitting) { Text("Cancel") } },
+        dismissLabel = "Cancel",
+        dismissEnabled = !submitting,
+        dismiss = dismiss,
     )
 }

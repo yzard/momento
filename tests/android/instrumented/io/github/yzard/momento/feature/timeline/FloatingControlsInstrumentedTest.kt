@@ -2,10 +2,15 @@ package io.github.yzard.momento.feature.timeline
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import io.github.yzard.momento.app.designsystem.MomentoGlassBar
+import io.github.yzard.momento.app.designsystem.MomentoPageHeader
+import io.github.yzard.momento.app.designsystem.MomentoPageTitleAction
 import io.github.yzard.momento.app.designsystem.MomentoTheme
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlHeight
 import io.github.yzard.momento.app.navigation.Destination
@@ -21,8 +26,23 @@ class FloatingControlsInstrumentedTest {
         rule.setContent {
             MomentoTheme(ThemePreference.LIGHT) {
                 Box(Modifier.fillMaxSize()) {
-                    FloatingTimelineHeader("2026-11-07", {}, Modifier.align(Alignment.TopCenter))
-                    TimelineSelectionControl(false, {}, {}, Modifier.align(Alignment.TopEnd))
+                    MomentoGlassBar(modifier = Modifier.align(Alignment.TopStart)) {
+                        MomentoPageHeader(
+                            title = "2026-11-07",
+                            subtitle = "Timeline",
+                            titleAction = MomentoPageTitleAction(
+                                contentDescription = "Choose period",
+                                icon = Icons.Default.CalendarMonth,
+                                testTag = "timeline-date-control",
+                                perform = {},
+                            ),
+                            modifier = Modifier,
+                            leadingContent = null,
+                            trailingContent = {
+                                TimelineSelectionControl(false, {}, {}, Modifier)
+                            },
+                        )
+                    }
                     ShellOverlay(Destination.TIMELINE, TimelinePeriod.DAY, "", {}, {}, {})
                 }
             }
