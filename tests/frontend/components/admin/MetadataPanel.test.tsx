@@ -1,4 +1,5 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +15,17 @@ vi.mock('../../../../src/frontend/api/metadata', () => ({
 }))
 
 import MetadataPanel from '../../../../src/frontend/components/admin/MetadataPanel'
+
+function renderMetadataPanel() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MetadataPanel />
+    </QueryClientProvider>
+  )
+}
 
 describe('MetadataPanel', () => {
   beforeEach(() => {
@@ -36,14 +48,14 @@ describe('MetadataPanel', () => {
   afterEach(cleanup)
 
   it('shows rollback waiting separately without subtracting it from queued work', async () => {
-    render(<MetadataPanel />)
+    renderMetadataPanel()
     const label = await screen.findByText('Waiting for Journal rollback (queued)')
     expect(await within(label.parentElement!).findByText('1')).toBeTruthy()
     expect(within(screen.getByText('Queued').parentElement!).getByText('2')).toBeTruthy()
   })
 
   it('generates metadata and shows status metrics', async () => {
-    render(<MetadataPanel />)
+    renderMetadataPanel()
 
     const generateButton = await screen.findByRole('button', {
       name: 'Generate',
@@ -70,14 +82,14 @@ describe('MetadataPanel', () => {
       failedJobs: 1,
       errors: ['thumbnail generation failed'],
     })
-    render(<MetadataPanel />)
+    renderMetadataPanel()
 
     const cleanButton = await screen.findByRole('button', { name: 'Clean Data' })
     const failureLog = screen.getByLabelText('Metadata failure log') as HTMLTextAreaElement
     expect(
       cleanButton.compareDocumentPosition(failureLog) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
-    expect(failureLog.value).toBe('thumbnail generation failed')
+    await waitFor(() => expect(failureLog.value).toBe('thumbnail generation failed'))
     await userEvent.click(cleanButton)
     expect(mocks.clean).not.toHaveBeenCalled()
     await userEvent.click(
@@ -96,7 +108,7 @@ describe('MetadataPanel', () => {
       failedJobs: 0,
       errors: [],
     })
-    render(<MetadataPanel />)
+    renderMetadataPanel()
 
     const cancelButton = await screen.findByRole('button', { name: 'Cancel' })
     expect((screen.getByRole('button', { name: 'Clean Data' }) as HTMLButtonElement).disabled).toBe(
@@ -118,7 +130,7 @@ describe('MetadataPanel', () => {
       failedJobs: 0,
       errors: [],
     })
-    render(<MetadataPanel />)
+    renderMetadataPanel()
 
     const cancellingButton = await screen.findByRole('button', { name: 'Cancelling…' })
     const cleanButton = screen.getByRole('button', { name: 'Clean Data' })
@@ -128,7 +140,7 @@ describe('MetadataPanel', () => {
 
   it('shows an action error', async () => {
     mocks.generate.mockRejectedValue(new Error('unavailable'))
-    render(<MetadataPanel />)
+    renderMetadataPanel()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Generate' }))
 

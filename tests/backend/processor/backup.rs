@@ -540,3 +540,125 @@ async fn run_queued_backup(corrupt: bool) {
     std::fs::remove_file(imported_path).expect("remove imported original");
     std::fs::remove_file(metadata_path).expect("remove imported metadata");
 }
+
+#[test]
+fn backup_processing_error_classification_only_fails_terminal_errors() {
+    use momento_api::error::AppError;
+    use momento_api::executor::{ExecutorError, ExecutorErrorKind};
+    use momento_api::processor::backup::{
+        classify_backup_processing_error, BackupProcessingFailureClass,
+    };
+
+    // Terminal errors: hash mismatch / validation / bad request / unprocessable / payload too large
+    for error in [
+        AppError::Validation("staged backup no longer matches the Android original".to_string()),
+        AppError::BadRequest("invalid stored sourceModifiedAt".to_string()),
+        AppError::UnprocessableEntity("corrupt image".to_string()),
+        AppError::PayloadTooLarge("oversized".to_string()),
+    ] {
+        assert_eq!(
+            classify_backup_processing_error(&error),
+            BackupProcessingFailureClass::Fail,
+            "expected terminal Fail for {error}"
+        );
+    }
+
+    // Transient errors: shutdown, overloaded, busy, timeout, I/O, import conflict, internal
+    for error in [
+        AppError::Unavailable("scheduler is shutting down".to_string()),
+        AppError::ExecutorUnavailable(ExecutorError {
+            kind: ExecutorErrorKind::ShuttingDown,
+            operation: "sqlite",
+            detail: "shutting down".to_string(),
+        }),
+        AppError::ExecutorUnavailable(ExecutorError {
+            kind: ExecutorErrorKind::Overloaded,
+            operation: "sqlite",
+            detail: "overloaded".to_string(),
+        }),
+        AppError::DatabaseBusy,
+        AppError::DatabaseTimeout("busy timeout".to_string()),
+        AppError::Io(std::io::Error::other("transient disk glitch")),
+        AppError::Conflict("matching media is still importing".to_string()),
+        AppError::Internal("temporary io failure".to_string()),
+    ] {
+        assert_eq!(
+            classify_backup_processing_error(&error),
+            BackupProcessingFailureClass::Requeue,
+            "expected transient Requeue for {error}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn maintain_backup_sessions_resets_only_stale_writing_rows() {
+    let pool = create_test_db();
+    let user_id = create_test_user(&pool, "backup-stale", "backup-stale@example.com");
+    let (executors, _dir) = test_executor_handles_with_data_directory(pool.clone());
+    let conn = pool.get().expect("conn");
+    conn.execute(
+        queries::backup::UPSERT_DEVICE,
+        rusqlite::params![user_id, "dev1", "Device 1"],
+    )
+    .expect("device");
+
+    for (idx, upload_id) in [(1, "stale_writing"), (2, "fresh_writing")] {
+        conn.execute(
+            queries::backup::INSERT_ASSET,
+            rusqlite::params![
+                user_id,
+                "dev1",
+                format!("asset_{idx}"),
+                format!("op_{idx}"),
+                format!("photo_{idx}.jpg"),
+                "image/jpeg",
+                10_i64,
+                "2024-01-02T03:04:05Z",
+                format!("staging/{upload_id}.part"),
+            ],
+        )
+        .expect("asset");
+        let asset_id = conn.last_insert_rowid();
+        conn.execute(
+            queries::backup::INSERT_SESSION,
+            rusqlite::params![upload_id, asset_id, user_id, 10_i64, "+24 hours"],
+        )
+        .expect("session");
+        conn.execute(
+            "UPDATE backup_upload_sessions SET status = 'writing' WHERE upload_id = ?",
+            [upload_id],
+        )
+        .expect("mark writing");
+    }
+    conn.execute(
+        "UPDATE backup_upload_sessions SET updated_at = datetime('now', '-11 minutes') WHERE upload_id = 'stale_writing'",
+        [],
+    )
+    .expect("backdate stale writing");
+    drop(conn);
+
+    let maintenance = executors
+        .sqlite
+        .maintain_backup_sessions_durable()
+        .await
+        .expect("maintain sessions");
+    assert!(maintenance.next_expiration_seconds.is_some());
+
+    let conn = pool.get().expect("conn");
+    let stale_status: String = conn
+        .query_row(
+            "SELECT status FROM backup_upload_sessions WHERE upload_id = 'stale_writing'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("stale status");
+    let fresh_status: String = conn
+        .query_row(
+            "SELECT status FROM backup_upload_sessions WHERE upload_id = 'fresh_writing'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("fresh status");
+    assert_eq!(stale_status, "uploading");
+    assert_eq!(fresh_status, "writing");
+}

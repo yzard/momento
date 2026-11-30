@@ -65,15 +65,16 @@ async fn prepare_admin_password_reset_preserves_account_and_deletes_refresh_toke
         .expect("prepare reset");
 
     let connection = pool.get().expect("database");
-    let (saved_hash, must_change_password): (String, i32) = connection
+    let (saved_hash, must_change_password, auth_version): (String, i32, i64) = connection
         .query_row(
-            "SELECT hashed_password, must_change_password FROM users WHERE id = ?1",
+            "SELECT hashed_password, must_change_password, auth_version FROM users WHERE id = ?1",
             [admin_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .expect("admin state");
     assert_eq!(saved_hash, original_hash);
     assert_eq!(must_change_password, 0);
+    assert_eq!(auth_version, 1);
     let token_count: i64 = connection
         .query_row(
             "SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ?1",

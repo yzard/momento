@@ -25,6 +25,7 @@ use crate::processor::metadata::supplemental_metadata_candidates;
 use crate::runtime::{DurableAdmission, DurableSourceId, SchedulerAdmissionKind};
 
 const IMPORT_DATABASE_RETRY_DELAY: Duration = Duration::from_secs(1);
+const DEFERRED_IMPORT_WARN_INTERVAL: u32 = 10;
 
 #[derive(Debug, Clone)]
 pub(crate) struct ExistingMedia {
@@ -835,12 +836,21 @@ pub async fn import_staged_file_to_completion(
         &admission,
     )
     .await;
+    let mut deferred_retries: u32 = 0;
     loop {
         match attempt {
             Ok(ImportStagedFileOutcome::Completed(media_id)) => return Ok(media_id),
             Ok(ImportStagedFileOutcome::Deferred(prepared)) => {
+                deferred_retries = deferred_retries.saturating_add(1);
+                if deferred_retries.is_multiple_of(DEFERRED_IMPORT_WARN_INTERVAL) {
+                    warn!(
+                        path = %source_label,
+                        attempts = deferred_retries,
+                        "Duplicate import is still waiting for an active content-hash claim"
+                    );
+                }
                 drop(admission);
-                tokio::task::yield_now().await;
+                tokio::time::sleep(IMPORT_DATABASE_RETRY_DELAY).await;
                 admission = scheduler
                     .acquire_durable(
                         durable_source,

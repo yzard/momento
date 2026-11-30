@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import TimelineView from '../components/timeline/TimelineView'
@@ -37,8 +37,11 @@ function useTimelineSearch() {
   const searchParameter = searchParams.get('search') ?? ''
   const [searchInput, setSearchInput] = useState(searchParameter)
   const [search, setSearch] = useState(searchParameter)
+  const lastSyncedParameterRef = useRef(searchParameter)
 
   useEffect(() => {
+    if (searchParameter === lastSyncedParameterRef.current) return
+    lastSyncedParameterRef.current = searchParameter
     setSearchInput(searchParameter)
     setSearch(searchParameter)
   }, [searchParameter])
@@ -46,9 +49,11 @@ function useTimelineSearch() {
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       const normalizedSearch = searchInput.trim()
+      lastSyncedParameterRef.current = normalizedSearch
       setSearch(normalizedSearch)
       setSearchParams(
         (currentParams) => {
+          if ((currentParams.get('search') ?? '') === normalizedSearch) return currentParams
           const nextParams = new URLSearchParams(currentParams)
           if (normalizedSearch) nextParams.set('search', normalizedSearch)
           else nextParams.delete('search')

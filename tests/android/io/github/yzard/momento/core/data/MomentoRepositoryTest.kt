@@ -1,8 +1,11 @@
 package io.github.yzard.momento.core.data
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class MomentoRepositoryTest {
     @Test fun createsUnfilteredDailyTimelineRequest() {
@@ -39,5 +42,14 @@ class MomentoRepositoryTest {
         assertNull(pagedListRequest(null).cursor)
         assertEquals("next-page", pagedListRequest("next-page").cursor)
         assertEquals(100, pagedListRequest("next-page").limit)
+    }
+
+    @Test fun bestEffortLogoutSwallowsNetworkErrorsAndStillClearsLocalState() = runBlocking {
+        var cleared = false
+        runBestEffortLogout(
+            remoteLogout = { throw IOException("offline") },
+            clearLocalState = { cleared = true },
+        )
+        assertTrue(cleared)
     }
 }

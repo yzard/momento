@@ -276,3 +276,122 @@ async fn album_list_selects_four_highest_aesthetic_thumbnails_and_treats_missing
         json!([highest, middle, lowest_positive, missing_first]),
     );
 }
+
+#[tokio::test]
+async fn album_list_and_get_filter_by_viewer_media_access_and_allow_level_one_reads() {
+    let (app, pool) = create_test_app();
+    let owner_id = create_test_user(&pool, "multi-owner", "multi-owner@example.com");
+    let viewer_id = create_test_user(&pool, "multi-viewer", "multi-viewer@example.com");
+    let coeditor_id = create_test_user(&pool, "multi-coeditor", "multi-coeditor@example.com");
+
+    let shared_visible = create_test_media(&pool, "shared-visible.jpg");
+    let viewer_trashed = create_test_media(&pool, "viewer-trashed.jpg");
+    let owner_only = create_test_media(&pool, "owner-only.jpg");
+    let coeditor_only = create_test_media(&pool, "coeditor-only.jpg");
+
+    grant_media_access(&pool, shared_visible, owner_id);
+    grant_media_access(&pool, viewer_trashed, owner_id);
+    grant_media_access(&pool, owner_only, owner_id);
+    grant_media_access(&pool, coeditor_only, coeditor_id);
+
+    {
+        let conn = pool.get().expect("conn");
+        conn.execute(
+            "INSERT INTO media_access (media_id, user_id, access_level) VALUES (?, ?, 1), (?, ?, 1)",
+            rusqlite::params![shared_visible, viewer_id, viewer_trashed, viewer_id],
+        )
+        .expect("viewer media access");
+        conn.execute(
+            "UPDATE media_access SET deleted_at = datetime('now') WHERE media_id = ? AND user_id = ?",
+            rusqlite::params![viewer_trashed, viewer_id],
+        )
+        .expect("trash for viewer");
+        conn.execute(
+            "INSERT INTO albums (id, user_id, name) VALUES (801, ?, 'Shared Album')",
+            [owner_id],
+        )
+        .expect("album");
+        conn.execute(
+            "INSERT INTO album_access (album_id, user_id, access_level) VALUES (801, ?, 2), (801, ?, 1), (801, ?, 2)",
+            rusqlite::params![owner_id, viewer_id, coeditor_id],
+        )
+        .expect("album access");
+        conn.execute(
+            "INSERT INTO album_media (album_id, media_id, position) VALUES (801, ?, 0), (801, ?, 1), (801, ?, 2), (801, ?, 3)",
+            rusqlite::params![shared_visible, viewer_trashed, owner_only, coeditor_only],
+        )
+        .expect("album media");
+    }
+
+    insert_aesthetic_score(&pool, coeditor_only, 0.99);
+    insert_aesthetic_score(&pool, owner_only, 0.8);
+    insert_aesthetic_score(&pool, viewer_trashed, 0.7);
+    insert_aesthetic_score(&pool, shared_visible, 0.5);
+
+    let server = TestServer::new(app).expect("server");
+    let owner_auth = format!("Bearer {}", access_token(owner_id));
+    let viewer_auth = format!("Bearer {}", access_token(viewer_id));
+
+    // Level-1 viewer can list and get the album, seeing only shared_visible.
+    let viewer_list = server
+        .post("/api/v1/album/list")
+        .add_header(AUTHORIZATION, viewer_auth.clone())
+        .await;
+    viewer_list.assert_status_ok();
+    let viewer_album = &viewer_list.json::<Value>()["albums"][0];
+    assert_eq!(viewer_album["id"], json!(801));
+    assert_eq!(viewer_album["mediaCount"], json!(1));
+    assert_eq!(viewer_album["thumbnailMediaIds"], json!([shared_visible]));
+
+    let viewer_detail = server
+        .post("/api/v1/album/get")
+        .add_header(AUTHORIZATION, viewer_auth.clone())
+        .json(&json!({ "albumId": 801 }))
+        .await;
+    viewer_detail.assert_status_ok();
+    let viewer_media_ids: Vec<i64> = viewer_detail.json::<Value>()["media"]
+        .as_array()
+        .expect("viewer media")
+        .iter()
+        .map(|item| item["id"].as_i64().expect("id"))
+        .collect();
+    assert_eq!(viewer_media_ids, vec![shared_visible]);
+
+    // Level-1 viewer still cannot mutate the album.
+    server
+        .post("/api/v1/album/update")
+        .add_header(AUTHORIZATION, viewer_auth)
+        .json(&json!({ "albumId": 801, "name": "Hijacked" }))
+        .await
+        .assert_status_not_found();
+
+    // Owner sees their three active items, not coeditor_only.
+    let owner_list = server
+        .post("/api/v1/album/list")
+        .add_header(AUTHORIZATION, owner_auth.clone())
+        .await;
+    owner_list.assert_status_ok();
+    let owner_album = &owner_list.json::<Value>()["albums"][0];
+    assert_eq!(owner_album["mediaCount"], json!(3));
+    assert_eq!(
+        owner_album["thumbnailMediaIds"],
+        json!([owner_only, viewer_trashed, shared_visible])
+    );
+
+    let owner_detail = server
+        .post("/api/v1/album/get")
+        .add_header(AUTHORIZATION, owner_auth)
+        .json(&json!({ "albumId": 801 }))
+        .await;
+    owner_detail.assert_status_ok();
+    let owner_media_ids: Vec<i64> = owner_detail.json::<Value>()["media"]
+        .as_array()
+        .expect("owner media")
+        .iter()
+        .map(|item| item["id"].as_i64().expect("id"))
+        .collect();
+    assert_eq!(
+        owner_media_ids,
+        vec![shared_visible, viewer_trashed, owner_only]
+    );
+}

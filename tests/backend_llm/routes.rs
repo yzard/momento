@@ -5,7 +5,7 @@ use crate::temporary::tempdir;
 use futures::{SinkExt, StreamExt};
 use llm_service::config::{Config, SchedulerConfig};
 use llm_service::provider::ServiceManager;
-use llm_service::routes::{router, AppState};
+use llm_service::routes::{router, AppState, DEFAULT_READ_IDLE_TIMEOUT};
 use llm_service::scheduler::{QueueInputDescriptor, QueueManifest, Scheduler};
 use llm_service::transport::ConnectionRegistry;
 use momento_common::llm::{
@@ -52,11 +52,26 @@ async fn start_server(
     queue_dir: &Path,
     scheduler_configuration: SchedulerConfig,
 ) -> (String, Arc<Scheduler>, JoinHandle<()>) {
+    start_server_with_idle_timeout(
+        queue_dir,
+        scheduler_configuration,
+        DEFAULT_READ_IDLE_TIMEOUT,
+    )
+    .await
+}
+
+async fn start_server_with_idle_timeout(
+    queue_dir: &Path,
+    scheduler_configuration: SchedulerConfig,
+    read_idle_timeout: std::time::Duration,
+) -> (String, Arc<Scheduler>, JoinHandle<()>) {
     let mut config = Config::default();
     config.server.api_key = "test-key".to_string();
     config.scheduler = scheduler_configuration;
     let config = Arc::new(config);
-    let manager = Arc::new(Mutex::new(ServiceManager::new(Arc::clone(&config))));
+    let service_manager = ServiceManager::new(Arc::clone(&config));
+    let active_provider = service_manager.active_provider_watcher();
+    let manager = Arc::new(Mutex::new(service_manager));
     let connections = Arc::new(ConnectionRegistry::default());
     let scheduler = Arc::new(
         Scheduler::new(
@@ -74,8 +89,10 @@ async fn start_server(
     let app = router(AppState {
         config,
         manager,
+        active_provider,
         scheduler: Arc::clone(&scheduler),
         connections,
+        read_idle_timeout,
     });
     let server = tokio::spawn(async move {
         axum::serve(listener, app).await.expect("test server");
@@ -522,4 +539,90 @@ async fn websocket_cancellation_is_scoped_to_the_authenticated_client() {
 
     socket.close(None).await.expect("close WebSocket");
     server.abort();
+}
+
+#[tokio::test]
+async fn idle_websocket_times_out_and_allows_client_reconnect() {
+    let directory = tempdir().expect("queue directory");
+    let (url, _scheduler, server) = start_server_with_idle_timeout(
+        directory.path(),
+        SchedulerConfig::default(),
+        std::time::Duration::from_millis(120),
+    )
+    .await;
+
+    let _silent_socket = connect(&url, "client-idle").await;
+
+    // Wait past the read-idle timeout so the server drops and unregisters the silent peer.
+    tokio::time::sleep(std::time::Duration::from_millis(260)).await;
+
+    // Reconnecting with the same client_id must succeed (no 409 Conflict).
+    let mut reconnected = connect(&url, "client-idle").await;
+    send_control(
+        &mut reconnected,
+        ClientControlMessage::CheckJobs {
+            request_id: "check-after-idle".into(),
+            job_ids: vec![],
+        },
+    )
+    .await;
+    assert_eq!(
+        receive_control(&mut reconnected).await,
+        ServiceControlMessage::JobsChecked {
+            request_id: "check-after-idle".into(),
+            missing_job_ids: vec![],
+        }
+    );
+
+    reconnected.close(None).await.expect("close WebSocket");
+    server.abort();
+}
+
+#[tokio::test]
+async fn health_and_ready_do_not_block_while_service_manager_lock_is_held() {
+    use tower::ServiceExt;
+
+    let directory = tempdir().expect("queue directory");
+    let mut config = Config::default();
+    config.server.api_key = "test-key".to_string();
+    let config = Arc::new(config);
+    let service_manager = ServiceManager::new(Arc::clone(&config));
+    let active_provider = service_manager.active_provider_watcher();
+    let manager = Arc::new(Mutex::new(service_manager));
+    let connections = Arc::new(ConnectionRegistry::default());
+    let scheduler = Arc::new(
+        Scheduler::new(
+            directory.path().to_path_buf(),
+            config.scheduler.clone(),
+            Arc::clone(&manager),
+            connections.clone(),
+        )
+        .expect("scheduler"),
+    );
+    let app = router(AppState {
+        config,
+        manager: Arc::clone(&manager),
+        active_provider,
+        scheduler,
+        connections,
+        read_idle_timeout: DEFAULT_READ_IDLE_TIMEOUT,
+    });
+
+    // Hold the manager mutex (simulating a slow model activation).
+    let _guard = manager.lock().await;
+
+    for path in ["/health", "/ready"] {
+        let request = axum::http::Request::builder()
+            .uri(path)
+            .body(axum::body::Body::empty())
+            .expect("request");
+        let response = tokio::time::timeout(
+            std::time::Duration::from_millis(200),
+            app.clone().oneshot(request),
+        )
+        .await
+        .expect("health/ready must not block on manager lock")
+        .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }

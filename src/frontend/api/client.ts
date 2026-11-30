@@ -50,9 +50,18 @@ function shouldRefreshSession(error: AxiosError, request: RetriableRequest): boo
 }
 
 function retryAfterCurrentRefresh(request: RetriableRequest): Promise<AxiosResponse> {
+  request._retry = true
   return new Promise((resolve, reject) => {
     failedQueue.push({ resolve, reject })
   }).then(() => apiClient(request))
+}
+
+async function withRefreshLock<T>(callback: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') {
+    return locks.request('momento-refresh', callback)
+  }
+  return callback()
 }
 
 async function refreshSessionAndRetry(request: RetriableRequest): Promise<AxiosResponse> {
@@ -60,8 +69,22 @@ async function refreshSessionAndRetry(request: RetriableRequest): Promise<AxiosR
   isRefreshing = true
 
   try {
-    await axios.post('/api/v1/user/session/refresh', null, { withCredentials: true })
+    let recoveredResponse: AxiosResponse | null = null
+    await withRefreshLock(async () => {
+      try {
+        await axios.post('/api/v1/user/session/refresh', null, { withCredentials: true })
+      } catch (refreshError) {
+        try {
+          recoveredResponse = await apiClient(request)
+        } catch {
+          throw refreshError
+        }
+      }
+    })
     processQueue(null)
+    if (recoveredResponse !== null) {
+      return recoveredResponse
+    }
     return apiClient(request)
   } catch (refreshError) {
     processQueue(refreshError as Error)

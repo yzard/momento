@@ -73,17 +73,14 @@ pub fn create_access_token(
     Ok(token)
 }
 
-pub fn create_refresh_token(
-    _user_id: i64,
-    config: &Config,
-) -> (String, String, chrono::DateTime<Utc>) {
+pub fn create_refresh_token(config: &Config) -> (String, String, chrono::DateTime<Utc>) {
     let raw_token: String = rand::thread_rng()
         .sample_iter(&rand::distributions::Alphanumeric)
         .take(43)
         .map(char::from)
         .collect();
 
-    let token_hash = hash_refresh_token(&raw_token);
+    let token_hash = sha256_hex(&raw_token);
     let expires_at = Utc::now() + Duration::days(config.security.refresh_token_expire_days);
 
     (raw_token, token_hash, expires_at)
@@ -146,7 +143,7 @@ pub fn create_share_session_token(
         .unwrap_or(configured_expiration);
     let claims = ShareSessionClaims {
         share_id,
-        share_token_hash: hash_token(share_token),
+        share_token_hash: sha256_hex(share_token),
         exp: expires_at.timestamp(),
         token_type: "share_session".to_string(),
     };
@@ -162,18 +159,8 @@ pub fn decode_share_session_token(token: &str, config: &Config) -> Option<ShareS
     Some(claims)
 }
 
-pub fn share_token_hash(token: &str) -> String {
-    hash_token(token)
-}
-
-pub fn hash_refresh_token(token: &str) -> String {
-    hash_token(token)
-}
-
-fn hash_token(token: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(token.as_bytes());
-    hex::encode(hasher.finalize())
+pub fn sha256_hex(token: &str) -> String {
+    format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 
 fn encode_signed_token<T: Serialize>(
@@ -208,15 +195,4 @@ fn derive_signing_key(config: &Config, context: &str) -> [u8; 32] {
     hasher.update([0]);
     hasher.update(config.security.secret_key.as_bytes());
     hasher.finalize().into()
-}
-
-// Add hex encoding dependency
-mod hex {
-    pub fn encode(bytes: impl AsRef<[u8]>) -> String {
-        bytes
-            .as_ref()
-            .iter()
-            .map(|b| format!("{:02x}", b))
-            .collect()
-    }
 }

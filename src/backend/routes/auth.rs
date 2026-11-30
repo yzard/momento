@@ -11,7 +11,7 @@ use std::net::SocketAddr;
 use crate::auth::{
     clear_access_token_cookie, clear_refresh_token_cookie, create_access_token,
     create_access_token_cookie, create_refresh_token, create_refresh_token_cookie,
-    hash_refresh_token, refresh_token_cookie, AppState, CurrentUser, TEMPORARY_ADMIN_PASSWORD,
+    refresh_token_cookie, sha256_hex, AppState, CurrentUser, TEMPORARY_ADMIN_PASSWORD,
     TEMPORARY_ADMIN_USERNAME,
 };
 use crate::database::operations::{
@@ -142,7 +142,7 @@ async fn authenticate(
             .as_ref()
             .map(|(_, reset_id)| reset_id.as_str()),
     )?;
-    let (raw_refresh, token_hash, expires_at) = create_refresh_token(user.id, &config);
+    let (raw_refresh, token_hash, expires_at) = create_refresh_token(&config);
 
     if !temporary_admin_login {
         state
@@ -180,10 +180,10 @@ async fn refresh_browser_session(
 }
 
 async fn rotate_refresh_token(state: &AppState, refresh_token: &str) -> AppResult<TokenResponse> {
-    let token_hash = hash_refresh_token(refresh_token);
+    let token_hash = sha256_hex(refresh_token);
     let now = chrono::Utc::now().to_rfc3339();
     let config = state.config.current();
-    let (raw_refresh, new_token_hash, expires_at) = create_refresh_token(0, &config);
+    let (raw_refresh, new_token_hash, expires_at) = create_refresh_token(&config);
     let token_row = state
         .executors
         .sqlite
@@ -244,7 +244,7 @@ async fn delete_browser_session(
 }
 
 async fn revoke_refresh_token(state: &AppState, refresh_token: &str) -> AppResult<()> {
-    let token_hash = hash_refresh_token(refresh_token);
+    let token_hash = sha256_hex(refresh_token);
     state
         .executors
         .sqlite

@@ -14,6 +14,7 @@ import io.github.yzard.momento.core.model.BackupState
 import io.github.yzard.momento.core.model.BackupUploadResponse
 import io.github.yzard.momento.core.network.NetworkClient
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -93,25 +94,21 @@ internal fun isCancellationRetryable(statusCode: Int): Boolean =
     statusCode == 409 || isRetryable(statusCode)
 
 class BackupCancellationWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result {
-        val database = BackupDatabase.create(applicationContext)
-        return try {
-            val settingsStore = SettingsStore(applicationContext)
-            val tokenStore = EncryptedTokenStore(applicationContext)
-            if (!tokenStore.isAuthenticated.value || settingsStore.settings.first().origin == null) return Result.failure()
-            val repository = MomentoRepository(settingsStore, tokenStore, NetworkClient(tokenStore, io.github.yzard.momento.core.cache.MediaCacheStore.get(applicationContext)))
-            var waiting = false
-            for (asset in database.backupAssetDao().cancellationPending()) {
-                if (cancelBackupAsset(asset, database.backupAssetDao(), repository) == BackupProgress.WAITING_FOR_SERVER) {
-                    waiting = true
-                } else {
-                    deleteBackupSnapshot(applicationContext, asset.operationId)
-                }
+    override suspend fun doWork(): Result = BackupWorkLock.mutex.withLock {
+        val database = BackupDatabase.getInstance(applicationContext)
+        val settingsStore = SettingsStore(applicationContext)
+        val tokenStore = EncryptedTokenStore(applicationContext)
+        if (!tokenStore.isAuthenticated.value || settingsStore.settings.first().origin == null) return@withLock Result.failure()
+        val repository = MomentoRepository(settingsStore, tokenStore, NetworkClient(tokenStore, io.github.yzard.momento.core.cache.MediaCacheStore.get(applicationContext)))
+        var waiting = false
+        for (asset in database.backupAssetDao().cancellationPending()) {
+            if (cancelBackupAsset(asset, database.backupAssetDao(), repository) == BackupProgress.WAITING_FOR_SERVER) {
+                waiting = true
+            } else {
+                deleteBackupSnapshot(applicationContext, asset.operationId)
             }
-            if (waiting) Result.retry() else Result.success()
-        } finally {
-            database.close()
         }
+        if (waiting) Result.retry() else Result.success()
     }
 }
 

@@ -1731,6 +1731,21 @@ pub mod media {
     "#
     );
 
+    pub const SELECT_EDITABLE_BY_ID_AND_USER: &str = concat!(
+        "SELECT ",
+        media_response_columns!(),
+        r#"
+         , m.created_at
+      FROM media AS m
+      JOIN media_access AS ma ON m.id = ma.media_id
+      LEFT JOIN media_metadata AS mm ON m.id = mm.media_id
+     WHERE m.id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
+       AND ma.access_level = 2
+    "#
+    );
+
     pub const CHECK_EXISTS: &str = r#"
     SELECT m.id
       FROM media AS m
@@ -1738,6 +1753,16 @@ pub mod media {
      WHERE m.id = ?
        AND ma.user_id = ?
        AND ma.deleted_at IS NULL
+    "#;
+
+    pub const CHECK_EDITABLE: &str = r#"
+    SELECT m.id
+      FROM media AS m
+      JOIN media_access AS ma ON m.id = ma.media_id
+     WHERE m.id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
+       AND ma.access_level = 2
     "#;
 
     pub const UPDATE_DELETED_AT: &str = r#"
@@ -2156,13 +2181,16 @@ pub mod albums {
                           , am.media_id
                ) AS thumbnail_rank
           FROM album_media AS am
+          JOIN media_access AS ma ON ma.media_id = am.media_id
           LEFT JOIN media_aesthetics AS aesthetics ON aesthetics.media_id = am.media_id
+         WHERE ma.user_id = ?
+           AND ma.deleted_at IS NULL
     )
     SELECT a.id
          , a.name
          , a.description
          , a.cover_media_id
-         , (SELECT COUNT(*) FROM album_media WHERE album_id = a.id) AS media_count
+         , COUNT(ranked.media_id) AS media_count
          , a.created_at
          , MAX(CASE WHEN ranked.thumbnail_rank = 1 THEN ranked.media_id END) AS thumbnail_media_id_1
          , MAX(CASE WHEN ranked.thumbnail_rank = 2 THEN ranked.media_id END) AS thumbnail_media_id_2
@@ -2172,7 +2200,6 @@ pub mod albums {
       %access_join%
       LEFT JOIN ranked_thumbnails AS ranked
         ON ranked.album_id = a.id
-       AND ranked.thumbnail_rank <= 4
      WHERE %filter%
      GROUP BY a.id
      %order_by%
@@ -2192,6 +2219,14 @@ pub mod albums {
             "ORDER BY a.created_at DESC",
         )
     }
+
+    pub const CHECK_ACCESS: &str = r#"
+    SELECT a.id
+      FROM albums AS a
+      JOIN album_access AS aa ON a.id = aa.album_id
+     WHERE a.id = ?
+       AND aa.user_id = ?
+    "#;
 
     pub const CHECK_OWNERSHIP: &str = r#"
     SELECT a.id
@@ -2268,8 +2303,11 @@ pub mod albums {
          , m.created_at
       FROM media AS m
       JOIN album_media AS am ON m.id = am.media_id
+      JOIN media_access AS ma ON m.id = ma.media_id
       LEFT JOIN media_metadata AS mm ON m.id = mm.media_id
      WHERE am.album_id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
      ORDER BY am.position
             , m.id
     "#
@@ -2362,6 +2400,13 @@ pub mod users {
        AND role = 'admin'
     "#;
 
+    pub const BUMP_ADMIN_AUTH_VERSION: &str = r#"
+    UPDATE users
+       SET auth_version = auth_version + 1
+     WHERE id = ?
+       AND role = 'admin'
+    "#;
+
     pub const INSERT_ADMIN: &str = r#"
     INSERT INTO users (
         username
@@ -2427,6 +2472,7 @@ pub mod auth {
          , hashed_password
          , is_active
          , auth_version
+         , must_change_password
       FROM users
      WHERE username = ?
     "#;
@@ -2439,6 +2485,7 @@ pub mod auth {
          , hashed_password
          , is_active
          , auth_version
+         , must_change_password
       FROM users
      WHERE id = ?
     "#;
@@ -2613,13 +2660,16 @@ pub mod share {
     "#;
 
     pub const SELECT_BY_TOKEN: &str = r#"
-    SELECT id
-         , media_id
-         , album_id
-         , password_hash
-         , expires_at
-      FROM share_links
-     WHERE token = ?
+    SELECT sl.id
+         , sl.user_id
+         , sl.media_id
+         , sl.album_id
+         , sl.password_hash
+         , sl.expires_at
+      FROM share_links AS sl
+      JOIN users AS u ON u.id = sl.user_id
+     WHERE sl.token = ?
+       AND u.is_active = 1
     "#;
 
     pub const INCREMENT_VIEW_COUNT: &str = r#"
@@ -2631,11 +2681,13 @@ pub mod share {
 
 pub mod public {
     pub const SELECT_ALBUM_BASIC: &str = r#"
-    SELECT id
-         , name
-         , description
-      FROM albums
-     WHERE id = ?
+    SELECT a.id
+         , a.name
+         , a.description
+      FROM albums AS a
+      JOIN album_access AS aa ON a.id = aa.album_id
+     WHERE a.id = ?
+       AND aa.user_id = ?
     "#;
 
     pub const SELECT_ALBUM_MEDIA: &str = concat!(
@@ -2645,32 +2697,46 @@ pub mod public {
          , m.created_at
       FROM media AS m
       JOIN album_media AS am ON m.id = am.media_id
+      JOIN media_access AS ma ON m.id = ma.media_id
       LEFT JOIN media_metadata AS mm ON m.id = mm.media_id
      WHERE am.album_id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
      ORDER BY am.position
     "#
     );
 
     pub const CHECK_ALBUM_MEDIA: &str = r#"
     SELECT 1
-      FROM album_media
-     WHERE album_id = ?
-       AND media_id = ?
+      FROM album_media AS am
+      JOIN album_access AS aa ON aa.album_id = am.album_id
+      JOIN media_access AS ma ON ma.media_id = am.media_id
+     WHERE am.album_id = ?
+       AND am.media_id = ?
+       AND aa.user_id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
     "#;
 
     pub const SELECT_MEDIA_FILE_INFO: &str = r#"
-    SELECT file_path
-         , mime_type
-         , original_filename
-      FROM media
-     WHERE id = ?
+    SELECT m.file_path
+         , m.mime_type
+         , m.original_filename
+      FROM media AS m
+      JOIN media_access AS ma ON m.id = ma.media_id
+     WHERE m.id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
     "#;
 
     pub const SELECT_MEDIA_THUMBNAIL: &str = r#"
     SELECT mm.thumbnail_path
       FROM media AS m
+      JOIN media_access AS ma ON m.id = ma.media_id
       LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
      WHERE m.id = ?
+       AND ma.user_id = ?
+       AND ma.deleted_at IS NULL
     "#;
 }
 

@@ -142,6 +142,7 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
   return (
     <Link
       ref={cardRef}
+      data-collection-key={place.placeId}
       state={{ collectionBackground: true }}
       to={`/places/${encodeURIComponent(place.placeId)}`}
       aria-label={`${accessibleLocation}, ${place.mediaCount} media`}

@@ -4,7 +4,7 @@ use base64::Engine;
 use momento_api::{
     app::create_app,
     auth::{
-        ensure_default_admin, hash_password, hash_refresh_token, prepare_admin_password_reset,
+        ensure_default_admin, hash_password, prepare_admin_password_reset, sha256_hex,
         verify_password,
     },
     config::Config,
@@ -388,7 +388,7 @@ async fn refresh_rejects_expired_tokens_and_rotates_a_token_once() {
         .execute(
             "INSERT INTO refresh_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
             rusqlite::params![
-                hash_refresh_token(expired_token),
+                sha256_hex(expired_token),
                 user_id,
                 "2000-01-01T00:00:00+00:00"
             ],

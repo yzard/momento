@@ -509,7 +509,16 @@ private fun MainShell(
     var capabilityState by remember { mutableStateOf<CapabilityState>(CapabilityState.Loading) }
     var capabilityReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val performLogout: () -> Unit = {
+        scope.launch {
+            drawerState.close()
+            repository.logout {
+                io.github.yzard.momento.feature.backup.clearBackupStateForLogout(context, settingsStore)
+            }
+        }
+    }
 
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     BackHandler(
@@ -573,12 +582,7 @@ private fun MainShell(
                             shellState.navigate(selectedDestination)
                         }
                     },
-                    logout = {
-                        scope.launch {
-                            drawerState.close()
-                            repository.logout()
-                        }
-                    },
+                    logout = performLogout,
                 )
             },
         ) {
@@ -601,7 +605,7 @@ private fun MainShell(
                     openMedia = { media, index ->
                         shellState.openViewer(media, index)
                     },
-                    logout = { scope.launch { repository.logout() } },
+                    logout = performLogout,
                 )
                 if (shellState.contentRoute is MainRoute.Collection) {
                     ShellOverlay(

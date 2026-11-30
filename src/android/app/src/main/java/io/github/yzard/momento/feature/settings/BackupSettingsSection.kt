@@ -163,7 +163,7 @@ internal fun BackupSettingsSection(
     backupAvailable: Boolean,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val database = remember { BackupDatabase.create(context.applicationContext) }
+    val database = remember { BackupDatabase.getInstance(context.applicationContext) }
     val queueCounts by remember(database, settings.cameraOnly) {
         database.backupAssetDao().observeCounts(settings.cameraOnly)
     }.collectAsState(initial = emptyList())

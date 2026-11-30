@@ -43,6 +43,7 @@ import io.github.yzard.momento.core.model.BackupCapabilities
 import io.github.yzard.momento.core.model.BackupUploadCreateRequest
 import io.github.yzard.momento.core.model.BackupUploadResponse
 import io.github.yzard.momento.core.network.NetworkClient
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
@@ -100,10 +101,10 @@ internal fun completedBackupHashMatches(
     expectedContentHash == serverContentHash
 
 class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = BackupWorkLock.mutex.withLock {
         BackupDiagnosticLog.append(applicationContext, "Backup started: work=$id attempt=$runAttemptCount")
-        val database = BackupDatabase.create(applicationContext)
-        return try {
+        val database = BackupDatabase.getInstance(applicationContext)
+        try {
             val assets = database.backupAssetDao()
             val settingsStore = SettingsStore(applicationContext)
             val tokenStore = EncryptedTokenStore(applicationContext)
@@ -182,8 +183,6 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             if (error is kotlinx.coroutines.CancellationException) throw error
             BackupDiagnosticLog.append(applicationContext, backupFailureDetail(error))
             throw error
-        } finally {
-            database.close()
         }
     }
 

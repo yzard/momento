@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use std::net::SocketAddr;
 
 use crate::auth::{
-    create_share_session_token, decode_share_session_token, share_token_hash, AppState,
+    cookie_value, create_share_session_token, decode_share_session_token, sha256_hex, AppState,
 };
 use crate::database::operations::{
     ActiveShareRecord, PublicFileAccessOutcome, PublicShareContent, PublicSharedMediaQuery,
@@ -58,7 +58,7 @@ async fn validate_share_access(
     let config = state.config.current();
     let claims = decode_share_session_token(&session_token, &config)
         .ok_or_else(|| AppError::Authentication("Invalid or expired share session".to_string()))?;
-    if claims.share_id != share.id || claims.share_token_hash != share_token_hash(token) {
+    if claims.share_id != share.id || claims.share_token_hash != sha256_hex(token) {
         return Err(AppError::Authentication(
             "Share session does not match this link".to_string(),
         ));
@@ -147,7 +147,7 @@ async fn verify_share_password(
         return share_verify_response(&state, true, "No password required", None).await;
     };
 
-    let password_identity = format!("share:{}", share_token_hash(&token));
+    let password_identity = format!("share:{}", sha256_hex(&token));
     let client_source = state
         .authentication_protection
         .client_source(&headers, peer_address.map(|peer| peer.0));
@@ -276,16 +276,6 @@ fn parse_share_expiration(expires_at: Option<&str>) -> AppResult<Option<DateTime
                 .map_err(|_| AppError::Internal("Share link has an invalid expiration".to_string()))
         })
         .transpose()
-}
-
-fn cookie_value(headers: &HeaderMap, cookie_name: &str) -> Option<String> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|header_value| header_value.to_str().ok())
-        .flat_map(|cookies| cookies.split(';'))
-        .filter_map(|cookie| cookie.trim().split_once('='))
-        .find_map(|(name, value)| (name == cookie_name).then(|| value.to_string()))
 }
 
 async fn share_verify_response(

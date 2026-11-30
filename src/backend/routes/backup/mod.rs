@@ -25,7 +25,7 @@ use crate::database::operations::{
     RegisterBackupDevice,
 };
 use crate::error::{AppError, AppResult};
-use crate::executor::FileIoExecutorHandle;
+use crate::executor::{ExecutorError, FileIoExecutorHandle, SqliteExecutorHandle};
 use crate::io::file::{NormalizedStoragePath, StorageRootId};
 use crate::io::StorageFileSession;
 use crate::models::{
@@ -33,7 +33,7 @@ use crate::models::{
     BackupUploadIdRequest, BackupUploadResponse,
 };
 use crate::routes::{render_json, CpuJson};
-use crate::runtime::{ExecutorHandles, HttpRequestAdmission};
+use crate::runtime::{ExecutorHandles, HttpRequestAdmission, SchedulerHandle};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -108,7 +108,7 @@ async fn create_upload_item(
         .executors
         .sqlite
         .create_backup_upload_request(CreateBackupUpload {
-            user_id: user_id,
+            user_id,
             upload_id,
             device_id: request.device_id,
             client_asset_id: request.client_asset_id,
@@ -182,7 +182,7 @@ async fn complete_upload_item(
         .executors
         .sqlite
         .prepare_backup_completion_request(PrepareBackupCompletion {
-            user_id: user_id,
+            user_id,
             upload_id: upload_id.clone(),
         })
         .await?
@@ -209,8 +209,8 @@ async fn complete_upload_item(
         .executors
         .sqlite
         .queue_backup_completion_request(QueueBackupCompletion {
-            user_id: user_id,
-            upload_id: upload_id,
+            user_id,
+            upload_id,
             asset_id,
         })
         .await?
@@ -322,6 +322,12 @@ async fn upload_chunk(
             return Err(AppError::NotFound("backup upload not found".to_string()))
         }
     };
+    let mut claim_guard = BackupChunkClaimGuard::new(
+        state.executors.sqlite.clone(),
+        state.scheduler.clone(),
+        current_user.id,
+        upload_id.clone(),
+    );
 
     let staged_path = NormalizedStoragePath::parse(&staged_path)
         .map_err(|error| AppError::Internal(format!("invalid stored backup path: {error}")))?;
@@ -335,15 +341,7 @@ async fn upload_chunk(
     )
     .await;
     if let Err(error) = write_result {
-        if let Err(abandon_error) = state
-            .executors
-            .sqlite
-            .abandon_backup_chunk_request(AbandonBackupChunk {
-                user_id: current_user.id,
-                upload_id,
-            })
-            .await
-        {
+        if let Err(abandon_error) = claim_guard.abandon().await {
             tracing::error!(
                 write_error = %error,
                 abandon_error = %abandon_error,
@@ -351,10 +349,9 @@ async fn upload_chunk(
             );
             return Err(abandon_error.into());
         }
-        state.scheduler.wake_backup_import();
         return Err(error);
     }
-    match state
+    let finish_outcome = state
         .executors
         .sqlite
         .finish_backup_chunk_request(FinishBackupChunk {
@@ -364,8 +361,9 @@ async fn upload_chunk(
             next_offset: end + 1,
             session_expiry_hours: config.backup.session_expiry_hours,
         })
-        .await?
-    {
+        .await?;
+    claim_guard.disarm();
+    match finish_outcome {
         FinishBackupChunkOutcome::Completed(response) => {
             state.scheduler.wake_backup_import();
             render_json(&state, response).await
@@ -373,6 +371,73 @@ async fn upload_chunk(
         FinishBackupChunkOutcome::Changed => Err(AppError::Conflict(
             "backup upload changed while the chunk was written".to_string(),
         )),
+    }
+}
+
+pub(super) struct BackupChunkClaimGuard {
+    sqlite: SqliteExecutorHandle,
+    scheduler: SchedulerHandle,
+    user_id: i64,
+    upload_id: String,
+    released: bool,
+}
+
+impl BackupChunkClaimGuard {
+    pub(super) fn new(
+        sqlite: SqliteExecutorHandle,
+        scheduler: SchedulerHandle,
+        user_id: i64,
+        upload_id: String,
+    ) -> Self {
+        Self {
+            sqlite,
+            scheduler,
+            user_id,
+            upload_id,
+            released: false,
+        }
+    }
+
+    pub(super) fn disarm(&mut self) {
+        self.released = true;
+    }
+
+    pub(super) async fn abandon(mut self) -> Result<(), ExecutorError> {
+        self.released = true;
+        let result = self
+            .sqlite
+            .abandon_backup_chunk_request(AbandonBackupChunk {
+                user_id: self.user_id,
+                upload_id: self.upload_id.clone(),
+            })
+            .await;
+        if result.is_ok() {
+            self.scheduler.wake_backup_import();
+        }
+        result
+    }
+}
+
+impl Drop for BackupChunkClaimGuard {
+    fn drop(&mut self) {
+        if self.released {
+            return;
+        }
+        if let Err(error) = self
+            .sqlite
+            .abandon_backup_chunk_eventually(AbandonBackupChunk {
+                user_id: self.user_id,
+                upload_id: self.upload_id.clone(),
+            })
+        {
+            tracing::warn!(
+                upload_id = %self.upload_id,
+                error = %error,
+                "failed to enqueue backup chunk claim release"
+            );
+        } else {
+            self.scheduler.wake_backup_import();
+        }
     }
 }
 

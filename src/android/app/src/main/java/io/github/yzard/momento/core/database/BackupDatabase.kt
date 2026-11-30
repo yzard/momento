@@ -143,7 +143,18 @@ abstract class BackupDatabase : RoomDatabase() {
     abstract fun backupAssetDao(): BackupAssetDao
 
     companion object {
-        fun create(context: Context): BackupDatabase = Room.databaseBuilder(context, BackupDatabase::class.java, "momento-backup.db")
-            .build()
+        @Volatile
+        private var instance: BackupDatabase? = null
+
+        fun getInstance(context: Context): BackupDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    BackupDatabase::class.java,
+                    "momento-backup.db",
+                ).build().also { instance = it }
+            }
+
+        fun create(context: Context): BackupDatabase = getInstance(context)
     }
 }

@@ -123,9 +123,13 @@ pub async fn basic_auth_middleware(
         return unauthorized_response(&config.webdav.realm);
     };
 
-    if !user.is_active || !verified {
+    if !user.is_active
+        || !verified
+        || user.must_change_password
+        || state.admin_password_reset.requires_password_change(user.id)
+    {
         warn!(
-            "WebDAV auth failed: invalid credentials for user {} from {}",
+            "WebDAV auth failed: invalid or restricted credentials for user {} from {}",
             user.username, client_ip
         );
         return unauthorized_response(&config.webdav.realm);

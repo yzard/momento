@@ -253,4 +253,23 @@ describe('Places page', () => {
       expect.objectContaining({ mediaIds: [10, 11, 12], currentIndex: 2 })
     )
   })
+
+  it('exposes data-collection-key on PlaceCard links for scroll anchoring', async () => {
+    mocks.list.mockResolvedValue({
+      places: [
+        {
+          placeId: 'paris-france',
+          city: 'Paris',
+          state: 'Ile-de-France',
+          country: 'France',
+          mediaCount: 8,
+        },
+      ],
+      nextCursor: null,
+      hasMore: false,
+    })
+    renderPlaces('/places')
+    const link = await screen.findByRole('link', { name: /Paris/ })
+    expect(link.getAttribute('data-collection-key')).toBe('paris-france')
+  })
 })

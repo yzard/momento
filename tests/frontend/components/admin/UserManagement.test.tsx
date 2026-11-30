@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +17,17 @@ vi.mock('../../../../src/frontend/hooks/useAuth', () => ({
 
 import UserManagement from '../../../../src/frontend/components/admin/UserManagement'
 
+function renderUserManagement() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <UserManagement />
+    </QueryClientProvider>
+  )
+}
+
 describe('UserManagement', () => {
   beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset()
@@ -25,7 +37,7 @@ describe('UserManagement', () => {
   afterEach(cleanup)
 
   it('opens an accessible user dialog with labelled form controls', async () => {
-    render(<UserManagement />)
+    renderUserManagement()
     await userEvent.click(await screen.findByRole('button', { name: 'Add User' }))
 
     expect(screen.getByRole('dialog', { name: 'Add User' })).toBeTruthy()
@@ -36,7 +48,7 @@ describe('UserManagement', () => {
   })
 
   it('closes the dialog with Escape', async () => {
-    render(<UserManagement />)
+    renderUserManagement()
     await userEvent.click(await screen.findByRole('button', { name: 'Add User' }))
     await userEvent.keyboard('{Escape}')
 
@@ -57,7 +69,7 @@ describe('UserManagement', () => {
       },
     ])
     mocks.updateUser.mockResolvedValue(undefined)
-    render(<UserManagement />)
+    renderUserManagement()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }))
 
@@ -81,7 +93,7 @@ describe('UserManagement', () => {
       },
     ])
     mocks.deleteUser.mockResolvedValue(undefined)
-    render(<UserManagement />)
+    renderUserManagement()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     expect(mocks.deleteUser).not.toHaveBeenCalled()
@@ -113,7 +125,7 @@ describe('UserManagement', () => {
         createdAt: '2024-01-01T00:00:00Z',
       },
     ])
-    render(<UserManagement />)
+    renderUserManagement()
 
     const table = await screen.findByRole('table', { name: 'Managed users' })
     expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
@@ -140,7 +152,7 @@ describe('UserManagement', () => {
       },
     ])
     mocks.updateUser.mockResolvedValue(undefined)
-    render(<UserManagement />)
+    renderUserManagement()
 
     await userEvent.selectOptions(await screen.findByLabelText('Role for member'), 'admin')
     expect(mocks.updateUser).toHaveBeenCalledWith({ userId: 7, role: 'admin' })

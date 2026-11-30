@@ -185,4 +185,38 @@ describe('AuthProvider', () => {
     expect(mocks.logout).toHaveBeenCalledOnce()
     expect(mocks.clearQueryCache).toHaveBeenCalledOnce()
   })
+
+  it('keeps authentication action callbacks referentially stable across re-renders', async () => {
+    const snapshots: Array<ReturnType<typeof useAuth>> = []
+    function CaptureAuth() {
+      const auth = useAuth()
+      snapshots.push(auth)
+      return <span>{auth.isLoading ? 'loading' : 'ready'}</span>
+    }
+
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/timeline']}>
+        <AuthProvider>
+          <CaptureAuth />
+        </AuthProvider>
+      </MemoryRouter>
+    )
+    await screen.findByText('ready')
+    const afterLoad = snapshots[snapshots.length - 1]
+
+    rerender(
+      <MemoryRouter initialEntries={['/timeline']}>
+        <AuthProvider>
+          <CaptureAuth />
+        </AuthProvider>
+      </MemoryRouter>
+    )
+    const afterRerender = snapshots[snapshots.length - 1]
+
+    expect(afterRerender.login).toBe(afterLoad.login)
+    expect(afterRerender.logout).toBe(afterLoad.logout)
+    expect(afterRerender.changePassword).toBe(afterLoad.changePassword)
+    expect(afterRerender.refreshUser).toBe(afterLoad.refreshUser)
+    expect(afterRerender).toBe(afterLoad)
+  })
 })

@@ -8,7 +8,7 @@ use crate::error::AppError;
 use crate::models::MediaAccessResource;
 use axum::{
     body::Body,
-    extract::{FromRequestParts, Request, State},
+    extract::{FromRef, FromRequestParts, Request, State},
     http::{header::AUTHORIZATION, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -235,28 +235,8 @@ fn is_password_change_route(path: &str) -> bool {
         "/user/session/delete",
         "/user/get",
         "/user/change-password",
-        "/api/v1/healthcheck",
-        "/api/v1/user/authenticate",
-        "/api/v1/user/refresh",
-        "/api/v1/user/logout",
-        "/api/v1/user/session/create",
-        "/api/v1/user/session/refresh",
-        "/api/v1/user/session/delete",
-        "/api/v1/user/get",
-        "/api/v1/user/change-password",
     ]
     .contains(&path)
-}
-
-// Helper trait for extracting AppState from state
-pub trait FromRef<T> {
-    fn from_ref(input: &T) -> Self;
-}
-
-impl FromRef<AppState> for AppState {
-    fn from_ref(input: &AppState) -> Self {
-        input.clone()
-    }
 }
 
 // Admin extractor

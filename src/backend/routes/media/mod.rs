@@ -5,7 +5,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use chrono::{Datelike, NaiveDateTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use indexmap::IndexMap;
 
 use crate::auth::{
@@ -230,6 +230,9 @@ async fn update_media(
     current_user: CurrentUser,
     CpuJson(request): CpuJson<MediaUpdateRequest>,
 ) -> AppResult<Response> {
+    if let Some(date_taken) = request.date_taken.as_deref() {
+        validate_date_taken(date_taken)?;
+    }
     let editable_state = state
         .executors
         .sqlite
@@ -325,20 +328,42 @@ async fn delete_media(
     .await
 }
 
+fn parse_date_taken(date_taken: &str) -> Option<NaiveDateTime> {
+    if let Ok(dt) = DateTime::parse_from_rfc3339(date_taken) {
+        return Some(dt.naive_local());
+    }
+    if let Ok(dt) = NaiveDateTime::parse_from_str(date_taken, "%Y-%m-%dT%H:%M:%S") {
+        return Some(dt);
+    }
+    if let Ok(dt) = NaiveDateTime::parse_from_str(date_taken, "%Y-%m-%dT%H:%M:%S%.f") {
+        return Some(dt);
+    }
+    if let Ok(d) = NaiveDate::parse_from_str(date_taken, "%Y-%m-%d") {
+        return d.and_hms_opt(0, 0, 0);
+    }
+    None
+}
+
+fn validate_date_taken(date_taken: &str) -> AppResult<()> {
+    parse_date_taken(date_taken)
+        .map(|_| ())
+        .ok_or_else(|| AppError::BadRequest("Invalid dateTaken format".to_string()))
+}
+
 fn timeline_group_key(date_taken: Option<&str>, group_by: &str) -> String {
     let date_taken = match date_taken {
         Some(dt) => dt,
         None => return "Unknown".to_string(),
     };
 
-    let dt = if let Ok(dt) = NaiveDateTime::parse_from_str(date_taken, "%Y-%m-%dT%H:%M:%S") {
+    let dt = if let Some(dt) = parse_date_taken(date_taken) {
         dt
     } else if let Ok(dt) =
-        NaiveDateTime::parse_from_str(&date_taken.replace("Z", ""), "%Y-%m-%dT%H:%M:%S%.f")
+        NaiveDateTime::parse_from_str(&date_taken.replace('Z', ""), "%Y-%m-%dT%H:%M:%S%.f")
     {
         dt
-    } else if date_taken.len() >= 10 {
-        if let Ok(d) = chrono::NaiveDate::parse_from_str(&date_taken[..10], "%Y-%m-%d") {
+    } else if let Some(prefix) = date_taken.get(..10) {
+        if let Ok(d) = NaiveDate::parse_from_str(prefix, "%Y-%m-%d") {
             d.and_hms_opt(0, 0, 0).unwrap()
         } else {
             return "Unknown".to_string();
@@ -354,7 +379,7 @@ fn timeline_group_key(date_taken: Option<&str>, group_by: &str) -> String {
             let week = dt.iso_week();
             format!("{}-W{:02}", week.year(), week.week())
         }
-        _ => date_taken.chars().take(10).collect(),
+        _ => format!("{:04}-{:02}-{:02}", dt.year(), dt.month(), dt.day()),
     }
 }
 

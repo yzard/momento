@@ -74,4 +74,18 @@ struct BackupTests {
         let decoded = try JSONDecoder().decode(BackupRecord.self, from: JSONEncoder().encode(item))
         #expect(decoded.metadata == item.metadata)
     }
+    @Test func quarantinesCorruptRecordsWithoutBlockingValidBackups() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "backup-corrupt-test-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try BackupStore(root: root)
+        let valid = record()
+        try await store.save(valid)
+        let corruptURL = root.appending(path: "corrupt-record.json")
+        try Data("{not-valid-json".utf8).write(to: corruptURL)
+
+        let loaded = try await store.records()
+        #expect(loaded.map(\.id) == [valid.id])
+        #expect(!FileManager.default.fileExists(atPath: corruptURL.path))
+        #expect(FileManager.default.fileExists(atPath: corruptURL.appendingPathExtension("corrupt").path))
+    }
 }

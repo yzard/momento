@@ -235,6 +235,12 @@ async fn receive(
             ))
         }
     };
+    let mut claim_guard = BackupChunkClaimGuard::new(
+        state.executors.sqlite.clone(),
+        state.scheduler.clone(),
+        user_id,
+        entry.upload_id.clone(),
+    );
     let path = NormalizedStoragePath::parse(&path)
         .map_err(|e| AppError::Internal(format!("invalid stored backup path: {e}")))?;
     let written = write_chunk_reader(
@@ -248,18 +254,10 @@ async fn receive(
     )
     .await;
     if let Err(error) = written {
-        state
-            .executors
-            .sqlite
-            .abandon_backup_chunk_request(AbandonBackupChunk {
-                user_id,
-                upload_id: entry.upload_id.clone(),
-            })
-            .await?;
-        state.scheduler.wake_backup_import();
+        claim_guard.abandon().await?;
         return Err(error);
     }
-    match state
+    let finish_outcome = state
         .executors
         .sqlite
         .finish_backup_chunk_request(FinishBackupChunk {
@@ -269,8 +267,9 @@ async fn receive(
             next_offset: entry.byte_size,
             session_expiry_hours: state.config.current().backup.session_expiry_hours,
         })
-        .await?
-    {
+        .await?;
+    claim_guard.disarm();
+    match finish_outcome {
         FinishBackupChunkOutcome::Completed(_) => {
             complete_upload_item(state, user_id, entry.upload_id.clone()).await
         }

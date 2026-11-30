@@ -56,46 +56,11 @@ impl PreparedMetadataArtifactBatch {
         executors: &ExecutorHandles,
         product_version: i64,
     ) -> Result<CommittedMetadataArtifactGroup, String> {
-        let ticket = executors
-            .file_io
-            .reserve_journal_mutation(&self.group_id, 2)
-            .map_err(|error| error.to_string())?;
-        let grant = executors
-            .sqlite
-            .begin_file_operation_publication_durable(&ticket, 1)
-            .await
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| "metadata artifact publication changed before it began".to_string())?;
-        let mut lease =
-            crate::io::recovery::acquire_verified_journal_mutation(executors, ticket, grant)
-                .await
-                .map_err(|error| error.to_string())?;
-        let mut version = 2_i64;
-        for sequence in 0..self.targets.len() {
-            executors
-                .file_io
-                .apply_next_journal_entry_durable(&mut lease)
-                .await
-                .map_err(|error| error.to_string())?;
-            let checkpoint = executors
-                .sqlite
-                .record_file_entry_published_durable(
-                    self.group_id.clone(),
-                    version,
-                    u16::try_from(sequence)
-                        .map_err(|_| "metadata artifact sequence overflowed".to_string())?,
-                )
-                .await
-                .map_err(|error| error.to_string())?
-                .ok_or_else(|| "metadata artifact publication checkpoint changed".to_string())?;
-            version = checkpoint.version;
-            if sequence + 1 == self.targets.len() && !checkpoint.phase_complete {
-                return Err(
-                    "metadata artifact publication did not reach files_committed".to_string(),
-                );
-            }
-        }
-        drop(lease);
+        let entry_count = u16::try_from(self.targets.len())
+            .map_err(|_| "metadata artifact sequence overflowed".to_string())?;
+        let version =
+            publish_journal_entries(executors, &self.group_id, entry_count, "metadata artifact")
+                .await?;
         Ok(CommittedMetadataArtifactGroup {
             group_id: self.group_id.clone(),
             version,
@@ -104,19 +69,7 @@ impl PreparedMetadataArtifactBatch {
     }
 
     pub(crate) async fn cancel(&self, executors: &ExecutorHandles) {
-        let Ok(Some(status)) = executors
-            .sqlite
-            .load_file_operation_cancellation_status_durable(self.group_id.clone())
-            .await
-        else {
-            return;
-        };
-        let _ = crate::io::recovery::cancel_generic_file_operation(
-            executors,
-            self.group_id.clone(),
-            status.version,
-        )
-        .await;
+        cancel_journal_group(executors, self.group_id.clone()).await;
     }
 }
 
@@ -145,46 +98,17 @@ pub(crate) async fn prepare_metadata_artifact_batch(
         .map_err(|error| error.to_string())?
         .into_result()
         .map_err(|error| error.to_string())?;
-    let mut targets = Vec::with_capacity(destinations.len());
-    let mut entries = Vec::with_capacity(destinations.len());
-    let mut claims = Vec::with_capacity(destinations.len() * 2);
-    for (index, (storage_root, destination_path)) in destinations.into_iter().enumerate() {
-        let destination = std::path::Path::new(destination_path.relative_path());
-        let parent = destination
-            .parent()
-            .unwrap_or_else(|| std::path::Path::new(""));
-        let temporary_path = NormalizedStoragePath::parse(
-            &parent
-                .join(format!(".momento-metadata-{operation_id}-{index}.tmp"))
-                .to_string_lossy(),
-        )
-        .map_err(|error| error.to_string())?;
-        entries.push(FileEntryPlan {
-            action: FileEntryAction::Publish,
-            storage_root,
-            source_path: None,
-            temporary_path: Some(temporary_path.clone()),
-            destination_path: Some(destination_path.clone()),
-            tombstone_path: None,
-            expected_size: None,
-            expected_sha256: None,
-            expected_version: None,
-        });
-        claims.push(write_claim(
-            storage_root,
-            temporary_path.clone(),
-            "metadata_artifact_temporary",
-        ));
-        claims.push(write_claim(
-            storage_root,
-            destination_path.clone(),
-            "metadata_artifact_destination",
-        ));
-        targets.push(PreparedMetadataArtifactTarget {
-            storage_root,
-            temporary_path,
-        });
-    }
+    let PreparedPublishBatchParts {
+        targets,
+        entries,
+        claims,
+    } = build_publish_batch_entries(
+        destinations,
+        operation_id,
+        "metadata",
+        "metadata_artifact_temporary",
+        "metadata_artifact_destination",
+    )?;
     let plan = FileOperationPlan {
         group_id: group_id.clone(),
         kind: "metadata_artifacts".to_string(),
@@ -249,44 +173,11 @@ impl PreparedArtifactBatch {
         executors: &ExecutorHandles,
         product_version: i64,
     ) -> Result<CommittedResultArtifactGroup, String> {
-        let ticket = executors
-            .file_io
-            .reserve_journal_mutation(&self.group_id, 2)
-            .map_err(|error| error.to_string())?;
-        let grant = executors
-            .sqlite
-            .begin_file_operation_publication_durable(&ticket, 1)
-            .await
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| "result artifact publication changed before it began".to_string())?;
-        let mut lease =
-            crate::io::recovery::acquire_verified_journal_mutation(executors, ticket, grant)
-                .await
-                .map_err(|error| error.to_string())?;
-        let mut version = 2_i64;
-        for sequence in 0..self.temporary_paths.len() {
-            executors
-                .file_io
-                .apply_next_journal_entry_durable(&mut lease)
-                .await
-                .map_err(|error| error.to_string())?;
-            let checkpoint = executors
-                .sqlite
-                .record_file_entry_published_durable(
-                    self.group_id.clone(),
-                    version,
-                    u16::try_from(sequence)
-                        .map_err(|_| "result artifact sequence overflowed".to_string())?,
-                )
-                .await
-                .map_err(|error| error.to_string())?
-                .ok_or_else(|| "result artifact publication checkpoint changed".to_string())?;
-            version = checkpoint.version;
-            if sequence + 1 == self.temporary_paths.len() && !checkpoint.phase_complete {
-                return Err("result artifact publication did not reach files_committed".to_string());
-            }
-        }
-        drop(lease);
+        let entry_count = u16::try_from(self.temporary_paths.len())
+            .map_err(|_| "result artifact sequence overflowed".to_string())?;
+        let version =
+            publish_journal_entries(executors, &self.group_id, entry_count, "result artifact")
+                .await?;
         Ok(CommittedResultArtifactGroup {
             group_id: self.group_id.clone(),
             version,
@@ -295,19 +186,7 @@ impl PreparedArtifactBatch {
     }
 
     pub(crate) async fn cancel(&self, executors: &ExecutorHandles) {
-        let Ok(Some(status)) = executors
-            .sqlite
-            .load_file_operation_cancellation_status_durable(self.group_id.clone())
-            .await
-        else {
-            return;
-        };
-        let _ = crate::io::recovery::cancel_generic_file_operation(
-            executors,
-            self.group_id.clone(),
-            status.version,
-        )
-        .await;
+        cancel_journal_group(executors, self.group_id.clone()).await;
     }
 }
 
@@ -342,43 +221,24 @@ pub(crate) async fn prepare_result_artifact_batch(
         .map_err(|error| error.to_string())?
         .into_result()
         .map_err(|error| error.to_string())?;
-    let mut temporary_paths = Vec::with_capacity(destination_paths.len());
-    let mut entries = Vec::with_capacity(destination_paths.len());
-    let mut claims = Vec::with_capacity(destination_paths.len() * 2);
-    for (index, destination_path) in destination_paths.into_iter().enumerate() {
-        let destination = std::path::Path::new(destination_path.relative_path());
-        let parent = destination
-            .parent()
-            .unwrap_or_else(|| std::path::Path::new(""));
-        let temporary_path = NormalizedStoragePath::parse(
-            &parent
-                .join(format!(".momento-result-{operation_id}-{index}.tmp"))
-                .to_string_lossy(),
-        )
-        .map_err(|error| error.to_string())?;
-        entries.push(FileEntryPlan {
-            action: FileEntryAction::Publish,
-            storage_root,
-            source_path: None,
-            temporary_path: Some(temporary_path.clone()),
-            destination_path: Some(destination_path.clone()),
-            tombstone_path: None,
-            expected_size: None,
-            expected_sha256: None,
-            expected_version: None,
-        });
-        claims.push(write_claim(
-            storage_root,
-            temporary_path.clone(),
-            "result_artifact_temporary",
-        ));
-        claims.push(write_claim(
-            storage_root,
-            destination_path,
-            "result_artifact_destination",
-        ));
-        temporary_paths.push(temporary_path);
-    }
+    let PreparedPublishBatchParts {
+        targets,
+        entries,
+        claims,
+    } = build_publish_batch_entries(
+        destination_paths
+            .into_iter()
+            .map(|destination_path| (storage_root, destination_path))
+            .collect(),
+        operation_id,
+        "result",
+        "result_artifact_temporary",
+        "result_artifact_destination",
+    )?;
+    let temporary_paths = targets
+        .into_iter()
+        .map(|target| target.temporary_path)
+        .collect();
     let plan = FileOperationPlan {
         group_id: group_id.clone(),
         kind: "llm_result_artifacts".to_string(),
@@ -419,39 +279,13 @@ impl PreparedArtifactPublication {
     }
 
     pub(crate) async fn publish(self, executors: &ExecutorHandles) -> Result<(), String> {
-        let ticket = executors
-            .file_io
-            .reserve_journal_mutation(&self.group_id, 2)
-            .map_err(|error| error.to_string())?;
-        let grant = executors
-            .sqlite
-            .begin_file_operation_publication_durable(&ticket, 1)
-            .await
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| "artifact publication changed before it began".to_string())?;
-        let mut lease =
-            crate::io::recovery::acquire_verified_journal_mutation(executors, ticket, grant)
-                .await
-                .map_err(|error| error.to_string())?;
-        let mut version = 2_i64;
-        for sequence in 0..self.publication_entry_count {
-            executors
-                .file_io
-                .apply_next_journal_entry_durable(&mut lease)
-                .await
-                .map_err(|error| error.to_string())?;
-            let checkpoint = executors
-                .sqlite
-                .record_file_entry_published_durable(self.group_id.clone(), version, sequence)
-                .await
-                .map_err(|error| error.to_string())?
-                .ok_or_else(|| "artifact publication checkpoint changed".to_string())?;
-            version = checkpoint.version;
-            if sequence + 1 == self.publication_entry_count && !checkpoint.phase_complete {
-                return Err("artifact publication phase did not complete".to_string());
-            }
-        }
-        drop(lease);
+        let version = publish_journal_entries(
+            executors,
+            &self.group_id,
+            self.publication_entry_count,
+            "artifact",
+        )
+        .await?;
         let completion = executors
             .sqlite
             .complete_no_product_file_operation_durable(self.group_id.clone(), version)
@@ -471,19 +305,7 @@ impl PreparedArtifactPublication {
     }
 
     pub(crate) async fn cancel(self, executors: &ExecutorHandles) {
-        let Ok(Some(status)) = executors
-            .sqlite
-            .load_file_operation_cancellation_status_durable(self.group_id.clone())
-            .await
-        else {
-            return;
-        };
-        let _ = crate::io::recovery::cancel_generic_file_operation(
-            executors,
-            self.group_id,
-            status.version,
-        )
-        .await;
+        cancel_journal_group(executors, self.group_id).await;
     }
 }
 
@@ -509,22 +331,14 @@ pub(crate) async fn prepare_artifact_publication(
             Some(claim_token.to_string())
         }
     };
-    let destination = std::path::Path::new(destination_path.relative_path());
-    let parent = destination
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new(""));
-    let temporary_path = NormalizedStoragePath::parse(
-        &parent
-            .join(format!(".momento-artifact-{operation_id}.tmp"))
-            .to_string_lossy(),
-    )
-    .map_err(|error| error.to_string())?;
-    let tombstone_path = NormalizedStoragePath::parse(
-        &parent
-            .join(format!(".momento-artifact-{operation_id}.replaced"))
-            .to_string_lossy(),
-    )
-    .map_err(|error| error.to_string())?;
+    let temporary_path = sibling_path(
+        &destination_path,
+        format!(".momento-artifact-{operation_id}.tmp"),
+    )?;
+    let tombstone_path = sibling_path(
+        &destination_path,
+        format!(".momento-artifact-{operation_id}.replaced"),
+    )?;
     let existing = match executors
         .file_io
         .open_storage_read_session_durable(storage_root, destination_path.clone())
@@ -661,14 +475,7 @@ pub(crate) async fn retire_artifact(
         .map_err(|error| error.to_string())?;
     let operation_id = uuid::Uuid::new_v4();
     let group_id = format!("artifact-retire-{operation_id}");
-    let source = std::path::Path::new(source_path.relative_path());
-    let parent = source.parent().unwrap_or_else(|| std::path::Path::new(""));
-    let tombstone_path = NormalizedStoragePath::parse(
-        &parent
-            .join(format!(".momento-retired-{operation_id}"))
-            .to_string_lossy(),
-    )
-    .map_err(|error| error.to_string())?;
+    let tombstone_path = sibling_path(&source_path, format!(".momento-retired-{operation_id}"))?;
     let plan = FileOperationPlan {
         group_id: group_id.clone(),
         kind: "generated_artifact_retirement".to_string(),
@@ -716,46 +523,133 @@ pub(crate) async fn retire_artifact(
     {
         return Err("artifact retirement paths are owned by another operation".to_string());
     }
-    let ticket = executors
-        .file_io
-        .reserve_journal_mutation(&group_id, 2)
-        .map_err(|error| error.to_string())?;
-    let grant = executors
-        .sqlite
-        .begin_file_operation_publication_durable(&ticket, 1)
-        .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "artifact retirement changed before it began".to_string())?;
-    let mut lease =
-        crate::io::recovery::acquire_verified_journal_mutation(executors, ticket, grant)
-            .await
-            .map_err(|error| error.to_string())?;
-    executors
-        .file_io
-        .apply_next_journal_entry_durable(&mut lease)
-        .await
-        .map_err(|error| error.to_string())?;
-    let checkpoint = executors
-        .sqlite
-        .record_file_entry_published_durable(group_id.clone(), 2, 0)
-        .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "artifact retirement checkpoint changed".to_string())?;
-    drop(lease);
-    if !checkpoint.phase_complete {
-        return Err("artifact retirement publication did not complete".to_string());
-    }
+    let version = publish_journal_entries(executors, &group_id, 1, "artifact retirement").await?;
     if executors
         .sqlite
-        .complete_no_product_file_operation_durable(group_id, checkpoint.version)
+        .complete_no_product_file_operation_durable(group_id, version)
         .await
         .map_err(|error| error.to_string())?
         != (JournalCheckpointOutcome::Advanced {
-            version: checkpoint.version + 1,
+            version: version + 1,
         })
     {
         return Err("artifact retirement changed before completion".to_string());
     }
     executors.scheduler.wake_journal_recovery();
     Ok(())
+}
+
+async fn publish_journal_entries(
+    executors: &ExecutorHandles,
+    group_id: &str,
+    entry_count: u16,
+    label: &str,
+) -> Result<i64, String> {
+    let ticket = executors
+        .file_io
+        .reserve_journal_mutation(group_id, 2)
+        .map_err(|error| error.to_string())?;
+    let grant = executors
+        .sqlite
+        .begin_file_operation_publication_durable(&ticket, 1)
+        .await
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("{label} publication changed before it began"))?;
+    let mut lease =
+        crate::io::recovery::acquire_verified_journal_mutation(executors, ticket, grant)
+            .await
+            .map_err(|error| error.to_string())?;
+    let mut version = 2_i64;
+    for sequence in 0..entry_count {
+        executors
+            .file_io
+            .apply_next_journal_entry_durable(&mut lease)
+            .await
+            .map_err(|error| error.to_string())?;
+        let checkpoint = executors
+            .sqlite
+            .record_file_entry_published_durable(group_id.to_string(), version, sequence)
+            .await
+            .map_err(|error| error.to_string())?
+            .ok_or_else(|| format!("{label} publication checkpoint changed"))?;
+        version = checkpoint.version;
+        if sequence + 1 == entry_count && !checkpoint.phase_complete {
+            return Err(format!("{label} publication did not reach files_committed"));
+        }
+    }
+    drop(lease);
+    Ok(version)
+}
+
+async fn cancel_journal_group(executors: &ExecutorHandles, group_id: String) {
+    let Ok(Some(status)) = executors
+        .sqlite
+        .load_file_operation_cancellation_status_durable(group_id.clone())
+        .await
+    else {
+        return;
+    };
+    let _ = crate::io::recovery::cancel_generic_file_operation(executors, group_id, status.version)
+        .await;
+}
+
+fn sibling_path(
+    path: &NormalizedStoragePath,
+    file_name: String,
+) -> Result<NormalizedStoragePath, String> {
+    let parent = std::path::Path::new(path.relative_path())
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new(""));
+    NormalizedStoragePath::parse(&parent.join(file_name).to_string_lossy())
+        .map_err(|error| error.to_string())
+}
+
+struct PreparedPublishBatchParts {
+    targets: Vec<PreparedMetadataArtifactTarget>,
+    entries: Vec<FileEntryPlan>,
+    claims: Vec<FilePathClaimPlan>,
+}
+
+fn build_publish_batch_entries(
+    destinations: Vec<(StorageRootId, NormalizedStoragePath)>,
+    operation_id: uuid::Uuid,
+    temp_prefix: &str,
+    temp_claim_role: &str,
+    dest_claim_role: &str,
+) -> Result<PreparedPublishBatchParts, String> {
+    let mut targets = Vec::with_capacity(destinations.len());
+    let mut entries = Vec::with_capacity(destinations.len());
+    let mut claims = Vec::with_capacity(destinations.len() * 2);
+    for (index, (storage_root, destination_path)) in destinations.into_iter().enumerate() {
+        let temporary_path = sibling_path(
+            &destination_path,
+            format!(".momento-{temp_prefix}-{operation_id}-{index}.tmp"),
+        )?;
+        entries.push(FileEntryPlan {
+            action: FileEntryAction::Publish,
+            storage_root,
+            source_path: None,
+            temporary_path: Some(temporary_path.clone()),
+            destination_path: Some(destination_path.clone()),
+            tombstone_path: None,
+            expected_size: None,
+            expected_sha256: None,
+            expected_version: None,
+        });
+        claims.push(write_claim(
+            storage_root,
+            temporary_path.clone(),
+            temp_claim_role,
+        ));
+        claims.push(write_claim(storage_root, destination_path, dest_claim_role));
+        targets.push(PreparedMetadataArtifactTarget {
+            storage_root,
+            temporary_path,
+        });
+    }
+    Ok(PreparedPublishBatchParts {
+        targets,
+        entries,
+        claims,
+    })
 }

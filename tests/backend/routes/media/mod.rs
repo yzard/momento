@@ -988,7 +988,13 @@ async fn manual_gps_update_recomputes_or_clears_place_fields() {
         -72.7865,
         "2024-01-15T10:30:00",
     );
-    grant_media_access(&pool, media_id, user_id);
+    pool.get()
+        .expect("connection")
+        .execute(
+            "INSERT INTO media_access (media_id, user_id, access_level) VALUES (?, ?, 2)",
+            params![media_id, user_id],
+        )
+        .expect("owner media access");
     pool.get()
         .expect("connection")
         .execute(
@@ -1720,4 +1726,92 @@ fn test_media_text_is_removed_when_media_is_deleted() {
         )
         .expect("Failed to count image text");
     assert_eq!(count, 0);
+}
+
+#[tokio::test]
+async fn media_update_requires_owner_access_and_validates_date_taken() {
+    let (app, pool) = create_test_app();
+    let owner_id = create_test_user(&pool, "update-owner", "update-owner@example.com");
+    let viewer_id = create_test_user(&pool, "update-viewer", "update-viewer@example.com");
+    let media_id = create_test_media_with_gps_and_date(
+        &pool,
+        "editable.jpg",
+        40.0,
+        -74.0,
+        "2024-01-15T10:30:00",
+    );
+    {
+        let conn = pool.get().expect("conn");
+        conn.execute(
+            "INSERT INTO media_access (media_id, user_id, access_level) VALUES (?, ?, 2), (?, ?, 1)",
+            params![media_id, owner_id, media_id, viewer_id],
+        )
+        .expect("media access");
+    }
+
+    let server = TestServer::new(app).expect("server");
+    let owner_auth = format!("Bearer {}", access_token(owner_id));
+    let viewer_auth = format!("Bearer {}", access_token(viewer_id));
+
+    // Level-1 viewer cannot edit metadata.
+    server
+        .post("/api/v1/media/update")
+        .add_header(AUTHORIZATION, viewer_auth)
+        .json(&json!({
+            "mediaId": media_id,
+            "dateTaken": "2024-02-20T12:00:00"
+        }))
+        .await
+        .assert_status_not_found();
+
+    // Non-ASCII and malformed dateTaken values are rejected with 400.
+    for invalid_date in ["2024-01-0é-bad", "not-a-date", "2024-99-99"] {
+        server
+            .post("/api/v1/media/update")
+            .add_header(AUTHORIZATION, owner_auth.clone())
+            .json(&json!({
+                "mediaId": media_id,
+                "dateTaken": invalid_date
+            }))
+            .await
+            .assert_status_bad_request();
+    }
+
+    // Valid date update succeeds for level-2 owner.
+    let updated = server
+        .post("/api/v1/media/update")
+        .add_header(AUTHORIZATION, owner_auth)
+        .json(&json!({
+            "mediaId": media_id,
+            "dateTaken": "2024-02-20T12:00:00Z"
+        }))
+        .await;
+    updated.assert_status_ok();
+    assert_eq!(updated.json::<Value>()["dateTaken"], "2024-02-20T12:00:00Z");
+}
+
+#[tokio::test]
+async fn timeline_list_handles_non_ascii_date_taken_without_panicking() {
+    let (app, pool) = create_test_app();
+    let user_id = create_test_user(&pool, "non-ascii-date", "non-ascii-date@example.com");
+    let media_id =
+        create_test_media_with_gps_and_date(&pool, "non-ascii.jpg", 40.0, -74.0, "2024-01-0éextra");
+    grant_media_access(&pool, media_id, user_id);
+
+    let server = TestServer::new(app).expect("server");
+    let response = server
+        .post("/api/v1/timeline/list")
+        .add_header(AUTHORIZATION, format!("Bearer {}", access_token(user_id)))
+        .json(&json!({
+            "groupBy": "day",
+            "limit": 10,
+            "search": "",
+            "direction": "older",
+            "anchorDate": "2025-01-01T00:00:00"
+        }))
+        .await;
+    response.assert_status_ok();
+    let body: Value = response.json();
+    assert_eq!(body["groups"][0]["date"], "Unknown");
+    assert_eq!(body["groups"][0]["media"][0]["id"], json!(media_id));
 }

@@ -6,7 +6,7 @@ use tracing::info;
 use llm_service::config::Config;
 use llm_service::logging::init_logging;
 use llm_service::provider::ServiceManager;
-use llm_service::routes::{serve, AppState};
+use llm_service::routes::{serve, AppState, DEFAULT_READ_IDLE_TIMEOUT};
 use llm_service::scheduler::Scheduler;
 use llm_service::transport::ConnectionRegistry;
 
@@ -60,9 +60,9 @@ async fn main() {
     };
 
     info!("Starting LLM service on {}", listener.local_addr().unwrap());
-    let manager = Arc::new(tokio::sync::Mutex::new(ServiceManager::new(Arc::clone(
-        &config,
-    ))));
+    let service_manager = ServiceManager::new(Arc::clone(&config));
+    let active_provider = service_manager.active_provider_watcher();
+    let manager = Arc::new(tokio::sync::Mutex::new(service_manager));
     let connections = Arc::new(ConnectionRegistry::default());
     let scheduler = Arc::new(
         Scheduler::new(
@@ -77,8 +77,10 @@ async fn main() {
     let state = AppState {
         config,
         manager,
+        active_provider,
         scheduler,
         connections,
+        read_idle_timeout: DEFAULT_READ_IDLE_TIMEOUT,
     };
     if let Err(error) = serve(listener, state).await {
         tracing::error!("LLM service failed: {error}");

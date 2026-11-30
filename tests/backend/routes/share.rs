@@ -53,6 +53,8 @@ async fn public_link_creation_requires_owner_access_and_valid_options() {
     for payload in [
         json!({ "mediaId": media_id, "password": "  " }),
         json!({ "mediaId": media_id, "expiresInDays": 0 }),
+        json!({ "mediaId": media_id, "expiresInDays": 3651 }),
+        json!({ "mediaId": media_id, "expiresInDays": i32::MAX }),
     ] {
         server
             .post("/api/v1/share/create")
@@ -259,6 +261,7 @@ async fn password_protected_public_shares_use_a_path_scoped_secure_session_cooki
     let (app, pool) = create_test_app();
     let owner_id = create_test_user(&pool, "protected-owner", "protected-owner@example.com");
     let media_id = create_test_media(&pool, "protected.jpg");
+    grant_media(&pool, media_id, owner_id, 2);
     let password_hash = hash_password("secret").expect("password hash");
     pool.get()
         .expect("connection")

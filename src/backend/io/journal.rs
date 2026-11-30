@@ -737,7 +737,7 @@ where
 }
 
 pub(crate) fn prepare_committed_cleanup(
-    transaction: &rusqlite::Transaction<'_>,
+    connection: &Connection,
     plan: FileOperationPlan,
 ) -> rusqlite::Result<PrepareJournalOutcome> {
     plan.validate().map_err(|_| rusqlite::Error::InvalidQuery)?;
@@ -749,7 +749,7 @@ pub(crate) fn prepare_committed_cleanup(
     {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    insert_file_operation(transaction, &plan, None, true)
+    insert_file_operation(connection, &plan, None, true)
 }
 
 pub(crate) fn file_operation_paths_conflict(
@@ -803,7 +803,7 @@ pub(crate) fn file_operation_paths_conflict(
 }
 
 fn insert_file_operation(
-    transaction: &rusqlite::Transaction<'_>,
+    transaction: &Connection,
     plan: &FileOperationPlan,
     reservation: Option<&JournalSpaceReservationPlan>,
     committed_cleanup: bool,

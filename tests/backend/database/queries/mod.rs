@@ -389,13 +389,17 @@ fn thumbnail_query_distinguishes_missing_media_from_missing_metadata() {
     use rusqlite::OptionalExtension;
 
     let pool = create_test_db();
+    let user_id = create_test_user(&pool, "thumb-query", "thumb-query@example.com");
     let media_id = create_test_media(&pool, "thumbnail-query.jpg");
+    grant_media_access(&pool, media_id, user_id);
     let connection = pool.get().expect("connection");
     let read_thumbnail = |id| {
         connection
-            .query_row(queries::public::SELECT_MEDIA_THUMBNAIL, [id], |row| {
-                row.get::<_, Option<String>>(0)
-            })
+            .query_row(
+                queries::public::SELECT_MEDIA_THUMBNAIL,
+                rusqlite::params![id, user_id],
+                |row| row.get::<_, Option<String>>(0),
+            )
             .optional()
             .expect("thumbnail query")
     };
@@ -415,6 +419,13 @@ fn thumbnail_query_distinguishes_missing_media_from_missing_metadata() {
         read_thumbnail(media_id),
         Some(Some("ready.jpg".to_string()))
     );
+    connection
+        .execute(
+            "UPDATE media_access SET deleted_at = datetime('now') WHERE media_id = ? AND user_id = ?",
+            rusqlite::params![media_id, user_id],
+        )
+        .expect("trash media");
+    assert_eq!(read_thumbnail(media_id), None);
 }
 
 #[test]

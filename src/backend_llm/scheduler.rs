@@ -89,6 +89,60 @@ enum LoadInputsError {
     Inference(ServiceError),
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum QueueState {
+    Staging,
+    Queuing,
+    Processing,
+    CallbackPending,
+    Failed,
+    Deleting,
+}
+
+impl QueueState {
+    const COMMITTED: [Self; 4] = [
+        Self::Queuing,
+        Self::Processing,
+        Self::CallbackPending,
+        Self::Failed,
+    ];
+    const ACTIVE_AND_FAILED: [Self; 5] = [
+        Self::Staging,
+        Self::Queuing,
+        Self::Processing,
+        Self::CallbackPending,
+        Self::Failed,
+    ];
+    const ALL: [Self; 6] = [
+        Self::Staging,
+        Self::Queuing,
+        Self::Processing,
+        Self::CallbackPending,
+        Self::Failed,
+        Self::Deleting,
+    ];
+    const REMOVABLE_ON_CANCEL: [Self; 3] = [Self::Queuing, Self::CallbackPending, Self::Failed];
+
+    fn dir_name(self) -> &'static str {
+        match self {
+            Self::Staging => ".tmp",
+            Self::Queuing => "queuing",
+            Self::Processing => "processing",
+            Self::CallbackPending => "callback_pending",
+            Self::Failed => "failed",
+            Self::Deleting => ".deleting",
+        }
+    }
+
+    fn dir_path(self, queue_dir: &Path) -> PathBuf {
+        queue_dir.join(self.dir_name())
+    }
+
+    fn job_path(self, queue_dir: &Path, job_id: &str) -> PathBuf {
+        self.dir_path(queue_dir).join(job_id)
+    }
+}
+
 impl Scheduler {
     pub fn new(
         queue_dir: PathBuf,
@@ -96,13 +150,10 @@ impl Scheduler {
         manager: Arc<Mutex<ServiceManager>>,
         result_delivery: Arc<dyn ResultDeliveryTransport>,
     ) -> Result<Self, ServiceError> {
-        std::fs::create_dir_all(queue_dir.join("queuing")).map_err(io_error)?;
-        std::fs::create_dir_all(queue_dir.join("processing")).map_err(io_error)?;
-        std::fs::create_dir_all(queue_dir.join("callback_pending")).map_err(io_error)?;
-        std::fs::create_dir_all(queue_dir.join("failed")).map_err(io_error)?;
+        for state in QueueState::ALL {
+            std::fs::create_dir_all(state.dir_path(&queue_dir)).map_err(io_error)?;
+        }
         std::fs::create_dir_all(queue_dir.join("cancelled")).map_err(io_error)?;
-        std::fs::create_dir_all(queue_dir.join(".tmp")).map_err(io_error)?;
-        std::fs::create_dir_all(queue_dir.join(".deleting")).map_err(io_error)?;
         recover_queue(&queue_dir)?;
         let content_store = Arc::new(StdMutex::new(ContentStore::new(&queue_dir)?));
         let queue_capacity = QueueCapacityManager::new(
@@ -250,34 +301,14 @@ impl Scheduler {
             if self.cancellation_marker(client_id, id).exists() {
                 continue;
             }
-            let mut found = false;
-            for state in [
-                ".tmp",
-                "queuing",
-                "processing",
-                "callback_pending",
-                "failed",
-                ".deleting",
-            ] {
-                let path = self.queue_dir.join(state).join(id);
-                match std::fs::read(path.join("manifest.json")) {
-                    Ok(bytes) => {
-                        let manifest: QueueManifest = serde_json::from_slice(&bytes)
-                            .map_err(|error| ServiceError::Internal(error.to_string()))?;
-                        if manifest.client_id != client_id {
-                            return Err(ServiceError::Conflict(
-                                "job belongs to another client".to_string(),
-                            ));
-                        }
-                        found = true;
-                        break;
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(io_error(error)),
+            match self.find_job(id, &QueueState::ALL)? {
+                Some((_, _, manifest)) if manifest.client_id != client_id => {
+                    return Err(ServiceError::Conflict(
+                        "job belongs to another client".to_string(),
+                    ));
                 }
-            }
-            if !found {
-                missing.push(id.clone());
+                Some(_) => {}
+                None => missing.push(id.clone()),
             }
         }
         Ok(missing)
@@ -342,14 +373,8 @@ impl Scheduler {
                 ));
             }
         }
-        for state in [
-            ".tmp",
-            "queuing",
-            "processing",
-            "callback_pending",
-            "failed",
-        ] {
-            let entries = std::fs::read_dir(self.queue_dir.join(state)).map_err(io_error)?;
+        for state in QueueState::ACTIVE_AND_FAILED {
+            let entries = std::fs::read_dir(state.dir_path(&self.queue_dir)).map_err(io_error)?;
             for entry in entries {
                 let entry = entry.map_err(io_error)?;
                 if !entry.file_type().map_err(io_error)?.is_dir() {
@@ -375,44 +400,36 @@ impl Scheduler {
             missing_jobs: 0,
         };
         for job_id in job_ids {
-            let owns_existing_job = [
-                ".tmp",
-                "queuing",
-                "processing",
-                "callback_pending",
-                "failed",
-            ]
-            .iter()
-            .filter_map(|state| {
-                self.read_manifest(&self.queue_dir.join(state).join(&job_id))
-                    .ok()
-            })
-            .any(|manifest| manifest.client_id == client_id);
+            let found = self
+                .find_job(&job_id, &QueueState::ACTIVE_AND_FAILED)
+                .ok()
+                .flatten();
+            let owns_existing_job = found
+                .as_ref()
+                .is_some_and(|(_, _, manifest)| manifest.client_id == client_id);
             if !owns_existing_job && !request.job_ids.contains(&job_id) {
                 continue;
             }
             if !owns_existing_job
-                && [
-                    ".tmp",
-                    "queuing",
-                    "processing",
-                    "callback_pending",
-                    "failed",
-                ]
-                .iter()
-                .any(|state| self.queue_dir.join(state).join(&job_id).exists())
+                && (found.is_some()
+                    || QueueState::ACTIVE_AND_FAILED
+                        .iter()
+                        .any(|state| state.job_path(&self.queue_dir, &job_id).exists()))
             {
                 response.missing_jobs += 1;
                 continue;
             }
             let marker = self.cancellation_marker(client_id, &job_id);
             let existed = !create_cancellation_marker(&marker)?;
-            if self.queue_dir.join("processing").join(&job_id).exists() {
+            if QueueState::Processing
+                .job_path(&self.queue_dir, &job_id)
+                .exists()
+            {
                 response.running_jobs += 1;
                 continue;
             }
             let mut removed = false;
-            let staging = self.queue_dir.join(".tmp").join(&job_id);
+            let staging = QueueState::Staging.job_path(&self.queue_dir, &job_id);
             if staging.exists() {
                 let manifest = self.read_manifest(&staging)?;
                 lock_content_store(&self.content_store)?
@@ -421,7 +438,7 @@ impl Scheduler {
                     removed = true;
                 }
             }
-            for state in ["queuing", "callback_pending", "failed"] {
+            for state in QueueState::REMOVABLE_ON_CANCEL {
                 removed |= self.remove_cancelled_job(state, &job_id)?;
             }
             if removed || existed {
@@ -433,16 +450,15 @@ impl Scheduler {
         Ok(response)
     }
 
-    fn remove_cancelled_job(&self, state: &str, job_id: &str) -> Result<bool, ServiceError> {
-        let source = self.queue_dir.join(state).join(job_id);
+    fn remove_cancelled_job(&self, state: QueueState, job_id: &str) -> Result<bool, ServiceError> {
+        let source = state.job_path(&self.queue_dir, job_id);
         if !source.exists() {
             return Ok(false);
         }
         let manifest = self.read_manifest(&source)?;
-        let deleting = self
-            .queue_dir
-            .join(".deleting")
-            .join(format!("cancel-{state}-{job_id}"));
+        let deleting = QueueState::Deleting
+            .dir_path(&self.queue_dir)
+            .join(format!("cancel-{}-{job_id}", state.dir_name()));
         match std::fs::rename(&source, &deleting) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
@@ -897,7 +913,7 @@ impl Scheduler {
                 .cancellation_marker(&manifest.client_id, &manifest.job_id)
                 .exists()
             {
-                self.remove_cancelled_job("queuing", &manifest.job_id)?;
+                self.remove_cancelled_job(QueueState::Queuing, &manifest.job_id)?;
                 continue;
             }
             let processing_path = self.queue_dir.join("processing").join(&manifest.job_id);
@@ -1241,7 +1257,8 @@ impl Scheduler {
                     .cancellation_marker(&manifest.client_id, &manifest.job_id)
                     .exists()
                 {
-                    let _ = self.remove_cancelled_job("callback_pending", &manifest.job_id);
+                    let _ =
+                        self.remove_cancelled_job(QueueState::CallbackPending, &manifest.job_id);
                 } else {
                     self.result_delivery_work.notify();
                 }
@@ -1556,13 +1573,31 @@ impl Scheduler {
         serde_json::from_slice(&std::fs::read(path.join("manifest.json")).map_err(io_error)?)
             .map_err(|error| ServiceError::BadRequest(error.to_string()))
     }
+    fn find_job(
+        &self,
+        job_id: &str,
+        states: &[QueueState],
+    ) -> Result<Option<(QueueState, PathBuf, QueueManifest)>, ServiceError> {
+        for &state in states {
+            let path = state.job_path(&self.queue_dir, job_id);
+            match std::fs::read(path.join("manifest.json")) {
+                Ok(bytes) => {
+                    let manifest: QueueManifest = serde_json::from_slice(&bytes)
+                        .map_err(|error| ServiceError::Internal(error.to_string()))?;
+                    return Ok(Some((state, path, manifest)));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(io_error(error)),
+            }
+        }
+        Ok(None)
+    }
+
     fn existing_manifest(&self, job_id: &str) -> Option<QueueManifest> {
-        ["queuing", "processing", "callback_pending", "failed"]
-            .iter()
-            .find_map(|state| {
-                self.read_manifest(&self.queue_dir.join(state).join(job_id))
-                    .ok()
-            })
+        self.find_job(job_id, &QueueState::COMMITTED)
+            .ok()
+            .flatten()
+            .map(|(_, _, manifest)| manifest)
     }
     fn fail(&self, path: PathBuf, error: String) {
         let cancelled = self.read_manifest(&path).is_ok_and(|manifest| {
@@ -1684,69 +1719,45 @@ fn sync_directory(path: &Path) -> Result<(), ServiceError> {
 }
 
 fn recover_queue(queue_dir: &Path) -> Result<(), ServiceError> {
-    // Older versions parked valid results after transient delivery retry exhaustion.
-    // Only that specific failure is recoverable here; permanent rejection stays terminal.
-    for entry in std::fs::read_dir(queue_dir.join("failed")).map_err(io_error)? {
-        let entry = entry.map_err(io_error)?;
-        let path = entry.path();
-        let failure = match std::fs::read_to_string(path.join("failure.json")) {
-            Ok(failure) => failure,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(io_error(error)),
-        };
-        if !failure.starts_with(
-            "upstream inference request failed: result delivery retry attempts exhausted after ",
-        ) || !durable_result_is_complete(&path)
-        {
-            continue;
-        }
-        let manifest: QueueManifest =
-            serde_json::from_slice(&std::fs::read(path.join("manifest.json")).map_err(io_error)?)
-                .map_err(|error| ServiceError::BadRequest(error.to_string()))?;
-        let marker = queue_dir
-            .join("cancelled")
-            .join(format!("{}-{}", manifest.client_id, manifest.job_id));
-        if marker.exists() {
-            continue;
-        }
-        let destination = queue_dir.join("callback_pending").join(entry.file_name());
-        transition_directory(&path, &destination)?;
-        tracing::info!(
-            job_id = manifest.job_id,
-            "Resumed durable result delivery after legacy retry exhaustion"
-        );
-    }
-    let temporary_dir = queue_dir.join(".tmp");
+    let temporary_dir = QueueState::Staging.dir_path(queue_dir);
     for entry in std::fs::read_dir(&temporary_dir).map_err(io_error)? {
         let entry = entry.map_err(io_error)?;
         std::fs::remove_dir_all(entry.path()).map_err(io_error)?;
     }
-    for entry in std::fs::read_dir(queue_dir.join(".deleting")).map_err(io_error)? {
+    for entry in std::fs::read_dir(QueueState::Deleting.dir_path(queue_dir)).map_err(io_error)? {
         let entry = entry.map_err(io_error)?;
         std::fs::remove_dir_all(entry.path()).map_err(io_error)?;
     }
-    for entry in std::fs::read_dir(queue_dir.join("processing")).map_err(io_error)? {
+    for entry in std::fs::read_dir(QueueState::Processing.dir_path(queue_dir)).map_err(io_error)? {
         let entry = entry.map_err(io_error)?;
         let source = entry.path();
         let destination = if durable_result_is_complete(&source) {
             remove_result_temporaries(&source)?;
-            queue_dir.join("callback_pending").join(entry.file_name())
+            QueueState::CallbackPending
+                .dir_path(queue_dir)
+                .join(entry.file_name())
         } else {
             remove_partial_result(&source)?;
-            queue_dir.join("queuing").join(entry.file_name())
+            QueueState::Queuing
+                .dir_path(queue_dir)
+                .join(entry.file_name())
         };
         if !destination.exists() {
             transition_directory(&source, &destination)?;
         }
     }
-    for entry in std::fs::read_dir(queue_dir.join("callback_pending")).map_err(io_error)? {
+    for entry in
+        std::fs::read_dir(QueueState::CallbackPending.dir_path(queue_dir)).map_err(io_error)?
+    {
         let entry = entry.map_err(io_error)?;
         if durable_result_is_complete(&entry.path()) {
             remove_result_temporaries(&entry.path())?;
             continue;
         }
         remove_partial_result(&entry.path())?;
-        let destination = queue_dir.join("queuing").join(entry.file_name());
+        let destination = QueueState::Queuing
+            .dir_path(queue_dir)
+            .join(entry.file_name());
         if !destination.exists() {
             transition_directory(&entry.path(), &destination)?;
         }
