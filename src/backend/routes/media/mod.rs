@@ -13,8 +13,8 @@ use crate::auth::{
     MediaAccessAuthorization,
 };
 use crate::database::operations::{
-    BinaryMediaQuery, BinaryMediaRecord, FinalizeMediaUpdate, MediaBatchQuery, MoveMediaToTrash,
-    PrepareMediaUpdate, TimelineMarkersQuery, TimelinePageQuery, VideoArtifactRepair,
+    BinaryMediaQuery, BinaryMediaRecord, FinalizeMediaUpdate, MediaArtifactRepair, MediaBatchQuery,
+    MoveMediaToTrash, PrepareMediaUpdate, TimelineMarkersQuery, TimelinePageQuery,
 };
 use crate::error::{AppError, AppResult};
 use crate::executor::ExecutorErrorKind;
@@ -486,22 +486,35 @@ async fn get_media_preview(
     headers: HeaderMap,
 ) -> AppResult<Response> {
     let user_id = authorization.authorize(media_id, MediaAccessResource::Preview)?;
-    let media = load_binary_media_info(&state, user_id, media_id, false).await?;
+    serve_preview(&state, &admission, user_id, media_id, &headers, false).await
+}
+pub(crate) async fn serve_preview(
+    state: &AppState,
+    admission: &HttpRequestAdmission,
+    user_id: i64,
+    media_id: i64,
+    headers: &HeaderMap,
+    deleted: bool,
+) -> AppResult<Response> {
+    let media = load_binary_media_info(state, user_id, media_id, deleted).await?;
+    if deleted && media.preview_path.is_none() {
+        return Err(AppError::NotFound("Trash preview is unavailable".into()));
+    }
     let (storage_root, path, content_type) = resolve_preview_path(&media)?;
     serve_media_artifact(
-        &state,
+        state,
         BinaryMediaQuery {
             user_id,
             media_id,
-            deleted: false,
+            deleted,
         },
         &media,
         storage_root,
         path,
         FileResponseOptions {
-            admission: &admission,
+            admission,
             content_type: &content_type,
-            headers: &headers,
+            headers,
             filename: None,
             allow_ranges: media.media_type == "video",
             content_disposition: ContentDisposition::Inline,
@@ -553,7 +566,13 @@ async fn serve_thumbnail(
     deleted: bool,
 ) -> AppResult<Response> {
     let media = load_binary_media_info(state, user_id, media_id, deleted).await?;
-    let path = thumbnail_relative_path(media.thumbnail_path.as_deref())?;
+    let path = thumbnail_relative_path(media.thumbnail_path.as_deref()).inspect_err(|error| {
+        if !deleted && matches!(error, AppError::ThumbnailNotReady) {
+            if let Some(hint) = super::media_load::hint::LoadHint::parse(headers) {
+                hint.register(state, user_id, media_id);
+            }
+        }
+    })?;
     serve_media_artifact(
         state,
         BinaryMediaQuery {
@@ -587,15 +606,21 @@ async fn serve_media_artifact(
     options: FileResponseOptions<'_>,
 ) -> AppResult<Response> {
     let file_io = &state.executors.file_io;
-    let repair = (!access.deleted
-        && media.media_type == "video"
-        && storage_root != StorageRootId::Originals)
-        .then(|| VideoArtifactRepair {
+    let hint = super::media_load::hint::LoadHint::parse(options.headers);
+    if let Some(h) = hint {
+        state
+            .scheduler
+            .media_demand()
+            .begin(access.user_id, h.session, h.generation);
+    }
+    let repair = (!access.deleted && storage_root != StorageRootId::Originals).then(|| {
+        MediaArtifactRepair {
             media_id: access.media_id,
             user_id: access.user_id,
             storage_root,
             missing_path: path.clone(),
-        });
+        }
+    });
     let response = serve_file(file_io, storage_root, path, options).await;
     let Some(repair) = repair else {
         return response;
@@ -613,11 +638,21 @@ async fn serve_media_artifact(
         Ok((session, snapshot)) => {
             drop(session);
             if snapshot.byte_size > 0 {
-                state
+                if let Some(_wake) = state
                     .executors
                     .sqlite
-                    .queue_missing_video_artifact_request(repair)
-                    .await?;
+                    .queue_missing_media_artifact_request(repair, state.scheduler.clone())
+                    .await?
+                {
+                    if let Some(h) = hint {
+                        state.scheduler.media_demand().register_current(
+                            access.user_id,
+                            h.session,
+                            h.generation,
+                            access.media_id,
+                        );
+                    }
+                }
             }
         }
         Err(error) if error.kind == ExecutorErrorKind::FileNotFound => {}

@@ -126,6 +126,7 @@ struct MainShell: View {
             })
             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: navigationOpen)
         }
+        .task(id:selected){await model.api.loads.begin(api:model.api)}
         .onChange(of: selected) { previous, destination in visited.formUnion([previous, destination]); navigationOpen = false }
     }
     @ViewBuilder private func content(_ destination: Destination) -> some View {

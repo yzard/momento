@@ -319,7 +319,7 @@ async fn browser_security_headers(request: Request<Body>, next: middleware::Next
         .or_insert(HeaderValue::from_static("strict-origin-when-cross-origin"));
     headers.insert(
         HeaderName::from_static("permissions-policy"),
-        HeaderValue::from_static("camera=(), geolocation=(), microphone=()"),
+        HeaderValue::from_static("camera=(), geolocation=(self), microphone=()"),
     );
     response
 }

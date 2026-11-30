@@ -27,6 +27,7 @@ pub async fn generate_media_metadata(
     media_id: i64,
     claim_token: &str,
     config: &Config,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), MetadataGenerationError> {
     let media = executors
         .sqlite
@@ -53,6 +54,7 @@ pub async fn generate_media_metadata(
                 crate::io::file::NormalizedStoragePath::parse(&file_path)
                     .map_err(|error| error.to_string())?,
                 &config.media_process,
+                cancellation,
             )
             .await
             .map_err(|error| format!("canonical image validation failed: {error}"))?,
@@ -107,6 +109,7 @@ pub async fn generate_media_metadata(
             .map_err(|error| error.to_string())?,
         &media_type,
         &config.media_process,
+        cancellation,
     )
     .await?;
     let derived_location = executors
@@ -143,6 +146,7 @@ pub async fn generate_media_metadata(
         ),
         &config.media_process,
         claim_token,
+        cancellation,
     )
     .await?;
     let video_plan = if media_type == "video" {
@@ -262,6 +266,7 @@ pub async fn generate_media_metadata(
         video_plan.as_ref(),
         &artifact_output_limits,
         config,
+        cancellation,
     )
     .await
     {
@@ -276,6 +281,10 @@ pub async fn generate_media_metadata(
                 .display()
         )
         .into());
+    }
+    if cancellation.is_some_and(|t| t.is_cancelled()) {
+        artifact_batch.cancel(executors).await;
+        return Err("media demand released".to_string().into());
     }
     let committed_artifacts = match artifact_batch.publish(executors, artifact_version).await {
         Ok(group) => group,
@@ -347,6 +356,7 @@ async fn generate_metadata_artifact_batch(
     video_plan: Option<&super::video_preview::PreviewPlan>,
     output_limits: &[u64],
     config: &Config,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     if !matches!(output_limits.len(), 2 | 3) {
         return Err("metadata artifact output limits do not match the batch".to_string());
@@ -369,6 +379,7 @@ async fn generate_metadata_artifact_batch(
                 output_limits[2],
                 video_plan.ok_or_else(|| "video preview plan missing".to_string())?,
                 config.media_process.maximum_stderr_bytes,
+                cancellation,
             )
             .await?;
         } else {
@@ -379,6 +390,7 @@ async fn generate_metadata_artifact_batch(
                 90,
                 output_limits[2],
                 &config.media_process,
+                cancellation,
             )
             .await
             .map_err(|error| format!("web preview generation failed: {error}"))?;
@@ -395,6 +407,7 @@ async fn generate_metadata_artifact_batch(
         config.metadata.thumbnails_max_size,
         output_limits[0],
         config,
+        cancellation,
     )
     .await
     .map_err(|error| format!("thumbnail generation failed: {error}"))?;
@@ -406,6 +419,7 @@ async fn generate_metadata_artifact_batch(
         config.metadata.thumbnails_quality,
         output_limits[1],
         &config.media_process,
+        cancellation,
     )
     .await
     .map_err(|error| format!("tiny thumbnail generation failed: {error}"))?;
@@ -420,6 +434,7 @@ async fn generate_prepared_thumbnail(
     maximum_size: u32,
     maximum_output_bytes: u64,
     config: &Config,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     if media_type == "image" {
         generate_image_thumbnail_prepared(
@@ -430,6 +445,7 @@ async fn generate_prepared_thumbnail(
             config.metadata.thumbnails_quality,
             maximum_output_bytes,
             &config.media_process,
+            cancellation,
         )
         .await
     } else {
@@ -441,6 +457,7 @@ async fn generate_prepared_thumbnail(
             config.metadata.thumbnails_quality,
             maximum_output_bytes,
             &config.media_process,
+            cancellation,
         )
         .await
     }
@@ -502,6 +519,7 @@ async fn prepare_ai_inputs(
     media_dimensions: (Option<i32>, Option<i32>),
     process_config: &crate::config::MediaProcessConfig,
     claim_token: &str,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<Vec<MetadataAiInputWrite>, String> {
     let input = if media_type == "video" {
         let filename = format!("{}.png", original.content_hash);
@@ -555,6 +573,7 @@ async fn prepare_ai_inputs(
                 maximum_frame_bytes,
                 process_config,
                 claim_token,
+                cancellation,
             )
             .await?;
         }
@@ -742,6 +761,7 @@ async fn extract_first_video_frame(
     maximum_output_bytes: u64,
     process_config: &crate::config::MediaProcessConfig,
     claim_token: &str,
+    cancellation: Option<&crate::runtime::DemandCancellation>,
 ) -> Result<(), String> {
     let publication = crate::processor::artifact::prepare_artifact_publication(
         executors,
@@ -797,6 +817,7 @@ async fn extract_first_video_frame(
                 maximum_bytes: maximum_output_bytes,
             },
         ],
+        cancellation,
     )
     .await;
     let output = match output {

@@ -9,6 +9,10 @@ struct AdminView: View {
     @State private var metadata: MetadataStatus?
     @State private var ai: AiStatusResponse?
     @State private var loaded = false
+    @State private var concurrencyUser:User?
+    @State private var limit=""
+    @State private var serverDefault:Int?
+    @State private var maximum:Int?
     @State private var creatingUser = false
     @State private var roleChange: UserRoleChange?
     @State private var width: CGFloat = 390
@@ -42,6 +46,14 @@ struct AdminView: View {
                 catch { model.error = error.localizedDescription }
             }
             .refreshable { await load() }
+            .sheet(item:$concurrencyUser){user in
+                NavigationStack {Form {
+                    TextField("Default (\(serverDefault ?? 2))",text:$limit).keyboardType(.numberPad)
+                    Button("Save"){if let value=Int(limit){Task{await saveConcurrency(user,value)}}}
+                        .disabled(!(1...max(1,maximum ?? 1)).contains(Int(limit) ?? 0))
+                    Button("Use default"){Task{await saveConcurrency(user,nil)}}
+                }.navigationTitle("Generation concurrency")}
+            }
             .sheet(isPresented: $creatingUser) { CreateUserEditor { users.append($0) } }
             .confirmationDialog("Change user role?", isPresented: Binding(get: { roleChange != nil }, set: { if !$0 { roleChange = nil } }), titleVisibility: .visible) {
                 if let change = roleChange {
@@ -67,7 +79,7 @@ struct AdminView: View {
                     Divider()
                     HStack(spacing: 0) {
                         VStack(alignment: .leading) {
-                            Text(user.username).fontWeight(.semibold)
+                            VStack(alignment:.leading){Text(user.username); if maximum != nil {Button("Generation concurrency"){limit=user.generationConcurrency.map(String.init) ?? "";concurrencyUser=user}.font(.caption)}}.fontWeight(.semibold)
                             if user.isReserved { Text("RESERVED").font(.caption).foregroundStyle(.tint) }
                         }.adminCell(widths[0])
                         Text(user.email).adminCell(widths[1])
@@ -176,6 +188,13 @@ struct AdminView: View {
                 .buttonStyle(.glass).frame(width: compact ? 72 : nil).frame(maxWidth: compact ? nil : .infinity).disabled(running).accessibilityLabel("Clean \(label) data")
         }.disabled(model.busy || blocked)
     }
+    private func saveConcurrency(_ user:User,_ value:Int?) async {
+        await model.perform {
+            let changed:User=try await model.api.call("user/update-generation-concurrency",GenerationConcurrencyRequest(userId:user.id,generationConcurrency:value))
+            if let index=users.firstIndex(where:{$0.id==user.id}){users[index]=changed}
+            concurrencyUser=nil
+        }
+    }
     private func updateUser(_ user: User, role: String?, active: Bool?) async {
         guard AdminPolicy.canChangeRole(user, currentUserId: model.session?.user.id), active == nil || AdminPolicy.canDeactivateOrDelete(user, currentUserId: model.session?.user.id) else { return }
         await model.perform {
@@ -187,7 +206,7 @@ struct AdminView: View {
         guard model.session?.user.role == "admin" else { return }
         await model.perform {
             switch destination {
-            case .users: let response: UsersResponse = try await model.api.call("user/list", EmptyRequest()); users = response.users
+            case .users: let response: UsersResponse = try await model.api.call("user/list", EmptyRequest()); users = response.users;serverDefault=response.generationConcurrencyDefault;maximum=response.generationConcurrencyMaximum
             case .imports: imports = try await model.api.call("import/status", EmptyRequest())
             case .metadata: metadata = try await model.api.call("metadata/status", EmptyRequest())
             default: ai = try await model.api.call("ai/status", EmptyRequest())

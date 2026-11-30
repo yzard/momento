@@ -10,6 +10,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeMapScreenTest {
+    @Test fun deniedAndMovedStatesPreserveTheCurrentViewport() = kotlinx.coroutines.runBlocking {
+        val fix = DeviceFix(40.0, -74.0, 12.0)
+        var calls = 0
+        val source = CurrentLocationSource { calls++; fix }
+        assertNull(currentFix(source, false))
+        assertEquals(0, calls)
+        assertEquals(fix, currentFix(source, true))
+        assertTrue(centerOnFix(fix, false))
+        assertFalse(centerOnFix(fix, true))
+        assertFalse(centerOnFix(null, false))
+    }
+
     @Test fun boundingBoxKeepsVisibleMapEdgesInServerOrder() {
         val bounds = BoundingBox(north = 52.0, south = 51.0, east = 5.0, west = 4.0)
         assertEquals(52.0, bounds.north, 0.0)

@@ -75,7 +75,7 @@ class AdminSectionInstrumentedTest {
                     busyUserIds = emptySet(),
                     changeRole = { _, _ -> },
                     toggleActive = {},
-                    delete = {},
+                    editLimit={},delete = {},
                 )
             }
         }

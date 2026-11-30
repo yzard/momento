@@ -1,3 +1,4 @@
+import { useScheduledAsset } from '../../hooks/useScheduledAsset'
 import { useEffect, useRef, useState } from 'react'
 import { mediaApi } from '../../api/media'
 import { cn } from '../../lib/utils'
@@ -11,6 +12,20 @@ interface ThumbnailStripProps {
   currentIndex: number
   onIndexChange: (index: number) => void
   className?: string
+}
+
+function StripImage({ id }: { id: number }) {
+  const url = useScheduledAsset(mediaApi.getThumbnailURL(id, 'tiny'), 3)
+  return (
+    <img
+      src={url}
+      alt=""
+
+      decoding="async"
+      draggable={false}
+      className="h-full w-full object-cover"
+    />
+  )
 }
 
 export function ThumbnailStrip({
@@ -71,14 +86,7 @@ export function ThumbnailStrip({
               className={`absolute top-0 h-14 w-14 cursor-pointer overflow-hidden rounded-tile border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${index === currentIndex ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'}`}
               style={{ left: index * ITEM_WIDTH + 2 }}
             >
-              <img
-                src={mediaApi.getThumbnailURL(id, 'tiny')}
-                alt=""
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                className="h-full w-full object-cover"
-              />
+              <StripImage id={id} />
             </button>
           )
         })}

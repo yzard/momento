@@ -68,6 +68,21 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         #expect(requests[2].value(forHTTPHeaderField: "Authorization") == "Bearer new")
         try await api.forgetSession()
     }
+    @Test func assetHintsRequireServerSupportAndRotateWithLogin() async throws {
+        let api = client([(200, "a"), (200, "b"), (200, "c")])
+        _ = try await api.asset(path: "media/7/thumbnail", priority: 2)
+        await api.loads.configure(true)
+        _ = try await api.asset(path: "media/7/preview", priority: 0)
+        await api.loads.rotateIdentity()
+        _ = try await api.asset(path: "media/8/thumbnail", priority: 1)
+        let requests = StubProtocol.state.withLock { $0.requests }
+        #expect(requests[0].value(forHTTPHeaderField: "Momento-Load-Session") == nil)
+        let session = try #require(requests[1].value(forHTTPHeaderField: "Momento-Load-Session"))
+        #expect(UUID(uuidString: session) != nil)
+        #expect(requests[1].value(forHTTPHeaderField: "Momento-Load-Generation") == "1")
+        #expect(requests[2].value(forHTTPHeaderField: "Momento-Load-Session") != session)
+    }
+
     @Test func exposesServerDetail() async {
         let api = client([(403, "{\"detail\":\"Administrator required\"}")])
         do { let _: MessageResponse = try await api.call("ai/start", EmptyRequest()); Issue.record("Expected rejection") }

@@ -117,16 +117,7 @@ internal fun <GridEntry> LazyMediaGrid(
 
 @Composable
 fun MediaThumbnail(media: Media, repository: AuthenticatedMediaRepository, trashed: Boolean, tiny: Boolean, modifier: Modifier) {
-    val url by produceState<String?>(null, media.id, trashed, tiny) {
-        value = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
-    }
-    MomentoAsyncImage(
-        model = url,
-        repository = repository,
-        contentDescription = media.originalFilename,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-    )
+    io.github.yzard.momento.core.ui.ProgressiveMomentoImage(media,repository,trashed,tiny,false,false,ContentScale.Crop,modifier)
 }
 
 @Composable

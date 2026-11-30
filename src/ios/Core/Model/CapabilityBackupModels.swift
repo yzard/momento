@@ -1,6 +1,7 @@
 import Foundation
 
 struct FeatureFlags: Codable, Sendable {
+    var mediaLoadSessions:Bool?
     var llm: Bool
     var imageTagging: Bool
     var deduplicate: Bool
@@ -45,6 +46,7 @@ struct BackupBatchResult: Codable, Sendable { var key: String; var upload: Backu
 struct BackupBatchError: Codable, Sendable { var status: Int; var detail: String }
 
 struct Capabilities: Codable, Sendable {
+    var thumbnailsMaxSize:Int?
     var appVersion: String
     var apiVersion: Int
     var supportedMediaExtensions: [String]

@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,7 +65,7 @@ describe('Lightbox', () => {
     const change = vi.fn()
     const view = render(viewer(ids, 900, change))
     await screen.findByRole('img', { name: '901.jpg' })
-    expect(mocks.getBatch).toHaveBeenCalledWith([901], expect.any(AbortSignal))
+    expect(mocks.getBatch).toHaveBeenCalledWith([899, 900, 901, 902, 903], expect.any(AbortSignal))
     expect(screen.getByText('901 / 1500')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Next media' }))
     expect(change).toHaveBeenCalledWith(901)
@@ -72,7 +74,11 @@ describe('Lightbox', () => {
     view.rerender(viewer([...ids], 1499, change))
     await screen.findByRole('img', { name: '1500.jpg' })
     expect(screen.queryByRole('button', { name: 'Next media' })).toBeNull()
-    expect(mocks.getBatch.mock.calls.map(([batch]) => batch)).toEqual([[901], [902], [1500]])
+    expect(mocks.getBatch.mock.calls.map(([batch]) => batch)).toEqual([
+      [899, 900, 901, 902, 903],
+      [900, 901, 902, 903, 904],
+      [1498, 1499, 1500],
+    ])
     view.rerender(viewer([...ids], 1499, change))
     expect(mocks.getBatch).toHaveBeenCalledTimes(3)
   })
@@ -297,8 +303,8 @@ describe('Lightbox', () => {
         />
       </MemoryRouter>
     )
-    expect((await screen.findByRole('img', { name: 'first.jpg' })).getAttribute('src')).toBe(
-      '/api/v1/media/1/preview'
+    expect((await screen.findByRole('img', { name: 'first.jpg' })).getAttribute('src')).toMatch(
+      /^blob:/
     )
 
     view.rerender(
@@ -312,8 +318,8 @@ describe('Lightbox', () => {
         />
       </MemoryRouter>
     )
-    expect((await screen.findByRole('img', { name: 'second.jpg' })).getAttribute('src')).toBe(
-      '/api/v1/media/2/preview'
+    expect((await screen.findByRole('img', { name: 'second.jpg' })).getAttribute('src')).toMatch(
+      /^blob:/
     )
   })
 

@@ -8,6 +8,8 @@ import retrofit2.http.Path
 import retrofit2.http.POST
 
 interface LibraryApi {
+    @POST("api/v1/media-load/begin") suspend fun beginLoad(@Body request: io.github.yzard.momento.core.media.loading.LoadGeneration)
+    @POST("api/v1/media-load/end") suspend fun endLoad(@Body request: io.github.yzard.momento.core.media.loading.EndLoad)
     @POST("api/v1/faces/reject") suspend fun rejectFaces(@Body request: RejectFacesRequest): RejectFacesResponse
     @GET("api/v1/faces/detections/{faceId}/thumbnail") suspend fun faceCrop(@Path("faceId") faceId: Long): ResponseBody
     @POST("api/v1/timeline/list") suspend fun timeline(@Body request: TimelineRequest): TimelineResponse

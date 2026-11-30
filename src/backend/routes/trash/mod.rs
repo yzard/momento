@@ -21,11 +21,22 @@ const TRASH_DELETE_PAGE_SIZE: u16 = 128;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/trash/:media_id/preview", get(get_deleted_preview))
         .route("/trash/list", post(list_trash))
         .route("/trash/:media_id/thumbnail", get(get_deleted_thumbnail))
         .route("/trash/restore", post(restore_from_trash))
         .route("/trash/delete", post(permanently_delete))
         .route("/trash/empty", post(empty_trash))
+}
+
+async fn get_deleted_preview(
+    State(state): State<AppState>,
+    Extension(admission): Extension<HttpRequestAdmission>,
+    user: CurrentUser,
+    Path(media_id): Path<i64>,
+    headers: HeaderMap,
+) -> AppResult<Response> {
+    crate::routes::media::serve_preview(&state, &admission, user.id, media_id, &headers, true).await
 }
 
 async fn get_deleted_thumbnail(

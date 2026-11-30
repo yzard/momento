@@ -69,7 +69,8 @@ struct CollectionDetail: View {
                     }.labelStyle(.iconOnly).buttonStyle(.glass).padding().glassEffect(in: .capsule).padding()
                 }
             }
-            .task { if !loaded { await load() } }
+            .task { if !loaded { await model.api.loads.begin(api: model.api); await load() } }
+            .onDisappear { Task { await model.api.loads.begin(api: model.api) } }
             .sheet(isPresented: $editing) { if let album { AlbumEditor(album: album, mediaIds: []) { detail in self.album = detail; publishAlbum() } } }
             .fullScreenCover(item: $viewer) { item in MediaViewer(media: media, initial: item.id, removed: { ids in media.removeAll { ids.contains($0.id) }; publishAlbum() }) }
             .confirmationDialog("Confirm \(action ?? "action")?", isPresented: Binding(get: { action != nil }, set: { if !$0 { action = nil } }), titleVisibility: .visible) {

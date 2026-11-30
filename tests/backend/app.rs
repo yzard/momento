@@ -36,7 +36,7 @@ async fn responses_include_browser_security_headers() {
     assert_eq!(headers.get_all("referrer-policy").iter().count(), 1);
     assert_eq!(
         headers.get("permissions-policy").unwrap(),
-        "camera=(), geolocation=(), microphone=()",
+        "camera=(), geolocation=(self), microphone=()",
     );
     let content_security_policy = headers
         .get("content-security-policy")
@@ -116,6 +116,7 @@ async fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {
     config.server.data_dir = data_directory.clone();
     config.server.static_dir = static_directory.clone();
     config.webdav.mount_path = "/webdav".to_string();
+    config.media_process.user_generation_concurrency = 1;
     config.thread_pool = ThreadPoolConfig {
         cpu_workers: 1,
         network_io_workers: 2,

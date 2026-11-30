@@ -13,6 +13,7 @@ import {
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { authApi, type User } from '../api/auth'
 import { setAuthenticationFailureHandler } from '../api/client'
+import { scheduler } from '../lib/mediaLoading/loadScheduler'
 import { queryClient } from '../lib/queryClient'
 
 interface AuthContextType {
@@ -62,6 +63,7 @@ function useAuthenticationActions(
       }
       if (generation !== sessionGeneration.current)
         throw new Error('Authentication request was superseded')
+      scheduler.reset()
       setUser(userData)
       return userData
     },
@@ -99,6 +101,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     sessionGeneration.current += 1
     setUser(null)
     setIsLoading(false)
+    scheduler.reset()
     queryClient.clear()
   }, [])
 

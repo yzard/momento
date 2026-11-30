@@ -57,6 +57,7 @@ async fn complete_metadata_leaves_reverse_geocoding_to_the_cpu_executor() {
         &relative_path,
         "image",
         &MediaProcessConfig::default(),
+        None,
     )
     .await
     .expect("complete metadata");

@@ -1,3 +1,4 @@
+import { scheduler } from '../lib/mediaLoading/loadScheduler'
 import { useState } from 'react'
 import AlbumList from '../components/albums/AlbumList'
 import AlbumView from '../components/albums/AlbumView'
@@ -11,6 +12,7 @@ export default function Albums() {
   const lightbox = useLightbox()
 
   const handleAlbumClick = (album: Album) => {
+    scheduler.beginGeneration()
     setSelectedAlbumId(album.id)
   }
 
@@ -27,7 +29,10 @@ export default function Albums() {
         {selectedAlbumId ? (
           <AlbumView
             albumId={selectedAlbumId}
-            onBack={() => setSelectedAlbumId(null)}
+            onBack={() => {
+              scheduler.beginGeneration()
+              setSelectedAlbumId(null)
+            }}
             onPhotoClick={handlePhotoClick}
           />
         ) : (

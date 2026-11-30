@@ -38,6 +38,7 @@ export const trashApi = {
     return `/api/v1/trash/${mediaId}/thumbnail`
   },
 
+  getTrashPreviewURL: (id: number) => `/api/v1/trash/${id}/preview`,
   restore: async (mediaIds: number[]): Promise<TrashResponse> => {
     const response = await apiClient.post<TrashResponse>('/trash/restore', {
       mediaIds,

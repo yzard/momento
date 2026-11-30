@@ -1,5 +1,8 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { apiClient } from './api/client'
+import * as loadSession from './lib/mediaLoading/loadSession'
+import { scheduler } from './lib/mediaLoading/loadScheduler'
+import { useEffect, useLayoutEffect, lazy, Suspense } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { useAuth } from './hooks/useAuth'
@@ -54,6 +57,39 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppRoutes() {
+  const { user } = useAuth()
+  const userId = user?.id
+  const location = useLocation()
+  useLayoutEffect(() => {
+    if (userId) scheduler.beginGeneration()
+  }, [location.pathname, location.search, userId])
+  useEffect(() => {
+    if (!userId) return
+    const controller = new AbortController()
+    void apiClient
+      .get('/client/capabilities', { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) {
+          loadSession.configure(
+            data.features?.mediaLoadSessions === true,
+            data.thumbnailsMaxSize ?? 400
+          )
+          loadSession.begin()
+        }
+      })
+      .catch(() => undefined)
+    const hide = () => scheduler.end()
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) scheduler.beginGeneration()
+    }
+    window.addEventListener('pageshow', show)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      controller.abort()
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', show)
+    }
+  }, [userId])
   return (
     <Routes>
       <Route path="/login" element={<Login />} />

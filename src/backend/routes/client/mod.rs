@@ -24,10 +24,12 @@ async fn get_capabilities(
     render_json(
         &state,
         CapabilitiesResponse {
+            thumbnails_max_size: config.metadata.thumbnails_max_size,
             app_version: VERSION.to_string(),
             api_version: 1,
             supported_media_extensions,
             features: FeatureFlagsResponse {
+                media_load_sessions: true,
                 llm: config.llm.enabled,
                 image_tagging: config.llm.enabled,
                 deduplicate: config.llm.enabled,

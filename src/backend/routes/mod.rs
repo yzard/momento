@@ -12,6 +12,7 @@ pub(crate) mod file_stream;
 mod imports;
 mod map;
 mod media;
+mod media_load;
 mod metadata;
 mod places;
 mod public;
@@ -35,6 +36,7 @@ pub fn api_router() -> Router<AppState> {
         .merge(duplicates::router())
         .merge(faces::router())
         .merge(users::router())
+        .merge(media_load::router())
         .merge(media::router())
         .merge(albums::router())
         .merge(map::router())

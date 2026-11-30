@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -17,12 +19,9 @@ vi.mock('../../../src/frontend/api/trash', () => ({
     restore: mocks.restore,
     permanentlyDelete: mocks.permanentlyDelete,
     emptyTrash: mocks.emptyTrash,
+    getTrashPreviewURL: (id: number) => `/api/v1/trash/${id}/preview`,
     getThumbnailURL: (id: number) => `/api/v1/trash/${id}/thumbnail`,
   },
-}))
-
-vi.mock('../../../src/frontend/utils/assetUrlLoader', () => ({
-  trashThumbnailUrlLoader: { load: mocks.loadThumbnail },
 }))
 
 import Trash from '../../../src/frontend/pages/Trash'

@@ -7,6 +7,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { useProgressiveImage } from '../../hooks/useProgressiveImage'
+import { mediaApi } from '../../api/media'
+import { trashApi } from '../../api/trash'
 import { ImageOff, Play } from 'lucide-react'
 import type { Media } from '../../api/types'
 import { useMediaStreamURL } from '../../hooks/useMediaStreamURL'
@@ -106,7 +109,7 @@ function useHoverPreview(mediaId: number, shouldPreview: boolean) {
 
 export default function MediaTile({
   media,
-  thumbnailUrl,
+  thumbnailUrl: source,
   selected,
   onActivate,
   onToggleSelect,
@@ -118,6 +121,21 @@ export default function MediaTile({
 }: MediaTileProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const isVideo = media.mediaType === 'video'
+  const image = useProgressiveImage<HTMLDivElement>({
+    mediaId: media.id,
+    variants: {
+      thumbnail: source,
+      preview:
+        !isVideo && source
+          ? source.includes('/trash/')
+            ? trashApi.getTrashPreviewURL(media.id)
+            : mediaApi.getPreviewURL(media.id)
+          : null,
+    },
+    priority: 2,
+    rootMargin: '0px',
+  })
+  const thumbnailUrl = image.thumbnailUrl ?? null
   const isGif =
     media.mimeType?.toLowerCase().includes('gif') ||
     media.originalFilename.toLowerCase().endsWith('.gif')
@@ -156,15 +174,15 @@ export default function MediaTile({
 
   const tileMediaContent = (
     <>
-      {!thumbnailUrl ? (
+      {!thumbnailUrl && image.state !== 'error' ? (
         <div className="h-full w-full animate-pulse bg-muted" aria-hidden="true" />
-      ) : hasError ? (
+      ) : hasError || image.state === 'error' ? (
         <div className="flex h-full w-full items-center justify-center bg-muted">
           <ImageOff className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
         </div>
       ) : (
         <img
-          src={thumbnailUrl}
+          src={thumbnailUrl ?? undefined}
           alt={media.originalFilename}
           loading="lazy"
           decoding="async"
@@ -176,6 +194,13 @@ export default function MediaTile({
         />
       )}
 
+      {image.previewUrl && (
+        <img
+          src={image.previewUrl}
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover animate-fade-in motion-reduce:animate-none"
+        />
+      )}
       {previewVisible && preview.previewUrl ? (
         isGif ? (
           <img
@@ -236,6 +261,7 @@ export default function MediaTile({
   if (dualActionMode) {
     return (
       <div
+        ref={image.targetRef}
         data-media-id={media.id}
         className={cn(
           'press group relative aspect-square overflow-hidden rounded-tile bg-muted transition-transform duration-quick ease-standard motion-reduce:transition-none',
@@ -271,6 +297,7 @@ export default function MediaTile({
 
   return (
     <div
+      ref={image.targetRef}
       data-media-id={media.id}
       role="button"
       tabIndex={0}

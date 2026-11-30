@@ -86,7 +86,8 @@ function useManagedUsers(currentUserId: number | undefined) {
     }
   }
   return {
-    users: usersQuery.data ?? [],
+    users: usersQuery.data?.users ?? [],
+    limits: usersQuery.data,
     isLoading: usersQuery.isLoading,
     busyUserIds,
     actionError: mutationError ?? (usersQuery.isError ? 'Could not load users.' : null),
@@ -104,12 +105,14 @@ function UsersTable({
   onToggleActive,
   onChangeRole,
   onDelete,
+  onEditLimit,
 }: {
   users: User[]
   currentUserId: number | undefined
   busyUserIds: ReadonlySet<number>
   onToggleActive: (user: User) => void
   onChangeRole: (user: User, role: User['role']) => void
+  onEditLimit: (user: User) => void
   onDelete: (user: User) => void
 }) {
   return (
@@ -174,6 +177,9 @@ function UsersTable({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1">
+                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
+                      Generation concurrency
+                    </Button>
                     <Button
                       size="sm"
                       variant="plain"
@@ -384,10 +390,77 @@ function CreateUserModal({
   )
 }
 
+function ConcurrencyDialog({
+  user,
+  maximum,
+  defaultValue,
+  close,
+  saved,
+}: {
+  user: User
+  maximum: number
+  defaultValue: number
+  close: () => void
+  saved: () => Promise<void>
+}) {
+  const [value, setValue] = useState(user.generationConcurrency?.toString() ?? '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async (n: number | null) => {
+    setBusy(true)
+    try {
+      await adminApi.setGenerationConcurrency(user.id, n)
+      await saved()
+      close()
+    } catch (e) {
+      setError(
+        e instanceof AxiosError
+          ? (e.response?.data?.detail ?? e.message)
+          : 'Could not save generation concurrency.'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      title={`Generation concurrency for ${user.username}`}
+      onClose={close}
+      closeDisabled={busy}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(value === '' ? null : Number(value))
+        }}
+      >
+        <label>
+          Generation concurrency
+          <input
+            type="number"
+            min={1}
+            max={maximum}
+            step={1}
+            value={value}
+            placeholder={`Default (${defaultValue})`}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" disabled={busy} onClick={() => void save(null)}>
+          Use default
+        </button>
+        <button disabled={busy}>Save</button>
+      </form>
+    </Dialog>
+  )
+}
+
 export default function UserManagement() {
   const { user: currentUser } = useAuth()
   const managedUsers = useManagedUsers(currentUser?.id)
   const [showCreateModal, setShowCreateModal] = useState(false)
+  const [editLimit, setEditLimit] = useState<User | null>(null)
   const [pendingDeleteUser, setPendingDeleteUser] = useState<User | null>(null)
   if (managedUsers.isLoading) return <div className="text-muted-foreground">Loading users...</div>
   return (
@@ -409,8 +482,18 @@ export default function UserManagement() {
         busyUserIds={managedUsers.busyUserIds}
         onToggleActive={(user) => void managedUsers.toggleActive(user)}
         onChangeRole={(user, role) => void managedUsers.changeRole(user, role)}
+        onEditLimit={setEditLimit}
         onDelete={setPendingDeleteUser}
       />
+      {editLimit && managedUsers.limits && (
+        <ConcurrencyDialog
+          user={editLimit}
+          maximum={managedUsers.limits.generationConcurrencyMaximum}
+          defaultValue={managedUsers.limits.generationConcurrencyDefault}
+          close={() => setEditLimit(null)}
+          saved={managedUsers.loadUsers}
+        />
+      )}
       {showCreateModal && (
         <CreateUserModal
           onClose={() => setShowCreateModal(false)}

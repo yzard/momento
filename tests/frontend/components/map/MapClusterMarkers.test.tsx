@@ -1,5 +1,6 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
 import { useLayoutEffect, useRef } from 'react'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { waitFor, cleanup, fireEvent, render } from '@testing-library/react'
 import type { DivIcon } from 'leaflet'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MapClusterMarkers from '../../../../src/frontend/components/map/MapClusterMarkers'
@@ -34,8 +35,9 @@ vi.mock('../../../../src/frontend/node_modules/react-leaflet/lib/index.js', () =
 }))
 afterEach(cleanup)
 
+useAssetFixture()
 describe('MapClusterMarkers', () => {
-  it('reuses the marker and image across zoom levels while updating count, position and selection', () => {
+  it('reuses the marker and image across zoom levels while updating count, position and selection', async () => {
     const first: MapCluster = {
       geometry: { coordinates: [5, 52] },
       properties: { representativeId: 10, cellId: 'u4', count: 8 },
@@ -45,8 +47,9 @@ describe('MapClusterMarkers', () => {
       <MapClusterMarkers clusters={[first]} onClusterClick={onClick} />
     )
     const marker = getByTestId('marker')
+    await waitFor(() => expect(container.querySelector('img')?.src).toMatch(/^blob:/))
     const image = container.querySelector('img')
-    expect(image?.getAttribute('src')).toBe('/media/10/thumbnail/tiny')
+    expect(fetch).toHaveBeenCalledWith('/media/10/thumbnail/tiny', expect.anything())
     expect(container.querySelector('.map-marker__placeholder')).toBeNull()
     const next: MapCluster = {
       geometry: { coordinates: [5.1, 52.1] },
@@ -74,6 +77,8 @@ describe('MapClusterMarkers', () => {
       />
     )
     expect(container.querySelector('img')).not.toBe(image)
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/media/20/thumbnail/tiny')
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/media/20/thumbnail/tiny', expect.anything())
+    )
   })
 })

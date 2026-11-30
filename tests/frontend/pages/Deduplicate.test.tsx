@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -28,13 +30,10 @@ vi.mock('../../../src/frontend/hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 7, username: 'viewer', role: mocks.role } }),
 }))
 
-vi.mock('../../../src/frontend/utils/assetUrlLoader', () => ({
-  thumbnailUrlLoader: { load: mocks.loadThumbnail },
-}))
-
 vi.mock('../../../src/frontend/api/media', () => ({
   mediaApi: {
     delete: mocks.deleteMedia,
+    getPreviewURL: (id: number) => `/api/v1/media/${id}/preview`,
     getThumbnailURL: (id: number) => `/api/v1/media/${id}/thumbnail`,
   },
 }))

@@ -48,7 +48,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +56,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -74,7 +72,7 @@ import io.github.yzard.momento.core.model.Album
 import io.github.yzard.momento.core.model.AlbumDetail
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.ui.MemoryCardOverlay
-import io.github.yzard.momento.core.ui.MomentoAsyncImage
+import io.github.yzard.momento.core.ui.ScheduledThumbnail
 import io.github.yzard.momento.feature.media.MediaGrid
 import io.github.yzard.momento.feature.media.MomentoCollectionDetail
 import io.github.yzard.momento.feature.media.PageState
@@ -627,19 +625,14 @@ private fun AlbumTile(
 @Composable
 private fun AlbumThumbnailCollage(album: Album, repository: MomentoRepository) {
     val thumbnailMediaIds = album.thumbnailMediaIds.take(4)
-    val urls by produceState<List<String>>(emptyList(), thumbnailMediaIds) {
-        value = thumbnailMediaIds.map { mediaId -> repository.thumbnailUrl(mediaId, false) }
-    }
 
     @Composable
     fun Thumbnail(index: Int, modifier: Modifier) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-            urls.getOrNull(index)?.let { thumbnailUrl ->
-                MomentoAsyncImage(
-                    model = thumbnailUrl,
+            thumbnailMediaIds.getOrNull(index)?.let { mediaId ->
+                ScheduledThumbnail(
+                    mediaId = mediaId,
                     repository = repository,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

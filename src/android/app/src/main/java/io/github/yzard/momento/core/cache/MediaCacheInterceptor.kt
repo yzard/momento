@@ -30,7 +30,7 @@ internal class MediaCacheInterceptor(
             (request.method == "GET" && request.url.encodedPath == "/api/v1/client/capabilities")
         if (!asset && !metadata) {
             val response = chain.proceed(request)
-            if (request.method != "GET" && request.url.pathSegments.last() !in READ_OPERATIONS && response.isSuccessful) {
+            if (request.method != "GET" && !request.url.encodedPath.startsWith("/api/v1/media-load/") && request.url.pathSegments.last() !in READ_OPERATIONS && response.isSuccessful) {
                 mapGeneration.incrementAndGet()
                 try { cache.removePrefix(MAP_KEY_PREFIX); cache.removePrefix("faces-") } catch (_: IOException) { /* Best-effort invalidation. */ }
             }
@@ -43,6 +43,10 @@ internal class MediaCacheInterceptor(
             .apply { write(body, body.size) }.sha256().hex()
         val key = if (map) MAP_KEY_PREFIX + digest else if (request.url.encodedPath.startsWith("/api/v1/faces/")) "faces-" + digest else digest
         val cached = try { cache.snapshot(key, now()) } catch (_: IOException) { null }
+        if (cached != null && request.header("Momento-Tile-Upgrade") != null && cached.length > 8L * 1024 * 1024) {
+            cached.close()
+            throw IOException("Cached preview exceeds the tile allowance")
+        }
         if (cached != null && (!online() || ((asset || map) && now() - cached.metadata.validatedAt in 0 until (if (map) MAP_FRESH_MILLIS else FRESH_MILLIS)))) {
             return cached.response(request)
         }
@@ -162,7 +166,7 @@ internal class MediaCacheInterceptor(
         private val READ_OPERATIONS = setOf("get", "list", "status", "markers", "authenticate", "refresh")
         private const val MAP_KEY_PREFIX = "map-"
         const val FRESH_MILLIS = 5L * 60 * 1000
-        private val MEDIA_PATH = Regex("/api/v1/(media/[^/]+/(thumbnail(/tiny)?|preview)|trash/[^/]+/thumbnail|faces/(groups|detections)/[^/]+/thumbnail|places/[^/]+/thumbnail)")
+        private val MEDIA_PATH = Regex("/api/v1/(media/[^/]+/(thumbnail(/tiny)?|preview)|trash/[^/]+/(thumbnail|preview)|faces/(groups|detections)/[^/]+/thumbnail|places/[^/]+/thumbnail)")
         fun isCachedMediaRequest(request: Request): Boolean = request.method == "GET" && MEDIA_PATH.matches(request.url.encodedPath)
         val OFFLINE_READ_PATHS = setOf(
             "/api/v1/user/get", "/api/v1/timeline/list", "/api/v1/album/list", "/api/v1/album/get",

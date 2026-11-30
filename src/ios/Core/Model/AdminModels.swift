@@ -105,3 +105,14 @@ struct ImportStatus: Codable, Sendable {
     var completedAt: String?
     var errors: [String]
 }
+
+struct GenerationConcurrencyRequest:Encodable,Sendable {
+    let userId:Int64
+    let generationConcurrency:Int?
+    enum CodingKeys:CodingKey {case userId,generationConcurrency}
+    func encode(to encoder:Encoder)throws{
+        var container=encoder.container(keyedBy:CodingKeys.self)
+        try container.encode(userId,forKey:.userId)
+        try container.encode(generationConcurrency,forKey:.generationConcurrency)
+    }
+}

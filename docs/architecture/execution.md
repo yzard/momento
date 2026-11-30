@@ -50,3 +50,14 @@ per-user single-flight async mutex so concurrent cold requests re-check the cach
 duplicating Argon2 verification or exhausting per-identity lockout buckets. This per-user lock is
 mutual exclusion for correctness: it holds no executor capacity and does not limit concurrency
 across users.
+
+## Media demand admission
+
+The scheduler owns the in-memory `MediaDemandRegistry`. A load session groups the media that one client currently wants.
+A metadata lane first takes its normal durable admission. It then tries up to eight demand items before it claims background work.
+The registry rotates between users and applies each user's current limit across that user's sessions.
+Each user can hold four sessions. Each session can hold 64 pending items. Sessions expire after 120 seconds without activity.
+
+A new generation or an explicit end releases the old user slots immediately.
+A waiting CPU submission drops its memory reservation. A dispatched child keeps its reservation until exit.
+The metadata worker observes cancellation at child boundaries and hands unfinished claims back to the durable queue.

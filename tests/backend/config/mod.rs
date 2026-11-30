@@ -1115,3 +1115,64 @@ fn test_load_config_rejects_removed_deduplicate_section() {
 
     assert!(error.to_string().contains("deduplicate"));
 }
+
+#[tokio::test]
+async fn concurrency_override_preserves_other_configuration_and_failed_updates_leave_it_live() {
+    let directory = crate::temporary::tempdir().unwrap();
+    let path = write_config(
+        &directory,
+        "# retain this comment\n[media_process]\nuser_generation_concurrency = 2\n",
+    );
+    let loaded = load_config_with_identity(&path).unwrap();
+    let executors = crate::test_utils::test_executor_handles(crate::test_utils::create_test_db());
+    let manager = ConfigManager::new(loaded, &executors);
+    manager
+        .set_generation_concurrency(13, Some(1))
+        .await
+        .unwrap();
+    assert_eq!(
+        manager
+            .current()
+            .media_process
+            .effective_generation_concurrency(13),
+        1
+    );
+    let edited = std::fs::read_to_string(&path).unwrap();
+    assert!(edited.contains("# retain this comment"));
+    assert_eq!(
+        load_config(&path)
+            .unwrap()
+            .media_process
+            .effective_generation_concurrency(13),
+        1
+    );
+    std::fs::write(&path, format!("{edited}\n# external edit\n")).unwrap();
+    assert!(manager.set_generation_concurrency(13, None).await.is_err());
+    assert_eq!(
+        manager
+            .current()
+            .media_process
+            .effective_generation_concurrency(13),
+        1
+    );
+}
+
+#[test]
+fn generation_limits_validate_override_ids_and_the_startup_default() {
+    let directory = crate::temporary::tempdir().unwrap();
+    assert!(default_config_template().contains("user_generation_concurrency = 2"));
+    for body in [
+        "[media_process]\nuser_generation_concurrency=0",
+        "[media_process.user_generation_concurrency_overrides]\n\"-1\"=1",
+        "[media_process.user_generation_concurrency_overrides]\n\"1\"=999",
+        "[media_process.user_generation_concurrency_overrides]\n\"01\"=1\n\"1\"=2",
+    ] {
+        assert!(load_config(&write_config(&directory, body)).is_err());
+    }
+    let config = load_config(&write_config(
+        &directory,
+        "[media_process.user_generation_concurrency_overrides]\n\"007\"=1",
+    ))
+    .unwrap();
+    assert_eq!(config.media_process.effective_generation_concurrency(7), 1);
+}

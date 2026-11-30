@@ -1,3 +1,4 @@
+import { scheduler } from '../lib/mediaLoading/loadScheduler'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
@@ -206,6 +207,9 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
     setSelectionError(null)
   }, [cancelSelection, classification, groupBy, mediaType, search])
 
+  useEffect(() => {
+    scheduler.beginGeneration()
+  }, [classification, groupBy, mediaType, search])
   const deleteMutation = useTimelineTrash(
     cancelSelection,
     () => setShowTrashConfirmation(false),

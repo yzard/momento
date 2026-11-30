@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use crate::database::operations::MetadataOutcome;
 
 use futures::{stream::FuturesUnordered, StreamExt};
 
@@ -20,8 +20,7 @@ struct MetadataClaimGuard {
     admission: Option<crate::runtime::DurableAdmission>,
     registration: Option<crate::runtime::ActiveDurableClaim>,
     claim: Option<crate::database::operations::MetadataJobClaim>,
-    intended_error: Option<Option<String>>,
-    intended_retryable: bool,
+    intended_outcome: Option<MetadataOutcome>,
     retry_handoff: bool,
 }
 
@@ -39,8 +38,7 @@ impl MetadataClaimGuard {
             admission: Some(admission),
             registration: Some(registration),
             claim: Some(claim),
-            intended_error: None,
-            intended_retryable: true,
+            intended_outcome: None,
             retry_handoff: true,
         }
     }
@@ -57,17 +55,15 @@ impl MetadataClaimGuard {
             .claim_token
     }
 
-    async fn resolve(mut self, error: Option<String>, retryable: bool) -> Result<(), String> {
-        self.intended_error = Some(error.clone());
-        self.intended_retryable = retryable;
+    async fn resolve(mut self, outcome: MetadataOutcome) -> Result<(), String> {
+        self.intended_outcome = Some(outcome.clone());
         let claim = self.claim.as_ref().expect("active metadata claim");
         match self
             .sqlite
             .finish_metadata_job_durable(FinishMetadataJob {
                 media_id: claim.media_id,
                 claim_token: claim.claim_token.clone(),
-                error,
-                retryable,
+                outcome,
             })
             .await
         {
@@ -95,14 +91,17 @@ impl Drop for MetadataClaimGuard {
         let sqlite = self.sqlite.clone();
         let scheduler = self.scheduler.clone();
         let retry_handoff = self.retry_handoff;
-        let error = self.intended_error.take().unwrap_or_else(|| {
-            Some("metadata orchestration exited before resolving its claim".to_string())
-        });
+        let outcome = self
+            .intended_outcome
+            .take()
+            .unwrap_or_else(|| MetadataOutcome::Failed {
+                error: "metadata orchestration exited before resolving its claim".to_string(),
+                retryable: true,
+            });
         let request = FinishMetadataJob {
             media_id: claim.media_id,
             claim_token: claim.claim_token,
-            error,
-            retryable: self.intended_retryable,
+            outcome,
         };
         scheduler.clone().spawn_control(async move {
             retry_metadata_claim_handoff(
@@ -191,7 +190,11 @@ fn metadata_finish_error_is_retryable(kind: ExecutorErrorKind) -> bool {
     )
 }
 
-pub async fn run(config: Arc<Config>, executors: ExecutorHandles, scheduler: SchedulerHandle) {
+pub async fn run(
+    config: crate::config::ConfigManager,
+    executors: ExecutorHandles,
+    scheduler: SchedulerHandle,
+) {
     let mut observed_version = scheduler.metadata_work_version();
     let mut previous_waiting_jobs = 0;
     loop {
@@ -241,7 +244,7 @@ pub async fn run(config: Arc<Config>, executors: ExecutorHandles, scheduler: Sch
 }
 
 async fn process_cycle(
-    config: &Config,
+    config: &crate::config::ConfigManager,
     executors: &ExecutorHandles,
     scheduler: &SchedulerHandle,
     previous_waiting_jobs: &mut i64,
@@ -334,7 +337,7 @@ where
 }
 
 async fn process_metadata_job(
-    config: &Config,
+    manager: &crate::config::ConfigManager,
     executors: &ExecutorHandles,
     scheduler: &SchedulerHandle,
 ) -> Result<bool, String> {
@@ -343,10 +346,36 @@ async fn process_metadata_job(
         .acquire_durable(DurableSourceId::Metadata, SchedulerAdmissionKind::NewClaim)
         .await
         .map_err(|error| error.to_string())?;
-    let claim = sqlite
-        .claim_next_metadata_job_durable()
-        .await
-        .map_err(|error| error.to_string())?;
+    let mut demanded = None;
+    let mut lease = None;
+    for _ in 0..8 {
+        let Some(candidate) = scheduler
+            .media_demand()
+            .lease_next(&manager.current().media_process)
+        else {
+            break;
+        };
+        if candidate.token.is_cancelled() {
+            continue;
+        }
+        demanded = sqlite
+            .claim_metadata_job_durable(Some(candidate.media_id))
+            .await
+            .map_err(|e| e.to_string())?;
+        if demanded.is_some() {
+            lease = Some(candidate);
+            break;
+        }
+    }
+    let claim = match demanded {
+        Some(c) => Some(c),
+        None => sqlite
+            .claim_metadata_job_durable(None)
+            .await
+            .map_err(|e| e.to_string())?,
+    };
+    let snapshot = manager.current();
+    let config = &*snapshot;
     let Some(claim) = claim else {
         drop(admission);
         return Ok(false);
@@ -359,8 +388,10 @@ async fn process_metadata_job(
                 .finish_metadata_job_durable(FinishMetadataJob {
                     media_id: claim.media_id,
                     claim_token: claim.claim_token,
-                    error: Some(format!("metadata claim registration failed: {error}")),
-                    retryable: true,
+                    outcome: MetadataOutcome::Failed {
+                        error: format!("metadata claim registration failed: {error}"),
+                        retryable: true,
+                    },
                 })
                 .await
                 .map_err(|finish_error| {
@@ -382,6 +413,7 @@ async fn process_metadata_job(
         media_id,
         claim_guard.claim_token(),
         config,
+        lease.as_ref().map(|l| &l.token),
     )
     .await
     {
@@ -394,7 +426,10 @@ async fn process_metadata_job(
         .as_ref()
         .err()
         .is_some_and(|error| error.retryable());
-    if let Err(error) = &outcome {
+    let demand_released = lease
+        .as_ref()
+        .is_some_and(|lease| lease.token.is_cancelled());
+    if let Some(error) = outcome.as_ref().err().filter(|_| !demand_released) {
         match error {
             crate::processor::metadata::MetadataGenerationError::DecoderUnsupported(_) => {
                 tracing::error!(media_id, error_code = "decoder_unsupported", retryable = false,
@@ -415,10 +450,26 @@ async fn process_metadata_job(
             }
         }
     }
-    if let Err(error) = claim_guard
-        .resolve(outcome.err().map(|error| error.to_string()), retryable)
-        .await
-    {
+    let finish = match outcome {
+        Ok(()) => MetadataOutcome::Completed,
+        Err(_) if demand_released => {
+            if let Some(l) = &lease {
+                tracing::info!(
+                    media_id,
+                    user = l.user,
+                    session = &l.session.to_string()[..8],
+                    stage = "metadata_generation",
+                    "Released media demand"
+                );
+            }
+            MetadataOutcome::DemandReleased
+        }
+        Err(e) => MetadataOutcome::Failed {
+            error: e.to_string(),
+            retryable,
+        },
+    };
+    if let Err(error) = claim_guard.resolve(finish).await {
         warn!("failed to persist metadata job {media_id} outcome: {error}");
     }
     Ok(true)

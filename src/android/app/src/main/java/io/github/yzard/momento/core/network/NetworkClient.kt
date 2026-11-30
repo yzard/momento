@@ -23,6 +23,7 @@ class NetworkClient(private val tokenStore: EncryptedTokenStore, cacheStore: io.
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val client = OkHttpClient.Builder()
         .addInterceptor(cacheStore.interceptor(tokenStore::mediaCacheNamespace))
+        .addInterceptor(io.github.yzard.momento.core.media.loading.MediaLoadHeadersInterceptor { cacheStore.limit.value.bytes })
         .addInterceptor(BackupTimeoutInterceptor())
         .addInterceptor(BearerInterceptor(tokenStore, this)).build()
     private var currentOrigin: String? = null

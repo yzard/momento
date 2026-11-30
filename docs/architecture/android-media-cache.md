@@ -39,3 +39,14 @@ Cache identity includes server URL and a persisted random login-session namespac
 Token refresh keeps the namespace; logout or another login makes old entries
 inaccessible. Old-session entries remain eligible for normal quota eviction. Cached
 headers contain only content type and validators, never authorization tokens.
+
+## Progressive media loading
+
+Visible tiles request thumbnails first. The viewer requests its focused image preview and thumbnail together.
+It prefetches thumbnails within two positions and delays neighbor image previews until the focused preview settles.
+The client keeps up to 24 decoded neighbor thumbnails in memory. Video playback uses the player.
+
+A grid preview requires an unmetered connection and a visible image larger than 75 percent of the configured thumbnail size.
+The upgrade waits for visible thumbnail requests and a 300 ms pause.
+The network interceptor rejects tile previews with unknown length or a length above 8 MiB.
+These upgrades share the existing disk cache. Their download allowance per session is one quarter of the configured cache budget.

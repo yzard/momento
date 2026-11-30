@@ -59,6 +59,7 @@ async fn thumbnail_decode_hint_preserves_crop_chain_and_full_resolution_preview(
             85,
             &config,
             ArtifactPublicationOwner::JournalGroup,
+            None,
         )
         .await
         .expect("thumbnail");
@@ -108,6 +109,7 @@ async fn thumbnail_decode_hint_preserves_crop_chain_and_full_resolution_preview(
             85,
             &config,
             ArtifactPublicationOwner::JournalGroup,
+            None,
         )
         .await
         .expect("tiny from thumbnail");
@@ -125,6 +127,7 @@ async fn thumbnail_decode_hint_preserves_crop_chain_and_full_resolution_preview(
             85,
             &config,
             ArtifactPublicationOwner::JournalGroup,
+            None,
         )
         .await
         .expect("full-resolution preview");
@@ -155,6 +158,7 @@ async fn image_preview_preserves_aspect_ratio_within_the_size_bound() {
         85,
         &process_config,
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect("image preview");
@@ -194,6 +198,7 @@ async fn image_preview_decodes_avif_without_changing_the_original() {
         85,
         &MediaProcessConfig::default(),
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect("AVIF preview");
@@ -223,6 +228,7 @@ async fn image_preview_decodes_qoi_without_changing_the_original() {
         85,
         &MediaProcessConfig::default(),
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect("QOI preview");
@@ -267,6 +273,7 @@ async fn video_thumbnail_waits_for_ffmpeg_and_generates_square_output() {
         85,
         process_config.maximum_normalized_image_output_bytes as u64,
         &process_config,
+        None,
     )
     .await
     .expect("video preview");
@@ -291,6 +298,7 @@ async fn invalid_image_preview_reports_the_tool_input_and_cause() {
         85,
         &MediaProcessConfig::default(),
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect_err("invalid image must fail");
@@ -323,6 +331,7 @@ async fn image_preview_aborts_when_the_generated_file_exceeds_its_bound() {
         85,
         &process_config,
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect_err("oversized generated preview must fail");

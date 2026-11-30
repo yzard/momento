@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../../src/frontend/api/media', () => ({
   mediaApi: {
+    getPreviewURL: (id: number) => `/api/v1/media/${id}/preview`,
     getThumbnailURL: mocks.getThumbnailURL,
   },
 }))
@@ -86,7 +89,7 @@ describe('AlbumView', () => {
 
     expect(mocks.getThumbnailURL).toHaveBeenCalledWith(42, 'normal')
     const image = await screen.findByRole('img', { name: 'first.jpg' })
-    expect(image.getAttribute('src')).toBe('thumb-42')
+    expect(image.getAttribute('src')).toMatch(/^blob:/)
     expect(image.getAttribute('loading')).toBe('lazy')
   })
 

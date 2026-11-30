@@ -1,3 +1,5 @@
+import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
+useAssetFixture()
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import MediaTile, { type MediaTileItem } from '../../../../src/frontend/components/ui/MediaTile'
@@ -21,7 +23,7 @@ const video: MediaTileItem = {
 describe('MediaTile', () => {
   afterEach(cleanup)
 
-  it('uses native lazy loading and scrim-media on format and duration badges', () => {
+  it('uses native lazy loading and scrim-media on format and duration badges', async () => {
     const { rerender } = render(
       <MediaTile
         media={rawPhoto}
@@ -32,7 +34,7 @@ describe('MediaTile', () => {
       />
     )
 
-    const img = screen.getByRole('img', { name: 'IMG_001.DNG' })
+    const img = await screen.findByRole('img', { name: 'IMG_001.DNG' })
     expect(img.getAttribute('loading')).toBe('lazy')
     expect(img.getAttribute('decoding')).toBe('async')
     const rawBadge = screen.getByText('RAW')
@@ -96,7 +98,7 @@ describe('MediaTile', () => {
     expect(onActivate).toHaveBeenCalledOnce()
   })
 
-  it('shows a fallback icon placeholder when the thumbnail fails to load', () => {
+  it('shows a fallback icon placeholder when the thumbnail fails to load', async () => {
     render(
       <MediaTile
         media={rawPhoto}
@@ -107,7 +109,7 @@ describe('MediaTile', () => {
       />
     )
 
-    fireEvent.error(screen.getByRole('img', { name: 'IMG_001.DNG' }))
+    fireEvent.error(await screen.findByRole('img', { name: 'IMG_001.DNG' }))
     expect(screen.queryByRole('img', { name: 'IMG_001.DNG' })).toBeNull()
   })
 })

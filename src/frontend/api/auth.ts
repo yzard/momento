@@ -1,6 +1,8 @@
 import { apiClient } from './client'
 
 export interface User {
+  generationConcurrency?: number | null
+  effectiveGenerationConcurrency?: number
   id: number
   username: string
   email: string

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import ClusterMarker from './ClusterMarker'
 import type { MapCluster } from '../../hooks/useMapClusters'
 
@@ -7,6 +8,7 @@ interface MapClusterMarkersProps {
 }
 
 export default function MapClusterMarkers({ clusters, onClusterClick }: MapClusterMarkersProps) {
+  const [selected, setSelected] = useState<number | null>(null)
   return (
     <>
       {clusters.map((cluster) => {
@@ -21,7 +23,11 @@ export default function MapClusterMarkers({ clusters, onClusterClick }: MapClust
             longitude={longitude}
             count={count}
             representativeId={representativeId}
-            onClick={() => onClusterClick(cluster)}
+            selected={selected === representativeId}
+            onClick={() => {
+              setSelected(representativeId)
+              onClusterClick(cluster)
+            }}
           />
         )
       })}

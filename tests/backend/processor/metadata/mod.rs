@@ -43,8 +43,10 @@ async fn unsupported_decoder_fails_without_retry_but_explicit_generate_can_retry
         .finish_metadata_job_durable(FinishMetadataJob {
             media_id,
             claim_token: token,
-            error: Some(error.to_string()),
-            retryable: error.retryable(),
+            outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                error: error.to_string(),
+                retryable: error.retryable(),
+            },
         })
         .await
         .unwrap();
@@ -56,7 +58,7 @@ async fn unsupported_decoder_fails_without_retry_but_explicit_generate_can_retry
     assert!(status.counts.contains(&("failed".to_string(), 1)));
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_none());
@@ -75,7 +77,7 @@ async fn unsupported_decoder_fails_without_retry_but_explicit_generate_can_retry
         .unwrap();
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_some());
@@ -128,7 +130,7 @@ async fn metadata_quota_failure_uses_runtime_limit_and_stops_automatic_retry() {
     config.media_process.magick_memory_quota_bytes = 8 * 1024 * 1024 * 1024;
     config.metadata.thumbnails_max_size = 16000;
     let error = momento_api::processor::metadata::generate_media_metadata(
-        &executors, media_id, &token, &config,
+        &executors, media_id, &token, &config, None,
     )
     .await
     .unwrap_err();
@@ -156,8 +158,10 @@ async fn metadata_quota_failure_uses_runtime_limit_and_stops_automatic_retry() {
         .finish_metadata_job_durable(FinishMetadataJob {
             media_id,
             claim_token: token,
-            error: Some(error.to_string()),
-            retryable: error.retryable(),
+            outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                error: error.to_string(),
+                retryable: error.retryable(),
+            },
         })
         .await
         .unwrap();
@@ -172,7 +176,7 @@ async fn metadata_quota_failure_uses_runtime_limit_and_stops_automatic_retry() {
     drop(connection);
     assert!(executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .is_none());
@@ -191,7 +195,7 @@ async fn metadata_quota_failure_uses_runtime_limit_and_stops_automatic_retry() {
         .unwrap();
     let retry = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .unwrap()
         .unwrap();
@@ -219,8 +223,10 @@ async fn permanent_metadata_failure_preserves_cancellation_and_rerun() {
             .finish_metadata_job_durable(FinishMetadataJob {
                 media_id,
                 claim_token: "00000000-0000-0000-0000-000000000042".into(),
-                error: Some("quota exceeded".into()),
-                retryable: false,
+                outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                    error: "quota exceeded".into(),
+                    retryable: false,
+                },
             })
             .await
             .unwrap();
@@ -262,6 +268,7 @@ async fn assert_tiny_is_derived_from_thumbnail(
         config.metadata.thumbnails_quality,
         &config.media_process,
         ArtifactPublicationOwner::JournalGroup,
+        None,
     )
     .await
     .expect("reference tiny");
@@ -305,7 +312,7 @@ async fn tiny_thumbnail_reuses_the_normal_thumbnail_pixels() {
         let claim = claim_metadata_job(&pool, &executors, media_id).await;
         let config = crate::test_utils::test_config();
         momento_api::processor::metadata::generate_media_metadata(
-            &executors, media_id, &claim, &config,
+            &executors, media_id, &claim, &config, None,
         )
         .await
         .expect("metadata");
@@ -358,6 +365,7 @@ async fn tiny_thumbnail_reuses_the_normal_thumbnail_pixels() {
                 config.metadata.thumbnails_quality,
                 &config.media_process,
                 ArtifactPublicationOwner::JournalGroup,
+                None,
             )
             .await
             .expect("reference thumbnail");
@@ -383,7 +391,7 @@ async fn claim_metadata_job(
         .expect("metadata job");
     let claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("metadata claim")
         .expect("claimed metadata job");
@@ -414,6 +422,7 @@ async fn qoi_original_is_preserved_for_every_photo_inference_task() {
         media_id,
         &claim_token,
         &config,
+        None,
     )
     .await
     .expect("QOI metadata generation");
@@ -540,6 +549,7 @@ async fn metadata_references_the_canonical_original_for_every_photo_ai_task() {
         photo_id,
         &claim_token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .expect("metadata generation");
@@ -659,6 +669,7 @@ async fn video_preview_skips_unknown_first_audio_and_copies_default_aac() {
         id,
         &token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .unwrap();
@@ -747,6 +758,7 @@ async fn video_preview_transcodes_incompatible_content_without_changing_original
         media_id,
         &token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .expect("incompatible content must be transcoded despite the MP4 name/MIME");
@@ -981,6 +993,7 @@ async fn assert_video_metadata(
         media_id,
         &claim_token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .expect("video metadata generation");
@@ -1121,6 +1134,7 @@ async fn assert_video_metadata(
         media_id,
         &claim_token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .expect("repeated video metadata generation");
@@ -1200,6 +1214,7 @@ async fn metadata_rejects_an_original_without_an_image_mime_type() {
         media_id,
         &claim_token,
         &crate::test_utils::test_config(),
+        None,
     )
     .await
     .expect_err("unsupported original should fail");
@@ -1478,7 +1493,7 @@ async fn metadata_claims_are_exclusive_without_live_time_based_reclaim() {
     assert_eq!(
         executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .expect("first claim")
             .map(|claim| claim.media_id),
@@ -1487,7 +1502,7 @@ async fn metadata_claims_are_exclusive_without_live_time_based_reclaim() {
     assert_eq!(
         executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .expect("second claim"),
         None
@@ -1495,7 +1510,7 @@ async fn metadata_claims_are_exclusive_without_live_time_based_reclaim() {
     assert_eq!(
         executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .expect("still claimed"),
         None
@@ -1516,7 +1531,7 @@ async fn stale_metadata_claim_cannot_finish_a_new_owner() {
     let executors = crate::test_utils::test_executor_handles(pool.clone());
     let first_claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("first claim")
         .expect("claimed job");
@@ -1530,7 +1545,7 @@ async fn stale_metadata_claim_cannot_finish_a_new_owner() {
     );
     let second_claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("second claim")
         .expect("reclaimed job");
@@ -1538,10 +1553,9 @@ async fn stale_metadata_claim_cannot_finish_a_new_owner() {
     let stale = executors
         .sqlite
         .finish_metadata_job_durable(momento_api::database::operations::FinishMetadataJob {
-            retryable: true,
             media_id,
             claim_token: first_claim.claim_token,
-            error: None,
+            outcome: momento_api::database::operations::MetadataOutcome::Completed,
         })
         .await;
 
@@ -1594,7 +1608,7 @@ async fn startup_recovery_settles_a_cancelling_metadata_claim_without_requeueing
     assert_eq!(
         executors
             .sqlite
-            .claim_next_metadata_job_durable()
+            .claim_metadata_job_durable(None)
             .await
             .expect("claim after cancellation"),
         None
@@ -1644,7 +1658,7 @@ async fn startup_recovery_preserves_reruns_requested_after_cancellation() {
     assert_eq!(recovered, ("queued".to_string(), None, 0, 0, None, None));
     let claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim requested generation")
         .expect("queued generation");
@@ -1675,10 +1689,12 @@ async fn a_new_rerun_request_after_cancellation_is_not_lost() {
     executors
         .sqlite
         .finish_metadata_job_durable(momento_api::database::operations::FinishMetadataJob {
-            retryable: true,
             media_id,
             claim_token: claim_token.to_string(),
-            error: Some("cancelled work stopped".to_string()),
+            outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                error: "cancelled work stopped".to_string(),
+                retryable: true,
+            },
         })
         .await
         .expect("settle cancelled attempt");
@@ -1710,7 +1726,7 @@ async fn metadata_rerun_requested_during_processing_runs_after_current_attempt()
     let executors = crate::test_utils::test_executor_handles(pool.clone());
     let claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim")
         .expect("claimed job");
@@ -1734,10 +1750,9 @@ async fn metadata_rerun_requested_during_processing_runs_after_current_attempt()
     executors
         .sqlite
         .finish_metadata_job_durable(momento_api::database::operations::FinishMetadataJob {
-            retryable: true,
             media_id,
             claim_token: claim.claim_token,
-            error: None,
+            outcome: momento_api::database::operations::MetadataOutcome::Completed,
         })
         .await
         .expect("finish current attempt");
@@ -1774,7 +1789,7 @@ async fn metadata_claims_drain_the_entire_eligible_queue() {
     let mut claimed_ids = Vec::new();
     while let Some(media_id) = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim")
     {
@@ -1799,17 +1814,19 @@ async fn transient_metadata_failures_retry_without_attempt_limit() {
     let executors = crate::test_utils::test_executor_handles(pool.clone());
     let first_claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim")
         .expect("claimed job");
     executors
         .sqlite
         .finish_metadata_job_durable(momento_api::database::operations::FinishMetadataJob {
-            retryable: true,
             media_id,
             claim_token: first_claim.claim_token,
-            error: Some("temporary failure".to_string()),
+            outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                error: "temporary failure".to_string(),
+                retryable: true,
+            },
         })
         .await
         .expect("retry");
@@ -1839,17 +1856,19 @@ async fn transient_metadata_failures_retry_without_attempt_limit() {
     drop(connection);
     let second_claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim")
         .expect("claimed retry");
     executors
         .sqlite
         .finish_metadata_job_durable(momento_api::database::operations::FinishMetadataJob {
-            retryable: true,
             media_id,
             claim_token: second_claim.claim_token,
-            error: Some("another temporary failure".to_string()),
+            outcome: momento_api::database::operations::MetadataOutcome::Failed {
+                error: "another temporary failure".to_string(),
+                retryable: true,
+            },
         })
         .await
         .expect("terminal");

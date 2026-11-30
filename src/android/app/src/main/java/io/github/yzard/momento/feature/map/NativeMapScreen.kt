@@ -56,8 +56,8 @@ import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.model.BoundingBox
 import io.github.yzard.momento.core.model.MapCluster
 import io.github.yzard.momento.core.model.Media
-import io.github.yzard.momento.core.ui.AuthenticatedImageSource
-import io.github.yzard.momento.core.ui.squareAuthenticatedImageSpec
+import io.github.yzard.momento.core.media.loading.MediaPrefetcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -202,7 +202,6 @@ fun NativeMapScreen(
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val imageSource = remember(repository) { AuthenticatedImageSource(repository) }
     val viewportRequests = remember { Channel<MapViewportRequest>(Channel.CONFLATED) }
     val viewportRequestTracker = remember { MapViewportRequestTracker() }
     val clusterSelections = remember { Channel<MapClusterSelection>(Channel.CONFLATED) }
@@ -213,9 +212,11 @@ fun NativeMapScreen(
         viewportRequests.trySend(viewportRequestTracker.createRequest(viewport))
     }
 
+    val moved=remember { mutableStateOf(false) }
     val ownedMapView = remember(context) {
         val savedPosition = loadMapPosition(context) ?: DEFAULT_MAP_POSITION
         val view = MapView(context).apply {
+            setOnTouchListener { _,event -> if(event.actionMasked==android.view.MotionEvent.ACTION_MOVE)moved.value=true;false }
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
@@ -288,8 +289,8 @@ fun NativeMapScreen(
                                 cluster.representativeId to loadClusterThumbnail(
                                     context,
                                     repository,
-                                    imageSource,
-                                    cluster.representativeId,
+                                    tiny = true,
+                                    representativeId = cluster.representativeId,
                                 )
                             }
                         }.awaitAll()
@@ -348,10 +349,27 @@ fun NativeMapScreen(
     }
 
     LaunchedEffect(repository) {
-        clusterSelections.receiveAsFlow().collectLatest { selection ->
+        var selectedRepresentative: Long? = null
+        clusterSelections.receiveAsFlow().collectLatest { selection -> coroutineScope {
             try {
+                val representative = selection.cluster.representativeId
+                if (selectedRepresentative != representative) {
+                    selectedRepresentative?.let(renderedClusters::get)?.let { previous ->
+                        previous.marker.icon = clusterMarkerDrawable(context, previous.thumbnail, previous.cluster.count)
+                        mapView.invalidate()
+                    }
+                    selectedRepresentative = representative
+                }
+                launch {
+                    val normal = loadClusterThumbnail(context, repository, false, representative) ?: return@launch
+                    val rendered = renderedClusters[representative] ?: return@launch
+                    if (viewportRequestTracker.isCurrent(selection.viewportRequest)) {
+                        rendered.marker.icon = clusterMarkerDrawable(context, normal, rendered.cluster.count)
+                        mapView.invalidate()
+                    }
+                }
                 val media = repository.mapMedia(selection.bounds, clusterPrefixes(selection.cluster.id))
-                if (!viewportRequestTracker.isCurrent(selection.viewportRequest)) return@collectLatest
+                if (!viewportRequestTracker.isCurrent(selection.viewportRequest)) return@coroutineScope
                 if (media.isNotEmpty()) {
                     currentShowMedia(media, representativeMediaIndex(media, selection.cluster.representativeId))
                 }
@@ -363,7 +381,7 @@ fun NativeMapScreen(
             } catch (_: SerializationException) {
                 error = "The server returned invalid map data"
             }
-        }
+        } }
     }
 
     MomentoPageScaffold(
@@ -396,15 +414,16 @@ fun NativeMapScreen(
                     .padding(end = 12.dp, bottom = contentPadding.calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                CurrentLocation(mapView,moved)
                 MomentoFloatingButton(
                     modifier = Modifier,
-                    onClick = { mapView.controller.zoomIn() },
+                    onClick = { moved.value=true;mapView.controller.zoomIn() },
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "Zoom in")
                 }
                 MomentoFloatingButton(
                     modifier = Modifier,
-                    onClick = { mapView.controller.zoomOut() },
+                    onClick = { moved.value=true;mapView.controller.zoomOut() },
                 ) {
                     Icon(Icons.Default.Remove, contentDescription = "Zoom out")
                 }
@@ -474,17 +493,14 @@ fun clusterPrefixes(clusterId: String): List<String> = listOf(clusterId)
 private suspend fun loadClusterThumbnail(
     context: Context,
     repository: MomentoRepository,
-    imageSource: AuthenticatedImageSource,
+    tiny: Boolean,
     representativeId: Long,
 ): Bitmap? {
-    return imageSource.loadBitmap(
-        context,
-        squareAuthenticatedImageSpec(
-            model = repository.thumbnailUrl(representativeId, true),
-            sizePx = CLUSTER_THUMBNAIL_REQUEST_PX,
-            allowHardware = false,
-        ),
-    )
+    return try {
+        MediaPrefetcher.load(context, repository, repository.thumbnailUrl(representativeId, tiny), 2, CLUSTER_THUMBNAIL_REQUEST_PX)
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (_: Exception) { null }
 }
 
 private fun clusterMarkerDrawable(context: Context, thumbnail: Bitmap?, mediaCount: Long): Drawable =

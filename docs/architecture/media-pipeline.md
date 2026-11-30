@@ -218,3 +218,19 @@ The backup session expiry is an idle deadline, not a limit on total transfer dur
 Each durably committed chunk renews it using the configured `backup.session_expiry_hours`.
 Expiration skips active chunk writes. Completion or abandonment wakes session maintenance to recalculate its next deadline.
 Failed chunks and status polling do not renew the deadline. Restart recovery releases interrupted writes before checking expiration.
+
+## Requests for missing artifacts
+
+When a published image or video artifact is missing, the writer can requeue its completed metadata job.
+The original must exist. The recorded path, active access, and clean-operation guards must still match.
+Trash serves the recorded preview or thumbnail and never queues repair.
+
+Clients that detect `features.mediaLoadSessions` can send `Momento-Load-Session` and `Momento-Load-Generation` on asset requests.
+The session identifier is a UUIDv4. The generation ranges from 1 through 9007199254740991.
+A newer generation supersedes the prior generation for that user and session.
+Clients can also post to `/api/v1/media-load/begin` and `/api/v1/media-load/end`.
+A thumbnail without a published reference returns HTTP 409 with code `thumbnail_not_ready` and `Retry-After: 2`.
+This response and a repair that queues work can register a priority claim against the existing metadata job.
+
+Demand release rolls back staged outputs and returns the job to the queue. It undoes the attempt increment.
+The claim token protects the finish operation from stale callers. An administrator's concurrent cancellation takes precedence.

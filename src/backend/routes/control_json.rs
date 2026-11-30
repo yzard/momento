@@ -89,7 +89,13 @@ where
         }
         let request = parsed.request.map_err(|error| {
             let detail = format!("invalid JSON request: {}", error.detail);
-            if error.data_error {
+            use crate::executor::ControlRequestKind::{BeginLoad, EndLoad, GenerationConcurrency};
+            if error.data_error
+                && !matches!(
+                    RequestDto::KIND,
+                    BeginLoad | EndLoad | GenerationConcurrency
+                )
+            {
                 AppError::UnprocessableEntity(detail)
             } else {
                 AppError::BadRequest(detail)

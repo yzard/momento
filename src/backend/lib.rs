@@ -1,4 +1,7 @@
 #[cfg(test)]
+#[path = "../../tests/backend/runtime/media_demand_fixture.rs"]
+mod media_demand_fixture;
+#[cfg(test)]
 #[path = "../test_support/temporary.rs"]
 mod temporary;
 

@@ -1,5 +1,6 @@
 package io.github.yzard.momento.app
 
+import io.github.yzard.momento.core.media.loading.MediaLoadSession
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,6 +12,16 @@ import io.github.yzard.momento.core.network.NetworkClient
 import io.github.yzard.momento.feature.map.initializeOpenStreetMap
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        MediaLoadSession.begin()
+    }
+
+    override fun onStop() {
+        MediaLoadSession.end()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

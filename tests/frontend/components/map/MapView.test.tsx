@@ -52,3 +52,45 @@ describe('MapView', () => {
     })
   })
 })
+
+it.each([false, true])('draws a location fix and respects a prior pan (%s)', async (panned) => {
+  sessionStorage.clear()
+  const { Map: LeafletMap } =
+    await import('../../../../src/frontend/node_modules/leaflet/dist/leaflet-src.js')
+  const view = vi.spyOn(LeafletMap.prototype, 'setView')
+  const get = vi.fn()
+  const secure = Object.getOwnPropertyDescriptor(window, 'isSecureContext')
+  const geo = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+  Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+  Object.defineProperty(navigator, 'geolocation', {
+    value: { getCurrentPosition: get },
+    configurable: true,
+  })
+  try {
+    const { container } = render(<MapView />)
+    await waitFor(() => expect(container.querySelector('img.leaflet-tile')).not.toBeNull())
+    const map = view.mock.contexts.find(
+      (instance) => instance.getContainer() === container.querySelector('.leaflet-container')
+    )!
+    await waitFor(() => expect(map.listens('dragstart')).toBe(true))
+    view.mockClear()
+    if (panned) map.fire('dragstart')
+    const { act } = await import('@testing-library/react')
+    act(() => get.mock.calls[0]![0]({ coords: { latitude: 37, longitude: -122, accuracy: 16 } }))
+    await waitFor(() =>
+      expect(container.querySelector('.leaflet-device-location-pane')).not.toBeNull()
+    )
+    const centered = view.mock.calls.filter(
+      ([point]) => Array.isArray(point) && point[0] === 37 && point[1] === -122
+    )
+    expect(centered).toHaveLength(panned ? 0 : 1)
+    if (!panned) expect(centered[0]?.[1]).toBeGreaterThanOrEqual(12)
+  } finally {
+    cleanup()
+    view.mockRestore()
+    if (secure) Object.defineProperty(window, 'isSecureContext', secure)
+    else Reflect.deleteProperty(window, 'isSecureContext')
+    if (geo) Object.defineProperty(navigator, 'geolocation', geo)
+    else Reflect.deleteProperty(navigator, 'geolocation')
+  }
+})

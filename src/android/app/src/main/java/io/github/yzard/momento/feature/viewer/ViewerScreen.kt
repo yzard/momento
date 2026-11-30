@@ -1,5 +1,6 @@
 package io.github.yzard.momento.feature.viewer
 
+import io.github.yzard.momento.core.media.loading.*
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -361,6 +362,30 @@ fun ViewerScreen(
     }
 
     val index = pagerState.currentPage.coerceIn(0, items.lastIndex)
+    DisposableEffect(Unit) { onDispose { MediaLoadSession.begin() } }
+    LaunchedEffect(items,pagerState.settledPage){
+        val position=pagerState.settledPage
+        val metered=UpgradePolicy.metered(context)
+        suspend fun urls(idle:Boolean)=ViewerLoadPlan.create(items,position,idle,metered).map { load->
+            load to (if(load.preview)repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false))
+        }
+        val plan=urls(false)
+        MediaLoadSession.begin(urls(true).map{it.second}.toSet())
+        kotlinx.coroutines.coroutineScope {
+            val focus=plan.filter{it.first.priority==0}.map{(entry,url)->launch {
+                try{MediaPrefetcher.load(context,repository,url,entry.priority,0)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
+            }}
+            suspend fun prefetch(entry:ViewerLoad,url:String){
+                try{MediaPrefetcher.load(context,repository,url,entry.priority,if(entry.preview)0 else MediaLoadSession.thumbnailSize)}
+                catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
+            }
+            plan.filter{it.first.priority in 1..3}.forEach{(entry,url)->launch{prefetch(entry,url)}}
+            focus.forEach{it.join()}
+            plan.filter{it.first.priority==4}.forEach{(entry,url)->launch{prefetch(entry,url)}}
+            delay(1000)
+            urls(true).filter{it !in plan}.forEach{(entry,url)->launch{prefetch(entry,url)}}
+        }
+    }
     val item = items[index]
     val timestamp = remember(item.id, item.dateTaken, item.createdAt) { viewerTimestamp(item) }
 
@@ -675,8 +700,6 @@ private fun ViewerMedia(
         return
     }
 
-    val context = LocalContext.current
-    val url by produceState<String?>(null, media.id) { value = repository.previewUrl(media.id) }
     var scale by remember(media.id) { mutableFloatStateOf(1f) }
     var panOffset by remember(media.id) { mutableStateOf(Offset.Zero) }
     var viewportSize by remember(media.id) { mutableStateOf(IntSize.Zero) }
@@ -688,10 +711,8 @@ private fun ViewerMedia(
         }
     }
     DisposableEffect(media.id) { onDispose { zoomChanged(false) } }
-    AsyncImage(
-        model = url?.let { ImageRequest.Builder(context).data(it).build() },
-        imageLoader = repository.authenticatedImageLoader(context),
-        contentDescription = media.originalFilename,
+    io.github.yzard.momento.core.ui.ProgressiveMomentoImage(
+        media=media,repository=repository,trashed=false,tiny=false,viewer=true,focused=active,
         contentScale = ContentScale.Fit,
         modifier = modifier
             .viewerChromeToggle(toggleChrome)

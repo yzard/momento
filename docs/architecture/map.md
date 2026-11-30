@@ -35,3 +35,14 @@ cell membership, filtered through active access, regardless of the supplied view
 Without prefixes it remains a viewport media query. Existing bounded media response
 limits still apply. Web and Android share these server semantics; their map markers
 continue using tiny thumbnails.
+
+## Device location
+
+Opening the map requests one location fix. The map can use a fix from the last two minutes.
+The request times out after ten seconds. Clusters render while the request runs.
+A distinct blue marker and accuracy area show the device position. The marker opens no media.
+
+A successful fix centers the map once at zoom 12 or closer. A prior pan or zoom keeps the user's viewport.
+The locate button requests another fix. If permission or a fix is unavailable, the current viewport stays visible.
+Web geolocation requires a secure context and same-origin geolocation permission.
+The clients keep the device fix locally. Cluster queries continue to use the visible map bounds.

@@ -19,6 +19,10 @@ import { cn } from '../../lib/utils'
 import Button from '../ui/Button'
 import GlassSurface from '../ui/GlassSurface'
 import { MediaDetails } from './MediaDetails'
+import { useProgressiveImage } from '../../hooks/useProgressiveImage'
+import { scheduler } from '../../lib/mediaLoading/loadScheduler'
+import { viewerLoadPlan } from '../../lib/mediaLoading/viewerLoadPlan'
+import { metered } from '../../lib/mediaLoading/upgradePolicy'
 import { ThumbnailStrip } from './ThumbnailStrip'
 
 interface LightboxProps {
@@ -126,22 +130,58 @@ function useLightboxMedia(
   const [result, setResult] = useState<{ id: number; media: Media | undefined } | null>(null)
   const [retryAttempt, setRetryAttempt] = useState(0)
 
+  useEffect(() => () => scheduler.beginGeneration(), [])
+  const windowKey = mediaIds.slice(Math.max(0, safeIndex - 2), safeIndex + 3).join(',')
   useEffect(() => {
     const controller = new AbortController()
     setResult(null)
     if (mediaId === undefined) return
+    const ids = windowKey.split(',').map(Number)
+    const keep = new Set(
+      ids.flatMap((id) => [mediaApi.getPreviewURL(id), mediaApi.getThumbnailURL(id, 'normal')])
+    )
+    scheduler.beginGeneration(keep)
+    let idleTimer: ReturnType<typeof setTimeout>
     void mediaApi
-      .getBatch([mediaId], controller.signal)
+      .getBatch(ids, controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return
         setResult({ id: mediaId, media: items.find((item) => item.id === mediaId) })
+        const ordered = ids.map((id) => items.find((item) => item.id === id))
+        const focus = ids.indexOf(mediaId)
+        const load = (url: string, p: 0 | 1 | 2 | 3 | 4 | 5) =>
+          scheduler
+            .load(url, p, controller.signal)
+            .then((a) => a.release())
+            .catch(() => undefined)
+        const plan = viewerLoadPlan(ordered, focus, false, metered())
+        const focused = Promise.all(
+          plan.filter((e) => e.priority === 0).map((e) => load(e.url, e.priority))
+        )
+        plan
+          .filter((e) => e.priority === 1 || e.priority === 3)
+          .forEach((e) => void load(e.url, e.priority))
+        void focused.then(() => {
+          if (controller.signal.aborted) return
+          plan.filter((e) => e.priority === 4).forEach((e) => void load(e.url, e.priority))
+          idleTimer = setTimeout(
+            () =>
+              viewerLoadPlan(ordered, focus, true, metered())
+                .filter((e) => e.priority === 4 && !plan.some((v) => v.url === e.url))
+                .forEach((e) => void load(e.url, e.priority)),
+            1000
+          )
+        })
       })
       .catch(() => {
         if (controller.signal.aborted) return
         setResult({ id: mediaId, media: undefined })
       })
-    return () => controller.abort()
-  }, [mediaId, retryAttempt])
+    return () => {
+      controller.abort()
+      clearTimeout(idleTimer)
+    }
+  }, [mediaId, windowKey, retryAttempt])
 
   useEffect(() => {
     if (mediaIds.length > 0 && currentIndex !== safeIndex) onIndexChange(safeIndex)
@@ -249,7 +289,16 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
   const videoResumeTimeRef = useRef(0)
   const isVideo = currentMedia?.mediaType === 'video'
   const stream = useMediaStreamURL(isVideo ? currentMedia.id : null, Boolean(isVideo))
-  const previewUrl = currentMedia && !isVideo ? mediaApi.getPreviewURL(currentMedia.id) : null
+  const image = useProgressiveImage({
+    mediaId: currentMedia?.id ?? 0,
+    variants: {
+      thumbnail: currentMedia ? mediaApi.getThumbnailURL(currentMedia.id, 'normal') : null,
+      preview: currentMedia && !isVideo ? mediaApi.getPreviewURL(currentMedia.id) : null,
+    },
+    priority: 1,
+    rootMargin: '0px',
+  })
+  const previewUrl = image.previewUrl ?? image.thumbnailUrl
 
   const handleVideoError = () => {
     videoResumeTimeRef.current = videoRef.current?.currentTime ?? 0
@@ -264,7 +313,8 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
   return {
     isVideo,
     displayedUrl: isVideo ? stream.streamURL : previewUrl,
-    isLoading: isVideo ? stream.isStreamLoading : false,
+    isLoading: isVideo ? stream.isStreamLoading : !previewUrl && image.state !== 'error',
+    poster: image.thumbnailUrl ?? undefined,
     videoRef,
     handleVideoError,
     restoreVideoTime,
@@ -294,6 +344,7 @@ function LightboxStage({ media, videoRef, onVideoPausedChange }: LightboxStagePr
     return (
       <video
         ref={displayed.videoRef}
+        poster={displayed.poster}
         src={displayed.displayedUrl}
         className="max-h-full max-w-full rounded-sm"
         controls

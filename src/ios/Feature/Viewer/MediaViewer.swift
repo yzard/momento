@@ -28,6 +28,7 @@ struct MediaViewer: View {
     @State private var size: CGSize = .zero
     @State private var infoWidth: CGFloat = 320
     @GestureState private var infoDrag: CGFloat = 0
+    @State private var prefetcher=ViewerPrefetcher()
     @State private var interaction = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -97,12 +98,17 @@ struct MediaViewer: View {
                     else { selected = remaining[min(index, remaining.count - 1)].id }
                 } } }
             }
+            .task(id:selected){
+                if let cache=model.cache,let index=remaining.firstIndex(where:{$0.id==selected}){
+                    await prefetcher.focus(items:remaining,index:index,cache:cache,api:model.api)
+                }
+            }
             .task(id: selected) {
                 guard let current, current.mediaType == "video" else { playback.stop(); return }
                 let id = current.id
                 playback.load(media: current, api: model.api)
                 if let cache = model.cache,
-                   let data = try? await cache.data(path: "media/\(id)/thumbnail", api: model.api),
+                   let data = try? await cache.data(path: "media/\(id)/thumbnail", api: model.api,priority:1),
                    !Task.isCancelled, playback.mediaID == id { playback.poster = UIImage(data: data) }
                 while !Task.isCancelled && playback.mediaID == id {
                     playback.synchronize()
@@ -110,7 +116,7 @@ struct MediaViewer: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { playback.pause() } }
-            .onDisappear { playback.stop(); cleanupShare() }
+            .onDisappear { prefetcher.stop();playback.stop();cleanupShare(); Task{await model.api.loads.begin(api:model.api)} }
         }.preferredColorScheme(.dark)
     }
 
@@ -148,7 +154,7 @@ struct MediaViewer: View {
         VStack(spacing: 8) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    HStack(spacing: 4) {
+                    LazyHStack(spacing: 4) {
                         ForEach(remaining) { item in
                             Button { selected = item.id } label: {
                                 RemoteImage(path: "media/\(item.id)/thumbnail/tiny")
@@ -220,6 +226,7 @@ private struct MediaPage: View {
     let playback: VideoPlayback
     let controls: Bool
     let toggleControls: () -> Void
+    @State private var thumbnail:UIImage?
     @State private var image: UIImage?
     @State private var error: String?
     @State private var zoom: CGFloat = 1
@@ -231,7 +238,7 @@ private struct MediaPage: View {
                     if active && playback.mediaID == item.id {
                         VideoPlaybackView(playback: playback, controls: controls, toggleControls: toggleControls)
                     } else { RemoteImage(path: "media/\(item.id)/thumbnail") }
-                } else if let image {
+                } else if let image = image ?? thumbnail {
                     ScrollView([.horizontal, .vertical]) {
                         Image(uiImage: image).resizable().scaledToFit()
                             .frame(width: viewport.size.width, height: viewport.size.height)
@@ -247,11 +254,14 @@ private struct MediaPage: View {
                 else { ProgressView().tint(.white) }
             }.frame(width: viewport.size.width, height: viewport.size.height)
         }
-        .task(id: active) {
+        .task(id: "\(active)-\(MediaLoadDisplay.shared.revision)") {
+            if active,let cache=model.cache,let bytes=try? await cache.data(path:"media/\(item.id)/thumbnail",api:model.api,priority:1),!Task.isCancelled {thumbnail=UIImage(data:bytes)}
+        }
+        .task(id: "\(active)-\(MediaLoadDisplay.shared.revision)") {
             guard active, item.mediaType != "video", image == nil else { return }
             do {
                 if let cache = model.cache {
-                    let data = try await cache.data(path: "media/\(item.id)/preview", api: model.api)
+                    let data = try await cache.data(path: "media/\(item.id)/preview", api: model.api,priority:0)
                     guard let decoded = UIImage(data: data) else { throw ClientError.message("This image could not be decoded.") }
                     image = decoded
                 }

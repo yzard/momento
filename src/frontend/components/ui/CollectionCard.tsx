@@ -2,6 +2,7 @@ import { forwardRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Folder } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { useProgressiveImage } from '../../hooks/useProgressiveImage'
 import SelectionMark from '../media/SelectionMark'
 
 export type CollectionCardAspect = 'square' | 'landscape'
@@ -29,6 +30,24 @@ export interface CollectionCardProps {
   onToggleSelect?: () => void
   selectLabel?: string
   className?: string
+}
+
+function CoverThumbnail({ path }: { path: string }) {
+  const image = useProgressiveImage<HTMLImageElement>({
+    mediaId: path,
+    variants: { thumbnail: path, preview: null },
+    priority: 2,
+    rootMargin: '0px',
+  })
+  return (
+    <img
+      ref={image.targetRef}
+      src={image.thumbnailUrl ?? undefined}
+      alt=""
+      decoding="async"
+      className="h-full w-full object-cover"
+    />
+  )
 }
 
 function collageGridClass(thumbnailCount: number): string {
@@ -93,15 +112,7 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
             collageCellClass(index, coverUrls.length)
           )}
         >
-          {url ? (
-            <img
-              src={url}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
-          ) : null}
+          {url ? <CoverThumbnail path={url} /> : null}
         </div>
       ))}
     </div>

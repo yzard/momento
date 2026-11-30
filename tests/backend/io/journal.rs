@@ -260,7 +260,7 @@ async fn metadata_claim_fences_journal_publication_after_ownership_changes() {
     let executors = crate::test_utils::test_executor_handles(pool);
     let claim = executors
         .sqlite
-        .claim_next_metadata_job_durable()
+        .claim_metadata_job_durable(None)
         .await
         .expect("claim")
         .expect("claimed metadata job");

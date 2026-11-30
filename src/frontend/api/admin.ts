@@ -2,11 +2,21 @@ import { apiClient } from './client'
 import type { User } from './auth'
 
 export const adminApi = {
-  listUsers: async (): Promise<User[]> => {
-    const response = await apiClient.post<{ users: User[] }>('/user/list')
-    return response.data.users
+  listUsers: async (): Promise<{
+    users: User[]
+    generationConcurrencyDefault: number
+    generationConcurrencyMaximum: number
+  }> => {
+    const response = await apiClient.post<{
+      users: User[]
+      generationConcurrencyDefault: number
+      generationConcurrencyMaximum: number
+    }>('/user/list')
+    return response.data
   },
 
+  setGenerationConcurrency: (userId: number, generationConcurrency: number | null) =>
+    apiClient.post<User>('/user/update-generation-concurrency', { userId, generationConcurrency }),
   createUser: async (data: {
     username: string
     email: string

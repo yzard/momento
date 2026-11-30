@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class LogoutRequest(val refreshToken: String)
 @Serializable data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
 @Serializable data class MessageResponse(val message: String, val status: String? = null)
-@Serializable data class User(val id: Long, val username: String, val email: String, val role: String, val isReserved: Boolean, val mustChangePassword: Boolean, val isActive: Boolean, val createdAt: String)
-@Serializable data class UsersResponse(val users: List<User>)
+@Serializable data class User(val id: Long, val username: String, val email: String, val role: String, val isReserved: Boolean, val mustChangePassword: Boolean, val isActive: Boolean, val createdAt: String,val generationConcurrency:Int?=null,val effectiveGenerationConcurrency:Int?=null)
+@Serializable data class UsersResponse(val users: List<User>,val generationConcurrencyDefault:Int?=null,val generationConcurrencyMaximum:Int?=null)
 
 @Serializable data class Media(
     val id: Long, val filename: String, val originalFilename: String, val mediaType: String,

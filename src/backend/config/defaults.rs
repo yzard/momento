@@ -183,6 +183,10 @@ pub(crate) fn backup_session_expiry_hours() -> u64 {
     BACKUP_SESSION_EXPIRY_HOURS
 }
 
+pub(crate) const fn user_generation_concurrency() -> usize {
+    2
+}
+
 pub(crate) fn thumbnails_max_size() -> u32 {
     THUMBNAILS_MAX_SIZE
 }
@@ -371,6 +375,10 @@ pub(crate) fn render_template(source: &str) -> String {
         (
             "{{BACKUP_SESSION_EXPIRY_HOURS}}",
             BACKUP_SESSION_EXPIRY_HOURS.to_string(),
+        ),
+        (
+            "{{USER_GENERATION_CONCURRENCY}}",
+            user_generation_concurrency().to_string(),
         ),
         ("{{THUMBNAILS_MAX_SIZE}}", THUMBNAILS_MAX_SIZE.to_string()),
         ("{{THUMBNAILS_TINY_SIZE}}", THUMBNAILS_TINY_SIZE.to_string()),
