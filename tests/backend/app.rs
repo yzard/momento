@@ -144,6 +144,9 @@ async fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {
             authentication_dummy_hash: crate::test_utils::test_authentication_dummy_hash(),
             llm_transport: Default::default(),
             webdav_request_gate: std::sync::Arc::new(tokio::sync::RwLock::new(())),
+            webdav_authentication_cache: momento_api::webdav::WebDavAuthenticationCache::new(
+                momento_api::webdav::WEBDAV_AUTHENTICATION_CACHE_TTL,
+            ),
             admin_password_reset_user_id: None,
         },
     );

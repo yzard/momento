@@ -73,6 +73,8 @@ geohash = "0.13"
 
 # WebDAV server
 http-body-util = "0.1"
+hmac = "0.12"
+subtle = "2"
 
 [dev-dependencies]
 axum-test = "15"

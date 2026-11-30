@@ -337,6 +337,7 @@ pub struct AppDependencies {
     pub authentication_dummy_hash: String,
     pub llm_transport: crate::processor::ai::transport::TransportHandle,
     pub webdav_request_gate: crate::webdav::WebDAVRequestGate,
+    pub webdav_authentication_cache: crate::webdav::WebDavAuthenticationCache,
     pub admin_password_reset_user_id: Option<i64>,
 }
 
@@ -355,6 +356,7 @@ pub fn create_app(config_manager: ConfigManager, dependencies: AppDependencies) 
         scheduler: scheduler.clone(),
         llm_transport: dependencies.llm_transport,
         webdav_request_gate: dependencies.webdav_request_gate,
+        webdav_authentication_cache: dependencies.webdav_authentication_cache,
         admin_password_reset: AdminPasswordReset::new(dependencies.admin_password_reset_user_id),
         authentication_protection,
     };
