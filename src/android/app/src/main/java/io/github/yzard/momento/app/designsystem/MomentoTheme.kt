@@ -125,7 +125,6 @@ data class FloatingControlColors(
     val selected: Color,
     val outline: Color,
     val highlight: Color,
-    val separator: Color,
 )
 
 val momentoFloatingElevation = 16.dp
@@ -144,7 +143,6 @@ fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = Fl
     selected = if (darkTheme) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.12f),
     outline = if (darkTheme) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.20f),
     highlight = if (darkTheme) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f),
-    separator = if (darkTheme) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.12f),
 )
 
 @Composable

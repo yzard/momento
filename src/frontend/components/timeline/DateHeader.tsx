@@ -42,8 +42,8 @@ export default function DateHeader({ date, count, groupBy }: DateHeaderProps) {
 
   return (
     <GlassSurface
-      material="chrome"
-      className="hairline-b sticky top-0 z-sticky mb-2 flex h-14 items-center justify-between gap-4 px-3 shadow-none"
+      material="header"
+      className="sticky top-[var(--timeline-header-height)] z-sticky mb-2 flex h-14 items-center justify-between gap-4 px-3"
     >
       <h3 className="truncate text-title3 glass-foreground">{formatDate(date, groupBy)}</h3>
       <span className="shrink-0 text-footnote tabular-nums glass-secondary">{count} items</span>

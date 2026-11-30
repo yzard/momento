@@ -20,7 +20,6 @@ class MomentoChromeTest {
         selected = Color.White.copy(alpha = 0.16f),
         outline = Color.White.copy(alpha = 0.12f),
         highlight = Color.White.copy(alpha = 0.10f),
-        separator = Color.White.copy(alpha = 0.16f),
     )
 
     @Test

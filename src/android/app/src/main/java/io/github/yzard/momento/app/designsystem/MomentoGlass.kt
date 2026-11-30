@@ -41,16 +41,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -68,8 +71,6 @@ import kotlin.math.roundToInt
 
 enum class MomentoGlassMode { BLUR, TINT, SOLID }
 enum class MomentoGlassMaterial { CHROME, THICK }
-enum class MomentoGlassEdge { OUTLINE, BOTTOM_HAIRLINE }
-enum class MomentoScrimEdge { TOP, BOTTOM }
 
 data class MomentoGlassState(
     val mode: MomentoGlassMode,
@@ -107,8 +108,12 @@ internal fun momentoGlassMode(
     else -> MomentoGlassMode.BLUR
 }
 
-internal fun momentoSurfaceMode(mode: MomentoGlassMode, hasBackdrop: Boolean): MomentoGlassMode =
-    if (mode == MomentoGlassMode.BLUR && !hasBackdrop) MomentoGlassMode.TINT else mode
+internal fun momentoSurfaceMode(mode: MomentoGlassMode, hasBackdrop: Boolean, sdkInt: Int): MomentoGlassMode {
+    if (mode == MomentoGlassMode.BLUR && (!hasBackdrop || sdkInt < Build.VERSION_CODES.S)) {
+        return MomentoGlassMode.TINT
+    }
+    return mode
+}
 
 internal fun momentoDialogMode(state: MomentoGlassState): MomentoGlassMode =
     if (state.mode == MomentoGlassMode.BLUR && !state.crossWindowBlur) MomentoGlassMode.TINT else state.mode
@@ -245,12 +250,11 @@ private fun blurSaturateEffect(radiusPx: Float): RenderEffect {
 
 private fun DrawScope.drawGlassHighlight(
     shape: Shape,
-    edge: MomentoGlassEdge,
     highlightColor: Color,
 ) {
     val startX: Float
     val endX: Float
-    if (edge == MomentoGlassEdge.BOTTOM_HAIRLINE || shape !is CornerBasedShape) {
+    if (shape !is CornerBasedShape) {
         startX = 0f
         endX = size.width
     } else {
@@ -260,21 +264,11 @@ private fun DrawScope.drawGlassHighlight(
         endX = (size.width - rightInset).coerceAtLeast(startX)
     }
     if (endX <= startX) return
-    val y = if (edge == MomentoGlassEdge.OUTLINE) 1.dp.toPx() + 0.5f else 0.5f
+    val y = 1.dp.toPx() + 0.5f
     drawLine(
         color = highlightColor,
         start = Offset(startX, y),
         end = Offset(endX, y),
-        strokeWidth = 1f,
-    )
-}
-
-private fun DrawScope.drawBottomHairline(separatorColor: Color) {
-    val y = size.height - 0.5f
-    drawLine(
-        color = separatorColor,
-        start = Offset(0f, y),
-        end = Offset(size.width, y),
         strokeWidth = 1f,
     )
 }
@@ -312,7 +306,6 @@ fun MomentoGlassSurface(
     shape: Shape,
     material: MomentoGlassMaterial,
     fillOverride: Color?,
-    edge: MomentoGlassEdge,
     elevated: Boolean,
     backdrop: MomentoBackdrop?,
     content: @Composable () -> Unit,
@@ -322,7 +315,7 @@ fun MomentoGlassSurface(
         val nestedModifier = modifier
             .clip(shape)
             .then(if (fillOverride != null) Modifier.background(fillOverride, shape) else Modifier)
-            .then(if (edge == MomentoGlassEdge.OUTLINE) Modifier.border(1.dp, colors.outline, shape) else Modifier)
+            .border(1.dp, colors.outline, shape)
         Box(modifier = nestedModifier, propagateMinConstraints = true) {
             ProvideMomentoGlassContent(content)
         }
@@ -330,68 +323,46 @@ fun MomentoGlassSurface(
     }
 
     val state = LocalMomentoGlassState.current
-    val effectiveMode = momentoSurfaceMode(state.mode, backdrop != null)
+    val effectiveMode = momentoSurfaceMode(state.mode, backdrop != null, Build.VERSION.SDK_INT)
     val shadowElevation = if (elevated) momentoFloatingElevation else 0.dp
-    val border = if (edge == MomentoGlassEdge.OUTLINE) BorderStroke(1.dp, colors.outline) else null
-
-    if (effectiveMode == MomentoGlassMode.SOLID) {
-        val fill = fillOverride ?: momentoGlassFill(colors, MomentoGlassMode.SOLID, material)
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = fill,
-            contentColor = colors.content,
-            border = border,
-            shadowElevation = shadowElevation,
-            tonalElevation = 0.dp,
-        ) {
-            Box(
-                modifier = if (edge == MomentoGlassEdge.BOTTOM_HAIRLINE) {
-                    Modifier.drawWithContent {
-                        drawBottomHairline(colors.separator)
-                        drawContent()
-                    }
-                } else {
-                    Modifier
-                },
-                propagateMinConstraints = true,
-            ) {
-                ProvideMomentoGlassContent(content)
+    val blur = effectiveMode == MomentoGlassMode.BLUR
+    val fill = fillOverride ?: momentoGlassFill(colors, effectiveMode, material)
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = if (blur) Color.Transparent else fill,
+        contentColor = colors.content,
+        border = BorderStroke(1.dp, colors.outline),
+        shadowElevation = shadowElevation,
+        tonalElevation = 0.dp,
+    ) {
+        Box(propagateMinConstraints = true) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blur) {
+                BlurredGlassBackdrop(
+                    backdrop = requireNotNull(backdrop),
+                    material = material,
+                    fill = fill,
+                    firstFrameFill = fillOverride ?: momentoGlassFill(colors, MomentoGlassMode.TINT, material),
+                    modifier = Modifier.matchParentSize(),
+                )
             }
-        }
-        return
-    }
-
-    if (effectiveMode == MomentoGlassMode.TINT || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        val fill = fillOverride ?: momentoGlassFill(colors, MomentoGlassMode.TINT, material)
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = fill,
-            contentColor = colors.content,
-            border = border,
-            shadowElevation = shadowElevation,
-            tonalElevation = 0.dp,
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(shape)
-                    .drawWithContent {
-                        drawGlassHighlight(shape, edge, colors.highlight)
-                        if (edge == MomentoGlassEdge.BOTTOM_HAIRLINE) {
-                            drawBottomHairline(colors.separator)
-                        }
-                        drawContent()
-                    },
-                propagateMinConstraints = true,
-            ) {
-                ProvideMomentoGlassContent(content)
+            if (effectiveMode != MomentoGlassMode.SOLID) {
+                Box(Modifier.matchParentSize().drawBehind { drawGlassHighlight(shape, colors.highlight) })
             }
+            ProvideMomentoGlassContent(content)
         }
-        return
     }
+}
 
-    val activeBackdrop = requireNotNull(backdrop)
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun BlurredGlassBackdrop(
+    backdrop: MomentoBackdrop,
+    material: MomentoGlassMaterial,
+    fill: Color,
+    firstFrameFill: Color,
+    modifier: Modifier,
+) {
     val surfaceLayer = rememberGraphicsLayer()
     val density = LocalDensity.current
     val blurRadius = if (material == MomentoGlassMaterial.THICK) momentoThickGlassBlurRadius else momentoGlassBlurRadius
@@ -401,54 +372,60 @@ fun MomentoGlassSurface(
         surfaceLayer.renderEffect = renderEffect
     }
     var surfacePositionInWindow by remember { mutableStateOf(Offset.Zero) }
-    val fill = fillOverride ?: momentoGlassFill(colors, MomentoGlassMode.BLUR, material)
-    val firstFrameFill = fillOverride ?: momentoGlassFill(colors, MomentoGlassMode.TINT, material)
+    Box(
+        modifier
+            .onGloballyPositioned { surfacePositionInWindow = it.positionInWindow() }
+            .drawBehind {
+                val version = backdrop.contentVersion
+                val width = size.width.roundToInt()
+                val height = size.height.roundToInt()
+                if (version >= 0 && backdrop.hasRecorded && width > 0 && height > 0) {
+                    val pad = ceil(blurPx).toInt()
+                    val padF = pad.toFloat()
+                    val dx = backdrop.sourcePositionInWindow.x - surfacePositionInWindow.x
+                    val dy = backdrop.sourcePositionInWindow.y - surfacePositionInWindow.y
+                    surfaceLayer.record(IntSize(width + 2 * pad, height + 2 * pad)) {
+                        translate(left = dx + padF, top = dy + padF) {
+                            drawLayer(backdrop.layer)
+                        }
+                    }
+                    translate(left = -padF, top = -padF) {
+                        drawLayer(surfaceLayer)
+                    }
+                    drawRect(fill)
+                } else {
+                    drawRect(firstFrameFill)
+                }
+            },
+    )
+}
 
-    Surface(
-        modifier = modifier.onGloballyPositioned { coordinates ->
-            surfacePositionInWindow = coordinates.positionInWindow()
-        },
-        shape = shape,
-        color = Color.Transparent,
-        contentColor = colors.content,
-        border = border,
-        shadowElevation = shadowElevation,
-        tonalElevation = 0.dp,
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(shape)
+private fun momentoHeaderGradient(top: Color): Brush =
+    Brush.verticalGradient(listOf(top, top.copy(alpha = 0f)))
+
+@Composable
+internal fun MomentoHeaderBackdrop(modifier: Modifier) {
+    val colors = momentoFloatingControlColors()
+    val backdrop = LocalMomentoBackdrop.current
+    val mode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null, Build.VERSION.SDK_INT)
+    val chrome = MomentoGlassMaterial.CHROME
+    val fill = momentoGlassFill(colors, mode, chrome)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && mode == MomentoGlassMode.BLUR && backdrop != null) {
+        val mask = remember { momentoHeaderGradient(Color.Black) }
+        BlurredGlassBackdrop(
+            backdrop = backdrop,
+            material = chrome,
+            fill = fill,
+            firstFrameFill = momentoGlassFill(colors, MomentoGlassMode.TINT, chrome),
+            modifier = modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
-                    val version = activeBackdrop.contentVersion
-                    val width = size.width.roundToInt()
-                    val height = size.height.roundToInt()
-                    if (version >= 0 && activeBackdrop.hasRecorded && width > 0 && height > 0) {
-                        val pad = ceil(blurPx).toInt()
-                        val padF = pad.toFloat()
-                        val dx = activeBackdrop.sourcePositionInWindow.x - surfacePositionInWindow.x
-                        val dy = activeBackdrop.sourcePositionInWindow.y - surfacePositionInWindow.y
-                        surfaceLayer.record(IntSize(width + 2 * pad, height + 2 * pad)) {
-                            translate(left = dx + padF, top = dy + padF) {
-                                drawLayer(activeBackdrop.layer)
-                            }
-                        }
-                        translate(left = -padF, top = -padF) {
-                            drawLayer(surfaceLayer)
-                        }
-                        drawRect(fill)
-                    } else {
-                        drawRect(firstFrameFill)
-                    }
-                    drawGlassHighlight(shape, edge, colors.highlight)
-                    if (edge == MomentoGlassEdge.BOTTOM_HAIRLINE) {
-                        drawBottomHairline(colors.separator)
-                    }
                     drawContent()
+                    drawRect(mask, blendMode = BlendMode.DstIn)
                 },
-            propagateMinConstraints = true,
-        ) {
-            ProvideMomentoGlassContent(content)
-        }
+        )
+    } else {
+        Box(modifier.background(remember(fill) { momentoHeaderGradient(fill) }))
     }
 }
 
@@ -457,37 +434,25 @@ fun MomentoGlassBar(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
-    MomentoGlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RectangleShape,
-        material = MomentoGlassMaterial.CHROME,
-        fillOverride = null,
-        edge = MomentoGlassEdge.BOTTOM_HAIRLINE,
-        elevated = false,
-        backdrop = LocalMomentoBackdrop.current,
-    ) {
+    Box(modifier.fillMaxWidth()) {
+        MomentoHeaderBackdrop(Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
-            content()
+            ProvideMomentoGlassContent(content)
         }
     }
 }
 
 @Composable
-fun MomentoEdgeScrim(
-    edge: MomentoScrimEdge,
+fun MomentoBottomScrim(
     height: Dp,
     color: Color,
     modifier: Modifier,
 ) {
     if (LocalMomentoGlassState.current.mode != MomentoGlassMode.TINT) return
-    val colors = when (edge) {
-        MomentoScrimEdge.TOP -> listOf(color, Color.Transparent)
-        MomentoScrimEdge.BOTTOM -> listOf(Color.Transparent, color)
-    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .background(Brush.verticalGradient(colors)),
+            .background(Brush.verticalGradient(listOf(Color.Transparent, color))),
     )
 }

@@ -1,5 +1,6 @@
 package io.github.yzard.momento.app.designsystem
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,16 +11,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -140,18 +138,20 @@ fun MomentoDetailPageHeader(
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    MomentoPageHeader(
-        title = title,
-        subtitle = subtitle,
-        titleAction = null,
-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
-        leadingContent = {
-            IconButton(onClick = onBack, enabled = enabled) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, backContentDescription)
-            }
-        },
-        trailingContent = null,
-    )
+    MomentoGlassBar(modifier) {
+        MomentoPageHeader(
+            title = title,
+            subtitle = subtitle,
+            titleAction = null,
+            modifier = Modifier,
+            leadingContent = {
+                IconButton(onClick = onBack, enabled = enabled) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, backContentDescription)
+                }
+            },
+            trailingContent = null,
+        )
+    }
 }
 
 @Composable
@@ -180,7 +180,7 @@ fun MomentoActionChip(
     val colors = momentoFloatingControlColors()
     val nested = LocalMomentoGlassNesting.current
     val backdrop = LocalMomentoBackdrop.current
-    val effectiveMode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null)
+    val effectiveMode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null, Build.VERSION.SDK_INT)
     val base = if (nested) {
         Color.Transparent
     } else {
@@ -207,7 +207,6 @@ fun MomentoActionChip(
         shape = CircleShape,
         material = MomentoGlassMaterial.CHROME,
         fillOverride = container,
-        edge = MomentoGlassEdge.OUTLINE,
         elevated = !nested,
         backdrop = backdrop,
     ) {
@@ -240,7 +239,6 @@ fun MomentoFloatingSurface(modifier: Modifier, content: @Composable () -> Unit) 
         shape = CircleShape,
         material = MomentoGlassMaterial.CHROME,
         fillOverride = null,
-        edge = MomentoGlassEdge.OUTLINE,
         elevated = true,
         backdrop = LocalMomentoBackdrop.current,
         content = content,

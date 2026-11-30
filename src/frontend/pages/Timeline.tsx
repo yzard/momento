@@ -5,7 +5,7 @@ import TimelineView from '../components/timeline/TimelineView'
 import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import AddToAlbumModal from '../components/albums/AddToAlbumModal'
 import ConfirmationDialog from '../components/common/ConfirmationDialog'
-import { PageFrame, PageHeader } from '../components/layout/PageLayout'
+import { PageHeader } from '../components/layout/PageLayout'
 import Button from '../components/ui/Button'
 import GlassSurface from '../components/ui/GlassSurface'
 import SearchField from '../components/ui/SearchField'
@@ -223,38 +223,36 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PageFrame className="pb-0">
-        <TimelineHeader
-          title={title}
-          searchPlaceholder={searchPlaceholder}
-          searchInput={searchInput}
-          groupBy={groupBy}
-          selectionMode={selectionMode}
-          onSearchInputChange={setSearchInput}
-          onGroupByChange={setGroupBy}
-          onStartSelection={startSelection}
-        />
-        {selectionError && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          >
-            {selectionError}
-          </p>
-        )}
-      </PageFrame>
-      <div
-        className={`min-h-0 flex-1 px-4 sm:px-6 md:px-8 xl:px-10 ${selectionMode ? 'pb-24' : ''}`}
-      >
-        <TimelineView
-          onPhotoClick={handlePhotoClick}
-          selection={selectionMode ? { selectedMediaIds, toggleSelection } : null}
-          groupBy={groupBy}
-          search={search}
-          mediaType={mediaType}
-          classification={classification}
-        />
-      </div>
+      <TimelineView
+        header={
+          <TimelineHeader
+            title={title}
+            searchPlaceholder={searchPlaceholder}
+            searchInput={searchInput}
+            groupBy={groupBy}
+            selectionMode={selectionMode}
+            onSearchInputChange={setSearchInput}
+            onGroupByChange={setGroupBy}
+            onStartSelection={startSelection}
+          />
+        }
+        message={
+          selectionError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
+              {selectionError}
+            </p>
+          )
+        }
+        onPhotoClick={handlePhotoClick}
+        selection={selectionMode ? { selectedMediaIds, toggleSelection } : null}
+        groupBy={groupBy}
+        search={search}
+        mediaType={mediaType}
+        classification={classification}
+      />
       {selectionMode && (
         <SelectionBar
           selectedCount={selectedMediaIds.size}

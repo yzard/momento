@@ -109,7 +109,6 @@ import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.LocalMomentoDarkTheme
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoBackdrop
-import io.github.yzard.momento.app.designsystem.MomentoGlassEdge
 import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
 import io.github.yzard.momento.app.designsystem.MomentoGlassSurface
 import io.github.yzard.momento.app.designsystem.MomentoTheme
@@ -522,7 +521,6 @@ private fun AuthFormLayout(content: @Composable ColumnScope.() -> Unit) {
                 shape = RoundedCornerShape(momentoExtraLargeRadius),
                 material = MomentoGlassMaterial.THICK,
                 fillOverride = null,
-                edge = MomentoGlassEdge.OUTLINE,
                 elevated = true,
                 backdrop = authBackdrop,
             ) {
@@ -783,7 +781,6 @@ private fun MainNavigationDrawer(
                 shape = drawerShape,
                 material = MomentoGlassMaterial.THICK,
                 fillOverride = null,
-                edge = MomentoGlassEdge.OUTLINE,
                 elevated = false,
                 backdrop = LocalMomentoBackdrop.current,
             ) {

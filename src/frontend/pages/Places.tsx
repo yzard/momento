@@ -184,20 +184,27 @@ function PlaceDetail({ placeId, close }: { placeId: string; close: () => void })
     lightbox.open(selectedMedia.id, mediaIds)
   }
 
+  const backLink = (
+    <Button variant="plain" icon={<ChevronLeft className="h-4 w-4" />} onClick={close}>
+      All places
+    </Button>
+  )
+
   return (
     <div
       ref={scrollContainerRef}
       className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent"
     >
       <PageFrame className="animate-fade-in">
-        <Button
-          variant="plain"
-          icon={<ChevronLeft className="h-4 w-4" />}
-          onClick={close}
-          className="mb-6 -ml-3"
-        >
-          All places
-        </Button>
+        {place ? (
+          <PageHeader
+            title={`${place.city}, ${place.country}`}
+            description={`${place.mediaCount} media in this place.`}
+            actions={backLink}
+          />
+        ) : (
+          <div className="pt-16 md:pt-6">{backLink}</div>
+        )}
 
         {placeQuery.isLoading ? (
           <PageState
@@ -222,11 +229,6 @@ function PlaceDetail({ placeId, close }: { placeId: string; close: () => void })
 
         {place ? (
           <>
-            <PageHeader
-              title={`${place.city}, ${place.country}`}
-              description={`${place.mediaCount} media in this place.`}
-              actions={null}
-            />
             {media.length > 0 ? (
               <PhotoGrid media={media} onPhotoClick={openMedia} selection={null} />
             ) : (

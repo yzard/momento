@@ -31,7 +31,7 @@ describe('timeline navigation hooks', () => {
     const container = document.createElement('div')
     const hiddenSection = document.createElement('section')
     hiddenSection.dataset.timelineGroup = '2026-08-01'
-    hiddenSection.getBoundingClientRect = () => ({ bottom: 0 }) as DOMRect
+    hiddenSection.getBoundingClientRect = () => ({ bottom: 40 }) as DOMRect
     const visibleSection = document.createElement('section')
     visibleSection.dataset.timelineGroup = '2026-07-01'
     visibleSection.getBoundingClientRect = () => ({ bottom: 100 }) as DOMRect
@@ -50,7 +50,8 @@ describe('timeline navigation hooks', () => {
           { label: '2026-08', anchorDate: '2026-08-01' },
           { label: '2026-07', anchorDate: '2026-07-01' },
         ],
-        groups
+        groups,
+        64
       )
     )
 

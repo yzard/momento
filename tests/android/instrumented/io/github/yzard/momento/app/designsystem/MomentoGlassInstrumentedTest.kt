@@ -1,5 +1,6 @@
 package io.github.yzard.momento.app.designsystem
 
+import android.os.Build
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -85,6 +86,58 @@ class MomentoGlassInstrumentedTest {
     }
 
     @Test
+    fun headerRevealsSharpStripesAtItsBottomAndKeepsForegroundOpaque() {
+        var theme by mutableStateOf(ThemePreference.LIGHT)
+        var mode by mutableStateOf(MomentoGlassMode.TINT)
+        rule.setContent {
+            MomentoTheme(theme) {
+                val backdrop = rememberMomentoBackdrop()
+                CompositionLocalProvider(
+                    LocalMomentoGlassState provides MomentoGlassState(mode, crossWindowBlur = false),
+                    LocalMomentoBackdrop provides backdrop,
+                ) {
+                    Box(Modifier.size(240.dp, 140.dp).testTag("header-sample")) {
+                        StripedBackdrop(
+                            stripeCount = 30,
+                            modifier = Modifier.fillMaxSize().momentoBackdropSource(backdrop),
+                        )
+                        MomentoGlassBar(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                                Box(Modifier.size(12.dp).background(Color.Green))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        for (testTheme in listOf(ThemePreference.LIGHT, ThemePreference.DARK)) {
+            for (testMode in MomentoGlassMode.entries) {
+                rule.runOnIdle {
+                    theme = testTheme
+                    mode = testMode
+                }
+                val pixels = rule.onNodeWithTag("header-sample").captureToImage().toPixelMap()
+                fun stripeContrast(y: Int): Double {
+                    val stripe = (pixels.width / 4 until pixels.width * 3 / 4).map { x -> luminance(pixels[x, y]) }
+                    return stripe.max() - stripe.min()
+                }
+                val top = stripeContrast(1)
+                val middle = stripeContrast(pixels.height / 2)
+                val bottom = stripeContrast(pixels.height - 1)
+                val label = "$testTheme/$testMode contrast: top=$top middle=$middle bottom=$bottom"
+                assertTrue(label, top < 0.30 && middle > top + 0.25 && bottom > 0.97)
+                assertTrue(label, bottom > middle + 0.20)
+                if (testMode == MomentoGlassMode.BLUR && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    assertTrue("Expected blurred stripes at the top. $label", top < 0.08)
+                }
+                val foreground = pixels[pixels.width - 3, pixels.height - 3]
+                assertTrue("Expected opaque green foreground", foreground.green > 0.98f && foreground.red < 0.02f)
+            }
+        }
+    }
+
+    @Test
     fun blurTintAndSolidModesProduceDistinctOpticalOutputs() {
         var mode by mutableStateOf(MomentoGlassMode.SOLID)
         var showSurface by mutableStateOf(false)
@@ -120,7 +173,6 @@ class MomentoGlassInstrumentedTest {
                                 shape = RoundedCornerShape(momentoLargeRadius),
                                 material = MomentoGlassMaterial.CHROME,
                                 fillOverride = null,
-                                edge = MomentoGlassEdge.OUTLINE,
                                 elevated = true,
                                 backdrop = backdrop,
                             ) {
@@ -196,7 +248,6 @@ class MomentoGlassInstrumentedTest {
                             shape = RoundedCornerShape(momentoLargeRadius),
                             material = MomentoGlassMaterial.CHROME,
                             fillOverride = null,
-                            edge = MomentoGlassEdge.OUTLINE,
                             elevated = true,
                             backdrop = backdrop,
                         ) {
@@ -266,7 +317,6 @@ class MomentoGlassInstrumentedTest {
                             shape = RoundedCornerShape(momentoLargeRadius),
                             material = MomentoGlassMaterial.CHROME,
                             fillOverride = null,
-                            edge = MomentoGlassEdge.OUTLINE,
                             elevated = true,
                             backdrop = backdrop,
                         ) {
@@ -330,7 +380,6 @@ class MomentoGlassInstrumentedTest {
                             shape = RoundedCornerShape(momentoLargeRadius),
                             material = MomentoGlassMaterial.CHROME,
                             fillOverride = null,
-                            edge = MomentoGlassEdge.OUTLINE,
                             elevated = false,
                             backdrop = backdrop,
                         ) {
@@ -343,7 +392,6 @@ class MomentoGlassInstrumentedTest {
                                     shape = RoundedCornerShape(momentoMediumRadius),
                                     material = MomentoGlassMaterial.CHROME,
                                     fillOverride = null,
-                                    edge = MomentoGlassEdge.OUTLINE,
                                     elevated = true,
                                     backdrop = backdrop,
                                 ) {

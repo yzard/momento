@@ -1,11 +1,12 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { cn } from '../../lib/utils'
 
-export type GlassMaterial = 'chrome' | 'thick'
+export type GlassMaterial = 'chrome' | 'header' | 'thick'
 export type GlassSurfaceElement = 'div' | 'header' | 'nav' | 'aside'
 
 export const GLASS_MATERIAL_CLASS: Record<GlassMaterial, string> = {
   chrome: 'glass-chrome',
+  header: 'glass-header',
   thick: 'glass-thick',
 }
 

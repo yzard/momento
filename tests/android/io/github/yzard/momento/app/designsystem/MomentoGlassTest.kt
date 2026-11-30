@@ -41,12 +41,18 @@ class MomentoGlassTest {
 
     @Test
     fun surfaceModeFallsBackToTintWhenBlurHasNoBackdrop() {
-        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.BLUR, hasBackdrop = false))
-        assertEquals(MomentoGlassMode.BLUR, momentoSurfaceMode(MomentoGlassMode.BLUR, hasBackdrop = true))
-        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.TINT, hasBackdrop = false))
-        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.TINT, hasBackdrop = true))
-        assertEquals(MomentoGlassMode.SOLID, momentoSurfaceMode(MomentoGlassMode.SOLID, hasBackdrop = false))
-        assertEquals(MomentoGlassMode.SOLID, momentoSurfaceMode(MomentoGlassMode.SOLID, hasBackdrop = true))
+        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.BLUR, hasBackdrop = false, sdkInt = 31))
+        assertEquals(MomentoGlassMode.BLUR, momentoSurfaceMode(MomentoGlassMode.BLUR, hasBackdrop = true, sdkInt = 31))
+        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.TINT, hasBackdrop = false, sdkInt = 31))
+        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.TINT, hasBackdrop = true, sdkInt = 31))
+        assertEquals(MomentoGlassMode.SOLID, momentoSurfaceMode(MomentoGlassMode.SOLID, hasBackdrop = false, sdkInt = 31))
+        assertEquals(MomentoGlassMode.SOLID, momentoSurfaceMode(MomentoGlassMode.SOLID, hasBackdrop = true, sdkInt = 31))
+    }
+
+    @Test
+    fun pre31SurfaceUsesTintEvenWhenABlurBackdropIsProvided() {
+        assertEquals(MomentoGlassMode.TINT, momentoSurfaceMode(MomentoGlassMode.BLUR, hasBackdrop = true, sdkInt = 30))
+        assertEquals(MomentoGlassMode.SOLID, momentoSurfaceMode(MomentoGlassMode.SOLID, hasBackdrop = true, sdkInt = 30))
     }
 
     @Test
