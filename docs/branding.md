@@ -33,6 +33,40 @@ iOS map groups use the representative thumbnail and one count badge in the upper
 right, matching Web and Android. Native annotation captions are hidden; single
 items have no redundant count badge.
 
+## Glass chrome, scrims, and accessibility
+
+Full design tokens and platform specs live in [apple_glass_design.md](apple_glass_design.md).
+Two deliberate deviations apply relative to the original baseline above:
+
+- **Android floating fill alpha**: when glass is enabled (API 31+ with power-save off
+  and animations active), `MomentoFloatingSurface` uses `glassContainer` (white `0.72` /
+  `#1C1C1E` `0.70`) over a 24 dp backdrop blur instead of the near-opaque `0.98`/`0.97`
+  fill, while retaining the hue, 1 dp outline, 56 dp control height, and elevation. When
+  glass is disabled, the near-opaque solid fill remains unchanged.
+- **Web tile grid gap and radius**: media grids use a tighter 2 px (mobile) / 4 px
+  (desktop) gap and 6 px tile radius (`--radius-tile`) so floating glass chrome reads
+  cleanly over imagery.
+
+Surface and legibility contracts:
+
+- **Glass vs. opaque content**: glass is reserved for floating chrome, docks, viewer
+  overlays, map controls, and mobile navigation drawers. Page canvases, settings/admin
+  cards, forms, and dialogs remain opaque.
+- **On-photo scrims**: labels and badges over photos render on glass, on the opaque dark
+  media scrim (`scrim-media` / black `0.55` with white text), or on the `CollectionCard`
+  bottom gradient — never per-tile backdrop blur, never `muted-foreground`, and never
+  below 12 px.
+- **Reduced transparency and accessibility fallbacks**:
+  - **Web**: `@media (prefers-reduced-transparency: reduce)`, `@media (prefers-contrast: more)`,
+    `@media (forced-colors: active)`, and browsers lacking `backdrop-filter` support fall
+    back to opaque solid surfaces and stronger edges; `@media (prefers-reduced-motion: reduce)`
+    disables scale/translate motion. (Safari users obtain solid surfaces via Increase Contrast.)
+  - **Android**: `LocalMomentoGlassEnabled` disables backdrop blur below API 31, in
+    `PowerManager.isPowerSaveMode`, or when `ANIMATOR_DURATION_SCALE == 0`, restoring the
+    solid floating fills; animations follow the system animator scale.
+  - **iOS**: native `.glassEffect` controls follow `accessibilityReduceTransparency`
+    automatically, and custom viewer/shell animations respect `accessibilityReduceMotion`.
+
 ## Shared artwork
 
 `src/branding/resources/momento.png` is the canonical opaque white-background artwork.

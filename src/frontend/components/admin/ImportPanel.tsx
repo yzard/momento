@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { importApi, type ImportStatus } from '../../api/import'
 import { usePollingStatus } from '../../hooks/usePollingStatus'
 import { queryKeys } from '../../lib/queryKeys'
+import Button from '../ui/Button'
 import { AdminFailureLog, AdminStatusMetrics } from './AdminComponents'
 
 function importButtonLabel(isRunning: boolean, isTriggering: boolean): string {
@@ -76,17 +77,18 @@ export default function ImportPanel() {
     <div>
       <AdminStatusMetrics metrics={metrics} />
       {status && <ImportProgress status={status} />}
-      <button
+      <Button
+        variant="filled"
         onClick={handleTriggerImport}
-        type="button"
         disabled={isTriggering || isRunning}
-        className="mt-6 min-h-11 w-full cursor-pointer rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        loading={isTriggering || isRunning}
+        className="mt-6 w-full sm:w-auto"
       >
         {importButtonLabel(isRunning, isTriggering)}
-      </button>
+      </Button>
 
       {errorMessage && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
+        <p role="alert" className="mt-4 text-callout text-destructive">
           {errorMessage}
         </p>
       )}

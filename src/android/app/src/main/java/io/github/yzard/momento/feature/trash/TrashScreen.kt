@@ -2,6 +2,7 @@ package io.github.yzard.momento.feature.trash
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.RestoreFromTrash
@@ -30,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +43,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.core.data.MomentoRepository
+import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
+import io.github.yzard.momento.app.designsystem.momentoGridGap
+import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
+import io.github.yzard.momento.app.designsystem.momentoBackdropSource
+import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.model.TrashMedia
 import io.github.yzard.momento.feature.media.EmptyState
@@ -167,12 +177,16 @@ fun TrashScreen(repository: MomentoRepository) {
         )
         else -> {
             val now = remember(current) { Instant.now() }
+            val trashBackdrop = rememberMomentoBackdrop()
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 val columns = adaptiveGridColumns(maxWidth.value.toInt())
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = gridState,
                     contentPadding = contentPadding,
+                    horizontalArrangement = Arrangement.spacedBy(momentoGridGap),
+                    verticalArrangement = Arrangement.spacedBy(momentoGridGap),
+                    modifier = Modifier.fillMaxSize().momentoBackdropSource(trashBackdrop),
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 108.dp, bottom = 12.dp)) {
@@ -194,10 +208,9 @@ fun TrashScreen(repository: MomentoRepository) {
                                 tiny = false,
                                 selected = media.id in selectedIds,
                                 selecting = selecting,
-                    modifier = Modifier
+                                modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(1f)
-                                    .padding(0.5.dp)
                                     .background(MaterialTheme.colorScheme.surfaceVariant)
                                     .clickable {
                                         selecting = true
@@ -206,9 +219,9 @@ fun TrashScreen(repository: MomentoRepository) {
                             )
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f),
+                                color = momentoMediaScrim,
                                 contentColor = androidx.compose.ui.graphics.Color.White,
-                                shape = MaterialTheme.shapes.small,
+                                shape = CircleShape,
                             ) {
                                 Text(
                                     trashRetentionLabel(trashItem.deletedAt, now),
@@ -219,55 +232,58 @@ fun TrashScreen(repository: MomentoRepository) {
                         }
                     }
                 }
-                TrashSelectionControl(
-                    selecting = selecting,
-                    selectedCount = selectedIds.size,
-                    allSelected = selectedIds.size == current.size,
-                    cancel = {
-                        selecting = false
-                        selectedIds = emptySet()
-                    },
-                    start = { selecting = true },
-                    selectAll = {
-                        selecting = true
-                        selectedIds = if (selectedIds.size == current.size) emptySet() else current.map { it.id }.toSet()
-                    },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
-                )
-                if (selecting) {
-                    io.github.yzard.momento.app.designsystem.PublishSelectionDock {
-MomentoSelectionDock(
+                CompositionLocalProvider(LocalMomentoBackdrop provides trashBackdrop) {
+                    TrashSelectionControl(
+                        selecting = selecting,
                         selectedCount = selectedIds.size,
-                        actions = listOf(
-                            MomentoSelectionAction(
-                                label = "Restore",
-                                icon = Icons.Default.RestoreFromTrash,
-                                enabled = !working && selectedIds.isNotEmpty(),
-                                destructive = false,
-                                perform = { scope.launch { restoreSelected() } },
-                            ),
-                            MomentoSelectionAction(
-                                label = "Delete forever",
-                                icon = Icons.Default.DeleteForever,
-                                enabled = !working && selectedIds.isNotEmpty(),
-                                destructive = true,
-                                perform = { confirmAction = TrashAction.DELETE_SELECTED },
-                            ),
-                        ),
-                        clearSelection = {
+                        allSelected = selectedIds.size == current.size,
+                        cancel = {
                             selecting = false
                             selectedIds = emptySet()
                         },
-                        clearEnabled = !working,
-                modifier = Modifier,
+                        start = { selecting = true },
+                        selectAll = {
+                            selecting = true
+                            selectedIds = if (selectedIds.size == current.size) emptySet() else current.map { it.id }.toSet()
+                        },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
                     )
-            }
-                } else if (!selecting) {
-                    MomentoFloatingButton(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                        onClick = { confirmAction = TrashAction.EMPTY },
-                    ) {
-                        Icon(Icons.Default.DeleteForever, "Empty Trash")
+                    if (!selecting) {
+                        MomentoFloatingButton(
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                            onClick = { confirmAction = TrashAction.EMPTY },
+                        ) {
+                            Icon(Icons.Default.DeleteForever, "Empty Trash")
+                        }
+                    }
+                }
+                if (selecting) {
+                    io.github.yzard.momento.app.designsystem.PublishSelectionDock {
+                        MomentoSelectionDock(
+                            selectedCount = selectedIds.size,
+                            actions = listOf(
+                                MomentoSelectionAction(
+                                    label = "Restore",
+                                    icon = Icons.Default.RestoreFromTrash,
+                                    enabled = !working && selectedIds.isNotEmpty(),
+                                    destructive = false,
+                                    perform = { scope.launch { restoreSelected() } },
+                                ),
+                                MomentoSelectionAction(
+                                    label = "Delete forever",
+                                    icon = Icons.Default.DeleteForever,
+                                    enabled = !working && selectedIds.isNotEmpty(),
+                                    destructive = true,
+                                    perform = { confirmAction = TrashAction.DELETE_SELECTED },
+                                ),
+                            ),
+                            clearSelection = {
+                                selecting = false
+                                selectedIds = emptySet()
+                            },
+                            clearEnabled = !working,
+                            modifier = Modifier,
+                        )
                     }
                 }
             }
@@ -278,6 +294,7 @@ MomentoSelectionDock(
     confirmAction?.let { action ->
         AlertDialog(
             onDismissRequest = { if (!working) confirmAction = null },
+            containerColor = momentoDialogContainerColor(),
             title = { Text(if (action == TrashAction.EMPTY) "Empty Trash?" else "Delete selected media?") },
             text = { Text("This permanently deletes the media and cannot be undone.") },
             confirmButton = {
@@ -294,6 +311,7 @@ MomentoSelectionDock(
     if (current != null && error != null) {
         AlertDialog(
             onDismissRequest = { error = null },
+            containerColor = momentoDialogContainerColor(),
             title = { Text("Trash unavailable") },
             text = { Text(error!!) },
             confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
@@ -312,12 +330,8 @@ private fun TrashSelectionControl(
     modifier: Modifier,
 ) {
     val floatingColors = momentoFloatingControlColors()
-    Surface(
+    MomentoFloatingSurface(
         modifier = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp),
-        color = floatingColors.container,
-        contentColor = floatingColors.content,
-        shape = MaterialTheme.shapes.extraLarge,
-        shadowElevation = 3.dp,
     ) {
         Row {
             if (selecting) {

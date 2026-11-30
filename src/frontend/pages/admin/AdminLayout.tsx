@@ -1,4 +1,4 @@
-import { Cloud, Database, FileText, ShieldCheck, Users } from 'lucide-react'
+import { Cloud, Database, FileText, Users } from 'lucide-react'
 import { Outlet } from 'react-router-dom'
 
 import AiPanel from '../../components/admin/AiPanel'
@@ -15,12 +15,7 @@ export default function AdminLayout() {
         <PageHeader
           title="Admin"
           description="System access, imports, metadata, and AI processing."
-          actions={
-            <div className="flex w-fit items-center gap-2 rounded-md border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-primary">
-              <ShieldCheck aria-hidden="true" className="h-4 w-4" />
-              System Access
-            </div>
-          }
+          actions={null}
         />
         <Outlet />
       </PageFrame>

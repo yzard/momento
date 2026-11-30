@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
-import { useAlbum, useRemoveAlbumMedia, useReorderAlbum } from '../../hooks/useAlbums'
+import { AlertCircle, ArrowLeft, FolderX, ImageOff } from 'lucide-react'
+import { mediaApi } from '../../api/media'
 import type { Media } from '../../api/types'
-import { ArrowLeft, Loader2 } from 'lucide-react'
-import { cn } from '../../lib/utils'
-import { thumbnailUrlLoader } from '../../utils/assetUrlLoader'
+import { useAlbum, useRemoveAlbumMedia, useReorderAlbum } from '../../hooks/useAlbums'
 import { useMediaSelection } from '../../hooks/useMediaSelection'
 import ConfirmationDialog from '../common/ConfirmationDialog'
-import MediaSelectionToolbar, { MediaSelectButton } from '../media/MediaSelectionToolbar'
-import MediaSelectionOverlay from '../media/MediaSelectionOverlay'
-import { useLazyImage } from '../../hooks/useLazyImage'
+import Button from '../ui/Button'
+import MediaTile from '../ui/MediaTile'
+import PageState from '../ui/PageState'
+import SelectionBar, { MediaSelectButton } from '../ui/SelectionBar'
 
 interface AlbumViewProps {
   albumId: number
@@ -100,51 +100,34 @@ interface AlbumHeaderProps {
   description: string | null
   itemCount: number
   selectionMode: boolean
-  selectedCount: number
-  isRemoving: boolean
   onBack: () => void
   onStartSelection: () => void
-  onClearSelection: () => void
-  onCancelSelection: () => void
-  onRemoveRequest: () => void
 }
 
 function AlbumHeader(props: AlbumHeaderProps) {
   return (
-    <div className="mb-8 flex flex-col gap-6">
-      <button
-        onClick={props.onBack}
-        className="group flex w-fit items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <span className="rounded-full bg-muted/50 p-2 transition-colors group-hover:bg-muted">
-          <ArrowLeft className="h-4 w-4" />
-        </span>
-        <span className="text-sm font-medium">Back to Albums</span>
-      </button>
-      <div className="flex flex-col gap-3">
+    <div className="mb-8 flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <Button variant="plain" size="icon" onClick={props.onBack} aria-label="Back to Albums">
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </Button>
+        <button
+          type="button"
+          onClick={props.onBack}
+          className="cursor-pointer text-callout font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Back to Albums
+        </button>
+      </div>
+      <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-            {props.name}
-          </h1>
+          <h1 className="text-title text-foreground">{props.name}</h1>
           {!props.selectionMode && <MediaSelectButton onClick={props.onStartSelection} />}
         </div>
-        <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span className="rounded-md bg-secondary px-2.5 py-0.5 font-medium text-secondary-foreground">
-            {props.itemCount} items
-          </span>
+        <div className="flex items-center gap-3 text-footnote text-muted-foreground">
+          <span className="tabular-nums">{props.itemCount} items</span>
           {props.description && <span>{props.description}</span>}
         </div>
-        {props.selectionMode && (
-          <MediaSelectionToolbar
-            selectedCount={props.selectedCount}
-            isProcessing={props.isRemoving}
-            onClear={props.onClearSelection}
-            onDone={props.onCancelSelection}
-            onAddToAlbum={null}
-            onRemoveFromAlbum={props.onRemoveRequest}
-            onMoveToTrash={null}
-          />
-        )}
       </div>
     </div>
   )
@@ -166,31 +149,32 @@ interface AlbumMediaGridProps {
 function AlbumMediaGrid(props: AlbumMediaGridProps) {
   if (props.items.length === 0) {
     return (
-      <div className="rounded-2xl border-2 border-dashed border-border bg-muted/20 py-20 text-center text-muted-foreground">
-        <p>No photos in this album yet.</p>
-      </div>
+      <PageState
+        kind="empty"
+        icon={<ImageOff />}
+        title="No photos in this album yet"
+        description="Add photos from your timeline to populate this album."
+      />
     )
   }
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+    <div className="grid grid-cols-3 gap-[2px] sm:grid-cols-4 md:grid-cols-5 md:gap-1 lg:grid-cols-6 xl:grid-cols-8">
       {props.items.map((item) => (
-        <AlbumMediaItem
+        <MediaTile
           key={item.id}
-          item={item}
-          isDragged={props.draggedId === item.id}
-          selectionMode={props.selectionMode}
-          selected={props.selectedMediaIds.has(item.id)}
-          onDragStart={(event) => props.onDragStart(event, item.id)}
-          onDragOver={(event) => props.onDragOver(event, item.id)}
-          onDrop={props.onDrop}
-          onDragEnd={props.onDragEnd}
-          onClick={() => {
-            if (props.selectionMode) {
-              props.onToggleSelection(item.id)
-              return
-            }
-            props.onPhotoClick(item, props.items)
+          media={item}
+          thumbnailUrl={mediaApi.getThumbnailURL(item.id, 'normal')}
+          selected={props.selectionMode ? props.selectedMediaIds.has(item.id) : null}
+          onActivate={props.selectionMode ? null : () => props.onPhotoClick(item, props.items)}
+          onToggleSelect={props.selectionMode ? () => props.onToggleSelection(item.id) : null}
+          dragProps={{
+            draggable: !props.selectionMode,
+            isDragged: props.draggedId === item.id,
+            onDragStart: (event) => props.onDragStart(event, item.id),
+            onDragOver: (event) => props.onDragOver(event, item.id),
+            onDrop: props.onDrop,
+            onDragEnd: props.onDragEnd,
           }}
         />
       ))}
@@ -243,39 +227,34 @@ export default function AlbumView({ albumId, onBack, onPhotoClick }: AlbumViewPr
   }
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[50vh] text-muted-foreground gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm font-medium">Loading album...</p>
-      </div>
-    )
+    return <PageState kind="loading" title="Loading album" description="Loading album..." />
   }
 
   if (error || !album) {
     return (
-      <div className="flex flex-col items-center justify-center h-[50vh] text-destructive gap-3">
-        <p className="text-lg font-semibold">Unable to load album</p>
-        <button onClick={onBack} className="text-sm underline hover:text-destructive/80">
-          Go back
-        </button>
-      </div>
+      <PageState
+        kind="error"
+        icon={<AlertCircle />}
+        title="Unable to load album"
+        description="The album could not be retrieved."
+        action={
+          <Button variant="tinted" onClick={onBack}>
+            Go back
+          </Button>
+        }
+      />
     )
   }
 
   return (
-    <div className="animate-fade-in">
+    <div className={selectionMode ? 'animate-fade-in pb-24' : 'animate-fade-in'}>
       <AlbumHeader
         name={album.name}
         description={album.description}
         itemCount={ordering.items.length}
         selectionMode={selectionMode}
-        selectedCount={selectedMediaIds.size}
-        isRemoving={removeAlbumMedia.isPending}
         onBack={onBack}
         onStartSelection={startSelection}
-        onClearSelection={clearSelection}
-        onCancelSelection={cancelSelection}
-        onRemoveRequest={() => setShowRemoveConfirmation(true)}
       />
 
       <AlbumMediaGrid
@@ -291,14 +270,30 @@ export default function AlbumView({ albumId, onBack, onPhotoClick }: AlbumViewPr
         onDragEnd={ordering.dragEnd}
       />
       {ordering.error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
+        <p role="alert" className="mt-4 text-callout text-destructive">
           {ordering.error}
         </p>
       )}
       {removeError && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
+        <p role="alert" className="mt-4 text-callout text-destructive">
           {removeError}
         </p>
+      )}
+      {selectionMode && (
+        <SelectionBar
+          selectedCount={selectedMediaIds.size}
+          isProcessing={removeAlbumMedia.isPending}
+          actions={[
+            {
+              label: 'Remove from album',
+              icon: <FolderX className="h-4 w-4" />,
+              onClick: () => setShowRemoveConfirmation(true),
+              disabled: selectedMediaIds.size === 0,
+            },
+          ]}
+          onClear={clearSelection}
+          onDone={cancelSelection}
+        />
       )}
       {showRemoveConfirmation && (
         <ConfirmationDialog
@@ -325,81 +320,4 @@ function moveAlbumMedia(items: Media[], draggedId: number, targetId: number): Me
   if (!draggedItem) return items
   nextItems.splice(targetIndex, 0, draggedItem)
   return nextItems
-}
-
-interface AlbumMediaItemProps {
-  item: Media
-  isDragged: boolean
-  selectionMode: boolean
-  selected: boolean
-  onDragStart: (e: React.DragEvent) => void
-  onDragOver: (e: React.DragEvent) => void
-  onDrop: (e: React.DragEvent) => void
-  onDragEnd: () => void
-  onClick: () => void
-}
-
-function AlbumMediaItem({
-  item,
-  isDragged,
-  selectionMode,
-  selected,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
-  onClick,
-}: AlbumMediaItemProps) {
-  const { targetRef: containerRef, imageUrl: thumbnailUrl } = useLazyImage<HTMLDivElement, number>({
-    resourceId: item.id,
-    loader: thumbnailUrlLoader,
-    getCachedUrl: null,
-    rootMargin: '400px',
-  })
-
-  return (
-    <div
-      ref={containerRef}
-      draggable={!selectionMode}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
-      className={cn(
-        'aspect-square relative cursor-pointer group overflow-hidden rounded-xl bg-muted shadow-sm transition-[box-shadow,opacity,transform] duration-200 motion-reduce:transition-none',
-        isDragged && 'cursor-move opacity-25 ring-2 ring-primary',
-        !isDragged &&
-          selected &&
-          'ring-4 ring-primary ring-offset-2 ring-offset-background shadow-lg',
-        !isDragged &&
-          !selected &&
-          'opacity-100 hover:shadow-md hover:ring-2 hover:ring-primary/30 active:scale-[0.98]'
-      )}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selectionMode ? selected : undefined}
-      aria-label={
-        selectionMode
-          ? `${selected ? 'Deselect' : 'Select'} ${item.originalFilename}`
-          : `Open ${item.originalFilename}`
-      }
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return
-        event.preventDefault()
-        onClick()
-      }}
-    >
-      {thumbnailUrl ? (
-        <img
-          src={thumbnailUrl}
-          alt={item.originalFilename}
-          className="w-full h-full object-cover pointer-events-none select-none"
-        />
-      ) : (
-        <div className="w-full h-full animate-pulse" />
-      )}
-      {selectionMode && <MediaSelectionOverlay selected={selected} />}
-    </div>
-  )
 }

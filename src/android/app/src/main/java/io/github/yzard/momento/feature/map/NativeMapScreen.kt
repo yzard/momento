@@ -12,14 +12,21 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +47,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.yzard.momento.BuildConfig
 import io.github.yzard.momento.core.data.MomentoRepository
+import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
+import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
+import io.github.yzard.momento.app.designsystem.momentoBackdropSource
+import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.model.BoundingBox
 import io.github.yzard.momento.core.model.MapCluster
@@ -366,8 +377,9 @@ fun NativeMapScreen(
         bottomContent = null,
         modifier = Modifier,
     ) { contentPadding ->
+        val mapBackdrop = rememberMomentoBackdrop()
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().momentoBackdropSource(mapBackdrop),
             factory = { mapView },
             onRelease = { releasedView ->
                 releasedView.removeMapListener(ownedMapView.listener)
@@ -375,6 +387,28 @@ fun NativeMapScreen(
                 releasedView.onDetach()
             },
         )
+
+        CompositionLocalProvider(LocalMomentoBackdrop provides mapBackdrop) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = contentPadding.calculateBottomPadding()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MomentoFloatingButton(
+                    modifier = Modifier,
+                    onClick = { mapView.controller.zoomIn() },
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Zoom in")
+                }
+                MomentoFloatingButton(
+                    modifier = Modifier,
+                    onClick = { mapView.controller.zoomOut() },
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = "Zoom out")
+                }
+            }
+        }
 
         error?.let { message ->
             Surface(

@@ -17,6 +17,7 @@ vi.mock('../../../src/frontend/api/trash', () => ({
     restore: mocks.restore,
     permanentlyDelete: mocks.permanentlyDelete,
     emptyTrash: mocks.emptyTrash,
+    getThumbnailURL: (id: number) => `/api/v1/trash/${id}/thumbnail`,
   },
 }))
 

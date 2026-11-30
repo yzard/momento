@@ -159,7 +159,7 @@ describe('Faces page', () => {
     await screen.findByRole('link', { name: 'Face group 5, 3 media' })
     await user.click(screen.getByRole('button', { name: 'Select face group 5' }))
     await user.click(screen.getByRole('button', { name: 'Select face group 8' }))
-    expect(screen.getByText('curated group', { exact: false })).toBeTruthy()
+    expect(screen.getByText('2 selected')).toBeTruthy()
     const beforeMerge = screen
       .getByRole('link', { name: 'Face group 5, 3 media' })
       .querySelector('img')!.src
@@ -248,7 +248,7 @@ describe('Faces page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('link', { name: 'Face group 5, 3 media' })).toBe(link)
     expect(list.scrollTop).toBe(450)
-    expect(screen.getByText('1 groups selected')).toBeTruthy()
+    expect(screen.getByText('1 selected')).toBeTruthy()
   })
 
   it('rejects one group without reloading surviving or deleted thumbnails', async () => {
@@ -282,7 +282,7 @@ describe('Faces page', () => {
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: 'Face group 1, 1 media' })).toBeNull()
     )
-    await waitFor(() => expect(screen.queryByText('1 groups selected')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('1 selected')).toBeNull())
     observer.disconnect()
     expect(changes).toHaveLength(0)
     expect(thumbnails.map((img) => img.src)).toEqual(urls)

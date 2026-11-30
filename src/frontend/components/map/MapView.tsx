@@ -5,6 +5,7 @@ import 'leaflet/dist/leaflet.css'
 import MapClusterMarkers from './MapClusterMarkers'
 import { useMapClusters, type MapCluster } from '../../hooks/useMapClusters'
 import { normalizeMapBounds, type BoundingBox } from '../../api/map'
+import GlassSurface from '../ui/GlassSurface'
 import { Loader2 } from 'lucide-react'
 
 const VIEWPORT_STORAGE_KEY = 'map_viewport'
@@ -144,7 +145,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
   }
 
   return (
-    <div className="relative flex-1 w-full overflow-hidden rounded-2xl border border-border/60 shadow-sm bg-card m-6">
+    <div className="hairline relative m-6 flex-1 w-full overflow-hidden rounded-md bg-card">
       <MapContainer
         center={initialCenter}
         zoom={initialZoom}
@@ -165,11 +166,14 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
         <MapClusterMarkers clusters={clusters} onClusterClick={handleClusterClick} />
       </MapContainer>
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background/60 backdrop-blur-sm">
-          <div className="flex items-center gap-3 text-muted-foreground">
-            <Loader2 className="w-5 h-5 animate-spin text-primary" />
-            <p className="text-sm font-medium">Loading map data...</p>
-          </div>
+        <div className="pointer-events-none absolute inset-0 z-chrome flex items-center justify-center">
+          <GlassSurface
+            material="chrome"
+            className="flex items-center gap-3 rounded-full px-4 py-2.5 shadow-float"
+          >
+            <Loader2 className="h-4 w-4 animate-spin glass-foreground" aria-hidden="true" />
+            <p className="text-callout font-medium glass-foreground">Loading map data...</p>
+          </GlassSurface>
         </div>
       )}
     </div>

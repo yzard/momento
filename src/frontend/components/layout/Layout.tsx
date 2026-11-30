@@ -13,7 +13,7 @@ export default function Layout() {
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-nav-scrim bg-[hsl(0_0%_0%/var(--scrim-modal-alpha))] md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
@@ -24,9 +24,8 @@ export default function Layout() {
         onNavigate={() => setIsMobileSidebarOpen(false)}
       />
       <div className="flex flex-col flex-1 min-w-0 relative bg-background">
-        <div className="absolute inset-0 bg-[radial-gradient(hsl(var(--foreground)/0.03)_1px,transparent_1px)] [background-size:32px_32px] pointer-events-none" />
         <Header onMenuClick={() => setIsMobileSidebarOpen(true)} />
-        <main id="app-main" className="flex-1 overflow-hidden z-0 relative flex flex-col">
+        <main id="app-main" className="relative z-content flex flex-1 flex-col overflow-hidden">
           <Outlet />
         </main>
       </div>

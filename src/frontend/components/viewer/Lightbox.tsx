@@ -9,12 +9,15 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Download, Loader2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Info, Loader2, X } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { mediaApi } from '../../api/media'
 import type { Media } from '../../api/types'
 import { useMediaStreamURL } from '../../hooks/useMediaStreamURL'
+import { cn } from '../../lib/utils'
+import Button from '../ui/Button'
+import GlassSurface from '../ui/GlassSurface'
 import { MediaDetails } from './MediaDetails'
 import { ThumbnailStrip } from './ThumbnailStrip'
 
@@ -27,6 +30,18 @@ interface LightboxProps {
 }
 
 const ZOOM_SCALE = 2
+const CHROME_AUTO_HIDE_MS = 3000
+
+function formatViewerDate(dateTaken: string | null): string | null {
+  if (!dateTaken) return null
+  const date = new Date(dateTaken)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
 
 function DownloadOriginal({ media }: { media: Media }) {
   const [isDownloading, setIsDownloading] = useState(false)
@@ -50,17 +65,16 @@ function DownloadOriginal({ media }: { media: Media }) {
   }
   return (
     <div className="mb-4">
-      <button
-        type="button"
+      <Button
+        variant="tinted"
+        icon={<Download className="h-4 w-4" />}
+        loading={isDownloading}
         onClick={() => void download()}
-        disabled={isDownloading}
-        className="flex items-center gap-2 rounded border border-border px-3 py-2 disabled:opacity-50"
       >
-        <Download className="h-4 w-4" />
         {isDownloading ? 'Preparing download…' : 'Download original'}
-      </button>
+      </Button>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
+        <p role="alert" className="mt-2 text-callout text-destructive">
           Unable to download original. Please try again.
         </p>
       )}
@@ -142,6 +156,48 @@ function useLightboxMedia(
   }
 }
 
+function useChromeAutoHide(isVideo: boolean, isVideoPaused: boolean) {
+  const [chromeVisible, setChromeVisible] = useState(true)
+  const [hasFocusedControl, setHasFocusedControl] = useState(false)
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current)
+      hideTimerRef.current = null
+    }
+  }, [])
+
+  const scheduleHide = useCallback(() => {
+    clearHideTimer()
+    if (hasFocusedControl || (isVideo && isVideoPaused)) return
+    hideTimerRef.current = setTimeout(() => {
+      setChromeVisible(false)
+    }, CHROME_AUTO_HIDE_MS)
+  }, [clearHideTimer, hasFocusedControl, isVideo, isVideoPaused])
+
+  const revealChrome = useCallback(() => {
+    setChromeVisible(true)
+    scheduleHide()
+  }, [scheduleHide])
+
+  useEffect(() => {
+    if (hasFocusedControl || (isVideo && isVideoPaused)) {
+      clearHideTimer()
+      setChromeVisible(true)
+      return
+    }
+    scheduleHide()
+    return clearHideTimer
+  }, [clearHideTimer, hasFocusedControl, isVideo, isVideoPaused, scheduleHide])
+
+  return {
+    chromeVisible,
+    revealChrome,
+    setHasFocusedControl,
+  }
+}
+
 function useImageZoom(mediaId: number | undefined) {
   const [isZoomed, setIsZoomed] = useState(false)
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -218,9 +274,10 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
 interface LightboxStageProps {
   media: Media
   videoRef: RefObject<HTMLVideoElement>
+  onVideoPausedChange: (paused: boolean) => void
 }
 
-function LightboxStage({ media, videoRef }: LightboxStageProps) {
+function LightboxStage({ media, videoRef, onVideoPausedChange }: LightboxStageProps) {
   const displayed = useDisplayedMedia(media, videoRef)
   const zoom = useImageZoom(media.id)
   if (displayed.isLoading) {
@@ -232,17 +289,19 @@ function LightboxStage({ media, videoRef }: LightboxStageProps) {
     )
   }
   if (!displayed.displayedUrl)
-    return <div className="text-muted-foreground">Failed to load media</div>
+    return <div className="text-callout text-muted-foreground">Failed to load media</div>
   if (displayed.isVideo) {
     return (
       <video
         ref={displayed.videoRef}
         src={displayed.displayedUrl}
-        className="max-h-full max-w-full rounded-lg shadow-2xl"
+        className="max-h-full max-w-full rounded-sm"
         controls
         loop
         playsInline
         preload="metadata"
+        onPlay={() => onVideoPausedChange(false)}
+        onPause={() => onVideoPausedChange(true)}
         onError={displayed.handleVideoError}
         onLoadedMetadata={displayed.restoreVideoTime}
       />
@@ -263,7 +322,7 @@ function LightboxStage({ media, videoRef }: LightboxStageProps) {
       <img
         src={displayed.displayedUrl}
         alt={media.originalFilename}
-        className="max-h-full max-w-full select-none rounded-lg object-contain shadow-2xl"
+        className="max-h-full max-w-full select-none object-contain"
         style={zoom.imageStyle}
         draggable={false}
       />
@@ -274,32 +333,48 @@ function LightboxStage({ media, videoRef }: LightboxStageProps) {
 interface NavigationProps {
   currentIndex: number
   mediaCount: number
+  visible: boolean
   onPrevious: () => void
   onNext: () => void
 }
 
-function LightboxNavigation({ currentIndex, mediaCount, onPrevious, onNext }: NavigationProps) {
+function LightboxNavigation({
+  currentIndex,
+  mediaCount,
+  visible,
+  onPrevious,
+  onNext,
+}: NavigationProps) {
+  const visibilityClass = visible ? 'opacity-100' : 'pointer-events-none opacity-0'
   return (
     <>
       {currentIndex > 0 && (
-        <button
-          type="button"
+        <Button
+          variant="glass"
+          size="icon"
           aria-label="Previous media"
           onClick={onPrevious}
-          className="absolute left-4 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/10 bg-background/20 p-3 text-foreground backdrop-blur-md transition-colors hover:bg-background/40"
+          className={cn(
+            'absolute left-4 top-1/2 z-viewer-chrome -translate-y-1/2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+            visibilityClass
+          )}
         >
-          <ChevronLeft className="h-8 w-8" />
-        </button>
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </Button>
       )}
       {currentIndex < mediaCount - 1 && (
-        <button
-          type="button"
+        <Button
+          variant="glass"
+          size="icon"
           aria-label="Next media"
           onClick={onNext}
-          className="absolute right-4 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/10 bg-background/20 p-3 text-foreground backdrop-blur-md transition-colors hover:bg-background/40"
+          className={cn(
+            'absolute right-4 top-1/2 z-viewer-chrome -translate-y-1/2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+            visibilityClass
+          )}
         >
-          <ChevronRight className="h-8 w-8" />
-        </button>
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </Button>
       )}
     </>
   )
@@ -314,7 +389,19 @@ export default function Lightbox({
 }: LightboxProps) {
   const handleClose = useLightboxHistory(onClose, manageHistory)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const [showDetails, setShowDetails] = useState(true)
+  const [isVideoPaused, setIsVideoPaused] = useState(true)
   const mediaState = useLightboxMedia(mediaIds, currentIndex, onIndexChange)
+  const isVideo = mediaState.currentMedia?.mediaType === 'video'
+  const { chromeVisible, revealChrome, setHasFocusedControl } = useChromeAutoHide(
+    isVideo,
+    isVideoPaused
+  )
+
+  useEffect(() => {
+    setIsVideoPaused(true)
+  }, [mediaState.currentMedia?.id])
+
   const goToPrevious = useCallback(() => {
     if (mediaState.safeIndex > 0) onIndexChange(mediaState.safeIndex - 1)
   }, [mediaState.safeIndex, onIndexChange])
@@ -324,6 +411,7 @@ export default function Lightbox({
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      revealChrome()
       if (
         event.target instanceof Element &&
         event.target.closest('input, textarea, select, [contenteditable="true"]')
@@ -355,26 +443,87 @@ export default function Lightbox({
     }
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [goToNext, goToPrevious, handleClose, mediaState.currentMedia?.mediaType])
+  }, [goToNext, goToPrevious, handleClose, mediaState.currentMedia?.mediaType, revealChrome])
+
+  const viewerDate = formatViewerDate(mediaState.currentMedia?.dateTaken ?? null)
+  const chromeVisibilityClass = chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
 
   const content = (
     <div
       data-media-viewer
-      className="absolute inset-0 z-[2000] flex bg-background/95 backdrop-blur-sm"
+      className="absolute inset-0 z-viewer flex bg-background"
+      onPointerMove={revealChrome}
+      onFocusCapture={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest('button, a, input, [tabindex]')
+        ) {
+          setHasFocusedControl(true)
+        }
+      }}
+      onBlurCapture={(event) => {
+        const nextTarget = event.relatedTarget
+        if (
+          !(nextTarget instanceof Element) ||
+          !event.currentTarget.contains(nextTarget) ||
+          !nextTarget.closest('button, a, input, [tabindex]')
+        ) {
+          setHasFocusedControl(false)
+        }
+      }}
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-4">
-          <button
-            type="button"
-            aria-label="Close viewer"
-            onClick={handleClose}
-            className="absolute right-4 top-4 z-50 rounded-full border border-border/10 bg-background/20 p-2 text-foreground backdrop-blur-md transition-colors hover:bg-background/40"
+          {mediaState.currentMedia ? (
+            <GlassSurface
+              material="chrome"
+              className={cn(
+                'absolute left-4 top-4 z-viewer-chrome max-w-[calc(100%-9rem)] rounded-full px-4 py-2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+                chromeVisibilityClass
+              )}
+            >
+              <p className="truncate text-headline glass-foreground">
+                {viewerDate ?? mediaState.currentMedia.originalFilename}
+              </p>
+              {viewerDate ? (
+                <p className="truncate text-footnote glass-secondary">
+                  {mediaState.currentMedia.originalFilename}
+                </p>
+              ) : null}
+            </GlassSurface>
+          ) : null}
+
+          <div
+            className={cn(
+              'absolute right-4 top-4 z-viewer-chrome flex items-center gap-2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+              chromeVisibilityClass
+            )}
           >
-            <X className="h-6 w-6" />
-          </button>
+            <Button
+              variant="glass"
+              size="icon"
+              aria-label="Toggle details"
+              aria-pressed={showDetails}
+              onClick={() => setShowDetails((current) => !current)}
+              className="shadow-float"
+            >
+              <Info className="h-5 w-5" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="glass"
+              size="icon"
+              aria-label="Close viewer"
+              onClick={handleClose}
+              className="shadow-float"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </Button>
+          </div>
+
           <LightboxNavigation
             currentIndex={mediaState.safeIndex}
             mediaCount={mediaIds.length}
+            visible={chromeVisible}
             onPrevious={goToPrevious}
             onNext={goToNext}
           />
@@ -383,15 +532,16 @@ export default function Lightbox({
               key={mediaState.currentMedia.id}
               media={mediaState.currentMedia}
               videoRef={videoRef}
+              onVideoPausedChange={setIsVideoPaused}
             />
           ) : mediaState.isLoading ? (
             <Loader2 aria-label="Loading media" className="h-12 w-12 animate-spin" />
           ) : (
-            <div role="alert">
-              <p>Unable to load media.</p>
-              <button type="button" onClick={mediaState.retry}>
+            <div role="alert" className="flex flex-col items-center gap-3 text-center">
+              <p className="text-callout text-foreground">Unable to load media.</p>
+              <Button variant="tinted" onClick={mediaState.retry}>
                 Retry
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -399,24 +549,24 @@ export default function Lightbox({
           mediaIds={mediaIds}
           currentIndex={mediaState.safeIndex}
           onIndexChange={onIndexChange}
+          className={chromeVisibilityClass}
         />
       </div>
-      <aside className="h-full w-[320px] shrink-0 overflow-y-auto border-l border-border bg-card p-6">
-        {mediaState.currentMedia && (
-          <>
-            <DownloadOriginal key={mediaState.currentMedia.id} media={mediaState.currentMedia} />
-            <MediaDetails
-              media={mediaState.currentMedia}
-              className="border-0 bg-transparent p-0 shadow-none"
-            />
-          </>
-        )}
-        <div className="mt-6 border-t border-border pt-6">
-          <p className="text-center text-xs text-muted-foreground">
-            {mediaIds.length ? mediaState.safeIndex + 1 : 0} / {mediaIds.length}
-          </p>
-        </div>
-      </aside>
+      {showDetails && (
+        <aside className="hairline-l h-full w-[320px] shrink-0 overflow-y-auto bg-card p-6">
+          {mediaState.currentMedia && (
+            <>
+              <DownloadOriginal key={mediaState.currentMedia.id} media={mediaState.currentMedia} />
+              <MediaDetails media={mediaState.currentMedia} className="p-0" />
+            </>
+          )}
+          <div className="hairline-t mt-6 pt-6">
+            <p className="text-center text-footnote tabular-nums text-muted-foreground">
+              {mediaIds.length ? mediaState.safeIndex + 1 : 0} / {mediaIds.length}
+            </p>
+          </div>
+        </aside>
+      )}
     </div>
   )
   const portalTarget = document.getElementById('app-main')

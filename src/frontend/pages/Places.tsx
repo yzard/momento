@@ -2,20 +2,21 @@ import { useCollectionScrollAnchor } from '../hooks/useCollectionScrollAnchor'
 import { useCallback, useRef, type RefObject } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { AlertCircle, ChevronLeft, ImageOff, Loader2, MapPinned } from 'lucide-react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { placesApi, type PlaceSummary } from '../api/places'
 import type { Media } from '../api/types'
-import MemoryCardOverlay from '../components/common/MemoryCardOverlay'
-import PageState from '../components/common/PageState'
+import CollectionOverlay from '../components/common/CollectionOverlay'
 import { PageFrame, PageHeader } from '../components/layout/PageLayout'
 import PhotoGrid from '../components/timeline/PhotoGrid'
+import Button from '../components/ui/Button'
+import CollectionCard from '../components/ui/CollectionCard'
+import PageState from '../components/ui/PageState'
 import ManagedLightbox from '../components/viewer/ManagedLightbox'
-import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
-import { queryKeys } from '../lib/queryKeys'
-import { useLazyImage } from '../hooks/useLazyImage'
 import { useCollectionLightbox } from '../hooks/useCollectionLightbox'
-import CollectionOverlay from '../components/common/CollectionOverlay'
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
+import { useLazyImage } from '../hooks/useLazyImage'
+import { queryKeys } from '../lib/queryKeys'
 
 const PAGE_LIMIT = 100
 const placeCoverLoader = { load: placesApi.getCover }
@@ -80,30 +81,28 @@ function PlaceList() {
 
         {placesQuery.isLoading ? (
           <PageState
-            icon={<Loader2 className="h-9 w-9 animate-spin text-primary" />}
+            kind="loading"
             title="Loading places"
             description="Finding locations across your library..."
           />
         ) : null}
         {placesQuery.isError ? (
           <PageState
-            icon={<AlertCircle className="h-9 w-9 text-destructive" />}
+            kind="error"
+            icon={<AlertCircle />}
             title="Unable to load places"
             description="Try the request again."
             action={
-              <button
-                type="button"
-                onClick={() => placesQuery.refetch()}
-                className="min-h-11 rounded-lg bg-foreground px-5 py-2 text-sm font-bold text-background hover:bg-foreground/90"
-              >
+              <Button variant="tinted" onClick={() => void placesQuery.refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         ) : null}
         {!placesQuery.isLoading && !placesQuery.isError && places.length === 0 ? (
           <PageState
-            icon={<MapPinned className="h-10 w-10 text-muted-foreground/60" />}
+            kind="empty"
+            icon={<MapPinned />}
             title="No places"
             description="Media with recognized city information will appear here."
           />
@@ -140,33 +139,20 @@ function PlaceCard({ place }: { place: PlaceSummary }) {
   const accessibleLocation = [place.city, place.state, place.country].filter(Boolean).join(', ')
 
   return (
-    <Link
+    <CollectionCard
       ref={cardRef}
-      data-collection-key={place.placeId}
-      state={{ collectionBackground: true }}
+      collectionKey={place.placeId}
       to={`/places/${encodeURIComponent(place.placeId)}`}
-      aria-label={`${accessibleLocation}, ${place.mediaCount} media`}
-      className="group relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    >
-      {thumbnailUrl ? (
-        <img
-          src={thumbnailUrl}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center bg-muted">
-          <MapPinned className="h-9 w-9 text-muted-foreground/40" aria-hidden="true" />
-        </div>
-      )}
-      <MemoryCardOverlay
-        title={place.city}
-        subtitle={region}
-        badge={String(place.mediaCount)}
-        headingLevel="h2"
-      />
-    </Link>
+      linkState={{ collectionBackground: true }}
+      ariaLabel={`${accessibleLocation}, ${place.mediaCount} media`}
+      aspect="landscape"
+      title={place.city}
+      subtitle={region || null}
+      count={place.mediaCount}
+      coverUrl={thumbnailUrl}
+      fallbackIcon={<MapPinned className="h-9 w-9 text-muted-foreground/40" aria-hidden="true" />}
+      headingLevel="h2"
+    />
   )
 }
 
@@ -204,35 +190,32 @@ function PlaceDetail({ placeId, close }: { placeId: string; close: () => void })
       className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent"
     >
       <PageFrame className="animate-fade-in">
-        <button
-          type="button"
+        <Button
+          variant="plain"
+          icon={<ChevronLeft className="h-4 w-4" />}
           onClick={close}
-          className="mb-6 flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="mb-6 -ml-3"
         >
-          <ChevronLeft className="h-4 w-4" />
           All places
-        </button>
+        </Button>
 
         {placeQuery.isLoading ? (
           <PageState
-            icon={<Loader2 className="h-9 w-9 animate-spin text-primary" />}
+            kind="loading"
             title="Loading place"
             description="Retrieving associated media..."
           />
         ) : null}
         {placeQuery.isError ? (
           <PageState
-            icon={<AlertCircle className="h-9 w-9 text-destructive" />}
+            kind="error"
+            icon={<AlertCircle />}
             title="Unable to load place"
             description="Try the request again."
             action={
-              <button
-                type="button"
-                onClick={() => placeQuery.refetch()}
-                className="min-h-11 rounded-lg bg-foreground px-5 py-2 text-sm font-bold text-background hover:bg-foreground/90"
-              >
+              <Button variant="tinted" onClick={() => void placeQuery.refetch()}>
                 Try again
-              </button>
+              </Button>
             }
           />
         ) : null}
@@ -248,7 +231,8 @@ function PlaceDetail({ placeId, close }: { placeId: string; close: () => void })
               <PhotoGrid media={media} onPhotoClick={openMedia} selection={null} />
             ) : (
               <PageState
-                icon={<ImageOff className="h-10 w-10 text-muted-foreground/60" />}
+                kind="empty"
+                icon={<ImageOff />}
                 title="No associated media"
                 description="This place has no accessible media."
               />
@@ -286,19 +270,15 @@ function PaginationStatus({
   return (
     <div ref={loadMoreRef} className="flex min-h-16 items-center justify-center" aria-live="polite">
       {isFetching ? (
-        <span className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        <span className="flex items-center gap-2 text-footnote text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           Loading more {label}...
         </span>
       ) : null}
       {hasError ? (
-        <button
-          type="button"
-          onClick={retry}
-          className="min-h-11 rounded-lg border border-border bg-background px-5 py-2 text-sm font-bold text-foreground hover:bg-muted"
-        >
+        <Button variant="tinted" onClick={retry}>
           Retry loading {label}
-        </button>
+        </Button>
       ) : null}
     </div>
   )

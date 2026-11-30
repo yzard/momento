@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   getThumbnailURL: vi.fn(),
-  albumCard: vi.fn(),
   deleteAlbum: vi.fn(),
 }))
 
@@ -50,23 +49,11 @@ vi.mock('../../../../src/frontend/hooks/useAlbums', () => ({
   useDeleteAlbum: () => ({ mutateAsync: mocks.deleteAlbum, isPending: false }),
 }))
 
-vi.mock('../../../../src/frontend/components/albums/AlbumCard', () => ({
-  default: (props: { album: { name: string }; onDelete: () => void }) => {
-    mocks.albumCard(props)
-    return (
-      <button type="button" onClick={props.onDelete}>
-        Delete {props.album.name}
-      </button>
-    )
-  },
-}))
-
 import AlbumList from '../../../../src/frontend/components/albums/AlbumList'
 
 describe('AlbumList', () => {
   beforeEach(() => {
     mocks.getThumbnailURL.mockReset()
-    mocks.albumCard.mockReset()
     mocks.deleteAlbum.mockReset()
     mocks.deleteAlbum.mockResolvedValue(undefined)
     mocks.getThumbnailURL.mockImplementation((mediaId: number) => `${mediaId}-cover`)
@@ -82,17 +69,16 @@ describe('AlbumList', () => {
     expect(mocks.getThumbnailURL).toHaveBeenCalledWith(10, 'normal')
     expect(mocks.getThumbnailURL).toHaveBeenCalledWith(20, 'normal')
     await waitFor(() => {
-      expect(mocks.albumCard).toHaveBeenCalledWith(
-        expect.objectContaining({
-          album: expect.objectContaining({ id: 1 }),
-          thumbnailUrls: ['10-cover', '11-cover', '12-cover', '13-cover'],
-        })
-      )
-      expect(mocks.albumCard).toHaveBeenCalledWith(
-        expect.objectContaining({
-          album: expect.objectContaining({ id: 2 }),
-          thumbnailUrls: ['20-cover', '11-cover'],
-        })
+      const firstCard = screen.getByRole('button', { name: 'First, 4 memories' })
+      expect([...firstCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+        '10-cover',
+        '11-cover',
+        '12-cover',
+        '13-cover',
+      ])
+      const secondCard = screen.getByRole('button', { name: 'Second, 2 memories' })
+      expect([...secondCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(
+        ['20-cover', '11-cover']
       )
     })
   })

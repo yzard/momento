@@ -39,15 +39,18 @@ class AndroidVisualQaMatrixTest {
     )
 
     @Test
-    fun everyMajorPageHasTheCompleteVisualContractMatrix() {
+    fun everyMajorPageHasTheCompleteVisualContractMatrixIncludingGlassStates() {
         val themes = ThemePreference.entries
         val fontScales = listOf(1f, 1.6f)
+        val glassStates = listOf(false, true)
         val scenarios = pages.flatMap { page ->
             TestViewport.entries.flatMap { viewport ->
                 themes.flatMap { theme ->
                     fontScales.flatMap { fontScale ->
-                        TestPageState.entries.map { state ->
-                            listOf(page, viewport.name, theme.name, fontScale.toString(), state.name)
+                        glassStates.flatMap { glassEnabled ->
+                            TestPageState.entries.map { state ->
+                                listOf(page, viewport.name, theme.name, fontScale.toString(), glassEnabled.toString(), state.name)
+                            }
                         }
                     }
                 }
@@ -55,7 +58,7 @@ class AndroidVisualQaMatrixTest {
         }
 
         assertEquals(
-            pages.size * TestViewport.entries.size * themes.size * fontScales.size * TestPageState.entries.size,
+            pages.size * TestViewport.entries.size * themes.size * fontScales.size * glassStates.size * TestPageState.entries.size,
             scenarios.size,
         )
         TestViewport.entries.forEach { viewport ->
@@ -69,6 +72,11 @@ class AndroidVisualQaMatrixTest {
             assertTrue(layout.topPadding >= 104)
             assertTrue(layout.bottomPadding >= 116)
             assertTrue(viewport.heightDp > 0)
+        }
+        for (dark in listOf(false, true)) {
+            val colors = momentoFloatingControlColors(dark)
+            assertTrue(colors.glassContainer.alpha < colors.container.alpha)
+            assertTrue(colors.glassContainer.alpha >= 0.70f)
         }
     }
 }

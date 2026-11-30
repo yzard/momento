@@ -129,10 +129,16 @@ import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.feature.albums.AlbumAddMediaSheet
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
+import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
 import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
+import io.github.yzard.momento.app.designsystem.MomentoGlassSurface
+import io.github.yzard.momento.app.designsystem.momentoBackdropSource
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlHeight
+import io.github.yzard.momento.app.designsystem.momentoLargeRadius
+import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.LocalMomentoDarkTheme
 import io.github.yzard.momento.feature.media.MediaThumbnail
 import kotlinx.coroutines.delay
@@ -460,13 +466,14 @@ fun ViewerScreen(
             } else {
                 paneSizing.initialWidthDp
             }
+            val viewerBackdrop = rememberMomentoBackdrop()
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     HorizontalPager(
                         state = pagerState,
                         key = { page -> items[page].id },
                         userScrollEnabled = chromeState.sheet == null && zoomedMediaId == null,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().momentoBackdropSource(viewerBackdrop),
                     ) { page ->
                         ViewerMedia(
                             media = items[page],
@@ -492,46 +499,48 @@ fun ViewerScreen(
                         )
                     }
 
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = chromeState.visible,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    ) {
-                        ViewerTopControls(
-                            timestamp = timestamp,
-                            place = viewerPlace(item),
-                            close = close,
-                            albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
-                            information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
-                            share = { scope.launch { shareCurrent() } },
-                            trash = { confirmTrash = true },
-                            sharing = sharing,
-                            interactionChanged = ::changeChromeInteraction,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = chromeState.visible,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
-                    ) {
-                        ViewerBottomControls(
-                            media = items,
-                            currentIndex = index,
-                            repository = repository,
-                            player = activeVideoPlayer?.takeIf { it.first == item.id }?.second,
-                            navigate = { target -> scope.launch { pagerState.animateScrollToPage(target) } },
-                            sharing = sharing,
-                            share = { scope.launch { shareCurrent() } },
-                            albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
-                            information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
-                            trash = { confirmTrash = true },
-                            userInteracted = ::recordChromeInteraction,
-                            interactionChanged = ::changeChromeInteraction,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    CompositionLocalProvider(LocalMomentoBackdrop provides viewerBackdrop) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = chromeState.visible,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                        ) {
+                            ViewerTopControls(
+                                timestamp = timestamp,
+                                place = viewerPlace(item),
+                                close = close,
+                                albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
+                                information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
+                                share = { scope.launch { shareCurrent() } },
+                                trash = { confirmTrash = true },
+                                sharing = sharing,
+                                interactionChanged = ::changeChromeInteraction,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = chromeState.visible,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
+                        ) {
+                            ViewerBottomControls(
+                                media = items,
+                                currentIndex = index,
+                                repository = repository,
+                                player = activeVideoPlayer?.takeIf { it.first == item.id }?.second,
+                                navigate = { target -> scope.launch { pagerState.animateScrollToPage(target) } },
+                                sharing = sharing,
+                                share = { scope.launch { shareCurrent() } },
+                                albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
+                                information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
+                                trash = { confirmTrash = true },
+                                userInteracted = ::recordChromeInteraction,
+                                interactionChanged = ::changeChromeInteraction,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
                 AnimatedVisibility(
@@ -580,7 +589,11 @@ fun ViewerScreen(
             } else {
                 BottomSheetDefaults.SheetMaxWidth
             },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (chromeState.sheet == ViewerSheet.ALBUMS) {
+                momentoDialogContainerColor()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             when (chromeState.sheet) {
@@ -601,6 +614,7 @@ fun ViewerScreen(
     if (confirmTrash) {
         AlertDialog(
             onDismissRequest = { if (!trashing) confirmTrash = false },
+            containerColor = momentoDialogContainerColor(),
             title = { Text("Move to Trash?") },
             text = { Text(item.originalFilename) },
             confirmButton = {
@@ -1057,15 +1071,13 @@ private fun VideoPlaybackControls(
         }
     }
 
-    Surface(
+    MomentoGlassSurface(
         modifier = modifier.padding(horizontal = 12.dp),
-        color = Color.Transparent,
-        contentColor = floatingColors.content,
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(momentoLargeRadius),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            modifier = Modifier.padding(horizontal = 6.dp),
         ) {
             IconButton(
                 onClick = {

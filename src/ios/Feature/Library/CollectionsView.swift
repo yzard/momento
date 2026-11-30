@@ -217,7 +217,7 @@ struct CollectionsView: View {
     private var trashContent: some View {
         Group {
             Text("Deleted memories remain here for 30 days before permanent removal.").font(.subheadline).foregroundStyle(.secondary)
-            LazyVGrid(columns: columns(MediaGrid.columns(width: width)), spacing: 1) {
+            LazyVGrid(columns: columns(MediaGrid.columns(width: width)), spacing: InterfaceMetrics.gridGap) {
             ForEach(trash) { item in
                 Button {
                     trashSelecting = true

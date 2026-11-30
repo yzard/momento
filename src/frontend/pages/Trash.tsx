@@ -1,15 +1,14 @@
-import SelectionMark from '../components/media/SelectionMark'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, RotateCcw, Trash2 } from 'lucide-react'
 import { trashApi, type TrashMedia } from '../api/trash'
-import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Trash2 } from 'lucide-react'
-import { cn } from '../lib/utils'
-import { trashThumbnailUrlLoader } from '../utils/assetUrlLoader'
-import { invalidateMediaConsumers, queryKeys } from '../lib/queryKeys'
-import { useLazyImage } from '../hooks/useLazyImage'
 import ConfirmationDialog from '../components/common/ConfirmationDialog'
-import PageState from '../components/common/PageState'
 import { PageFrame, PageHeader } from '../components/layout/PageLayout'
+import Button from '../components/ui/Button'
+import MediaTile from '../components/ui/MediaTile'
+import PageState from '../components/ui/PageState'
+import SelectionBar from '../components/ui/SelectionBar'
+import { invalidateMediaConsumers, queryKeys } from '../lib/queryKeys'
 
 type TrashConfirmation = 'selected' | 'all' | null
 
@@ -60,66 +59,6 @@ function useTrashActions(items: TrashMedia[]) {
   }
 }
 
-interface TrashToolbarProps {
-  actions: ReturnType<typeof useTrashActions>
-  onDeleteRequest: () => void
-  onEmptyRequest: () => void
-}
-
-function TrashToolbar({ actions, onDeleteRequest, onEmptyRequest }: TrashToolbarProps) {
-  if (actions.selectedIds.size > 0) {
-    return (
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={actions.deselectAll}
-          className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          Deselect ({actions.selectedIds.size})
-        </button>
-        <button
-          type="button"
-          onClick={actions.restore}
-          disabled={actions.isProcessing}
-          className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold uppercase tracking-wider text-primary-foreground disabled:opacity-50"
-        >
-          <RotateCcw className="h-4 w-4" />
-          Restore
-        </button>
-        <button
-          type="button"
-          onClick={onDeleteRequest}
-          disabled={actions.isProcessing}
-          className="flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-bold uppercase tracking-wider text-destructive-foreground disabled:opacity-50"
-        >
-          <Trash2 className="h-4 w-4" />
-          Delete Forever
-        </button>
-      </div>
-    )
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button
-        type="button"
-        onClick={actions.selectAll}
-        className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-      >
-        Select All
-      </button>
-      <button
-        type="button"
-        onClick={onEmptyRequest}
-        disabled={actions.isProcessing}
-        className="flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-2 text-sm font-bold uppercase tracking-wider text-destructive disabled:opacity-50"
-      >
-        <Trash2 className="h-4 w-4" />
-        Empty Trash
-      </button>
-    </div>
-  )
-}
-
 export default function Trash() {
   const { data, isLoading, error } = useQuery({
     queryKey: queryKeys.trash.all,
@@ -132,48 +71,68 @@ export default function Trash() {
 
   return (
     <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
-      <PageFrame className="animate-fade-in">
+      <PageFrame
+        className={actions.selectedIds.size > 0 ? 'animate-fade-in pb-28' : 'animate-fade-in'}
+      >
         <PageHeader
           title="Trash"
           description="Items are automatically deleted after 30 days."
           actions={
             !isLoading && !error && items.length > 0 ? (
-              <TrashToolbar
-                actions={actions}
-                onDeleteRequest={() => setConfirmation('selected')}
-                onEmptyRequest={() => setConfirmation('all')}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="plain" onClick={actions.selectAll} disabled={actions.isProcessing}>
+                  Select All
+                </Button>
+                <Button
+                  variant="destructive"
+                  icon={<Trash2 className="h-4 w-4" />}
+                  onClick={() => setConfirmation('all')}
+                  disabled={actions.isProcessing}
+                >
+                  Empty Trash
+                </Button>
+              </div>
             ) : null
           }
         />
 
         {isLoading ? (
           <PageState
-            icon={<Loader2 className="h-9 w-9 animate-spin text-primary" />}
+            kind="loading"
             title="Loading Trash"
             description="Retrieving recently deleted media..."
           />
         ) : error ? (
           <PageState
-            icon={<AlertCircle className="h-9 w-9 text-destructive" />}
+            kind="error"
+            icon={<AlertCircle />}
             title="Unable to load Trash"
             description="Try the request again. Deleted media has not changed."
           />
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <Trash2 className="w-16 h-16 text-muted-foreground/30 mb-4" />
-            <h2 className="text-xl font-semibold text-foreground mb-2">Trash is empty</h2>
-            <p className="text-muted-foreground">Deleted items will appear here</p>
-          </div>
+          <PageState
+            kind="empty"
+            icon={<Trash2 />}
+            title="Trash is empty"
+            description="Deleted items will appear here"
+          />
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+          <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-3 md:grid-cols-4 md:gap-1 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
             {items.map((item) => (
-              <TrashItem
+              <MediaTile
                 key={item.id}
-                item={item}
+                media={item}
+                thumbnailUrl={trashApi.getThumbnailURL(item.id)}
                 selected={actions.selectedIds.has(item.id)}
-                onToggle={() => actions.toggle(item.id)}
-                daysRemaining={formatDaysRemaining(item.deletedAt)}
+                onActivate={null}
+                onToggleSelect={() => actions.toggle(item.id)}
+                overlay={
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate">{item.originalFilename}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="shrink-0">{formatDaysRemaining(item.deletedAt)}</span>
+                  </span>
+                }
               />
             ))}
           </div>
@@ -181,12 +140,33 @@ export default function Trash() {
         {actions.hasError && (
           <p
             role="alert"
-            className="mt-6 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="mt-6 rounded-md bg-destructive/10 px-4 py-3 text-callout text-destructive"
           >
             The Trash operation failed. No unconfirmed changes were applied.
           </p>
         )}
       </PageFrame>
+      {actions.selectedIds.size > 0 && (
+        <SelectionBar
+          selectedCount={actions.selectedIds.size}
+          isProcessing={actions.isProcessing}
+          actions={[
+            {
+              label: 'Restore',
+              icon: <RotateCcw className="h-4 w-4" />,
+              onClick: actions.restore,
+            },
+            {
+              label: 'Delete Forever',
+              icon: <Trash2 className="h-4 w-4" />,
+              onClick: () => setConfirmation('selected'),
+              destructive: true,
+            },
+          ]}
+          onClear={actions.deselectAll}
+          onDone={actions.deselectAll}
+        />
+      )}
       {confirmation && (
         <ConfirmationDialog
           title={
@@ -205,57 +185,6 @@ export default function Trash() {
           onCancel={() => setConfirmation(null)}
         />
       )}
-    </div>
-  )
-}
-
-interface TrashItemProps {
-  item: TrashMedia
-  selected: boolean
-  onToggle: () => void
-  daysRemaining: string
-}
-
-function TrashItem({ item, selected, onToggle, daysRemaining }: TrashItemProps) {
-  const { targetRef: containerRef, imageUrl: thumbnailUrl } = useLazyImage<HTMLDivElement, number>({
-    resourceId: item.id,
-    loader: trashThumbnailUrlLoader,
-    getCachedUrl: null,
-    rootMargin: '400px',
-  })
-
-  return (
-    <div
-      ref={containerRef}
-      className={cn(
-        'relative aspect-square rounded-lg overflow-hidden cursor-pointer group transition-all',
-        selected ? 'ring-4 ring-primary' : 'hover:ring-2 hover:ring-primary/50'
-      )}
-      onClick={onToggle}
-    >
-      {thumbnailUrl ? (
-        <img
-          src={thumbnailUrl}
-          alt={item.originalFilename}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <div className="w-full h-full bg-muted animate-pulse" />
-      )}
-
-      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity" />
-
-      <div className="absolute top-2 left-2">
-        <SelectionMark selected={selected} />
-      </div>
-
-      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-2">
-        <p className="text-white text-xs font-medium truncate">{item.originalFilename}</p>
-        <p className="text-white/70 text-[10px] flex items-center gap-1">
-          <AlertTriangle className="w-3 h-3" />
-          {daysRemaining}
-        </p>
-      </div>
     </div>
   )
 }

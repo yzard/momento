@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  batchLoad: vi.fn(),
+  getThumbnailURL: vi.fn(),
   reorder: vi.fn(),
   removeMedia: vi.fn(),
   album: {
@@ -19,11 +19,11 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../../../src/frontend/utils/assetUrlLoader', () => ({
-  thumbnailUrlLoader: { load: mocks.batchLoad },
+vi.mock('../../../../src/frontend/api/media', () => ({
+  mediaApi: {
+    getThumbnailURL: mocks.getThumbnailURL,
+  },
 }))
-
-vi.mock('../../../../src/frontend/api/media', () => ({ mediaApi: {} }))
 
 vi.mock('../../../../src/frontend/hooks/useAlbums', () => ({
   useAlbum: () => ({
@@ -46,27 +46,9 @@ vi.mock('../../../../src/frontend/hooks/useAlbums', () => ({
 
 import AlbumView from '../../../../src/frontend/components/albums/AlbumView'
 
-class VisibleIntersectionObserver implements IntersectionObserver {
-  readonly root = null
-  readonly rootMargin = '0px'
-  readonly thresholds = [0]
-
-  constructor(callback: IntersectionObserverCallback) {
-    queueMicrotask(() => callback([{ isIntersecting: true } as IntersectionObserverEntry], this))
-  }
-
-  disconnect(): void {}
-  observe(): void {}
-  takeRecords(): IntersectionObserverEntry[] {
-    return []
-  }
-  unobserve(): void {}
-}
-
 describe('AlbumView', () => {
   beforeEach(() => {
-    vi.stubGlobal('IntersectionObserver', VisibleIntersectionObserver)
-    mocks.batchLoad.mockResolvedValue('batched-thumbnail')
+    mocks.getThumbnailURL.mockImplementation((mediaId: number) => `thumb-${mediaId}`)
     mocks.reorder.mockResolvedValue(undefined)
     mocks.removeMedia.mockResolvedValue(undefined)
   })
@@ -96,17 +78,16 @@ describe('AlbumView', () => {
 
   afterEach(() => {
     cleanup()
-    vi.unstubAllGlobals()
     vi.clearAllMocks()
   })
 
-  it('loads visible album media through the shared thumbnail URL loader', async () => {
+  it('loads album media thumbnails lazily with direct thumbnail URLs', async () => {
     render(<AlbumView albumId={7} onBack={vi.fn()} onPhotoClick={vi.fn()} />)
 
-    await waitFor(() => expect(mocks.batchLoad).toHaveBeenCalledWith(42))
-    expect((await screen.findByRole('img', { name: 'first.jpg' })).getAttribute('src')).toBe(
-      'batched-thumbnail'
-    )
+    expect(mocks.getThumbnailURL).toHaveBeenCalledWith(42, 'normal')
+    const image = await screen.findByRole('img', { name: 'first.jpg' })
+    expect(image.getAttribute('src')).toBe('thumb-42')
+    expect(image.getAttribute('loading')).toBe('lazy')
   })
 
   it('submits the complete latest order after a drag', async () => {

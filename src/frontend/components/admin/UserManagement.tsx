@@ -6,6 +6,8 @@ import { AlertCircle } from 'lucide-react'
 import { adminApi } from '../../api/admin'
 import type { User } from '../../api/auth'
 import { useAuth } from '../../hooks/useAuth'
+import Button from '../ui/Button'
+import Dialog from '../ui/Dialog'
 import { queryKeys } from '../../lib/queryKeys'
 import ConfirmationDialog from '../common/ConfirmationDialog'
 
@@ -111,21 +113,21 @@ function UsersTable({
   onDelete: (user: User) => void
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/50 bg-card/30">
-      <table aria-label="Managed users" className="w-full min-w-[780px] text-sm">
-        <thead className="bg-muted/30">
+    <div className="hairline overflow-x-auto rounded-md bg-card">
+      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
+        <thead className="hairline-b bg-muted/40">
           <tr>
             {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
               <th
                 key={label}
-                className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
               >
                 {label}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border/50">
+        <tbody className="divide-y divide-[hsl(var(--separator)/var(--separator-alpha))]">
           {users.map((user) => {
             const protectedUser = user.isReserved || user.id === currentUserId
             const busy = busyUserIds.has(user.id)
@@ -134,11 +136,14 @@ function UsersTable({
               : 'The current account cannot be deactivated or deleted'
 
             return (
-              <tr key={user.id} className="transition-colors duration-200 hover:bg-muted/20">
+              <tr
+                key={user.id}
+                className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+              >
                 <td className="px-4 py-3 font-medium text-foreground">
                   <span>{user.username}</span>
                   {user.isReserved && (
-                    <span className="ml-2 rounded border border-primary/30 bg-primary/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-primary">
+                    <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
                       Reserved
                     </span>
                   )}
@@ -154,7 +159,7 @@ function UsersTable({
                     value={user.role}
                     onChange={(event) => onChangeRole(user, event.target.value as User['role'])}
                     disabled={busy || user.id === currentUserId}
-                    className="min-h-11 cursor-pointer rounded-lg border border-input bg-background px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-9 cursor-pointer rounded-sm bg-secondary px-3 text-callout font-semibold text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <option value="user">User</option>
                     <option value="admin">Admin</option>
@@ -162,30 +167,32 @@ function UsersTable({
                 </td>
                 <td className="px-4 py-3">
                   <span
-                    className={`rounded border px-2 py-1 text-xs font-bold uppercase tracking-wide ${user.isActive ? 'border-primary/20 bg-primary/10 text-primary' : 'border-destructive/20 bg-destructive/10 text-destructive'}`}
+                    className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
                   >
                     {user.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => onToggleActive(user)}
-                    disabled={protectedUser || busy}
-                    title={protectedUser ? protectedTitle : undefined}
-                    className="mr-3 min-h-11 cursor-pointer font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
-                  >
-                    {user.isActive ? 'Deactivate' : 'Activate'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDelete(user)}
-                    disabled={protectedUser || busy}
-                    title={protectedUser ? protectedTitle : undefined}
-                    className="min-h-11 cursor-pointer font-medium text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
-                  >
-                    Delete
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="plain"
+                      onClick={() => onToggleActive(user)}
+                      disabled={protectedUser || busy}
+                      title={protectedUser ? protectedTitle : undefined}
+                    >
+                      {user.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => onDelete(user)}
+                      disabled={protectedUser || busy}
+                      title={protectedUser ? protectedTitle : undefined}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 </td>
               </tr>
             )
@@ -283,22 +290,13 @@ function CreateUserActions({
   onCreate: () => void
 }) {
   return (
-    <div className="mt-8 flex justify-end gap-3">
-      <button
-        type="button"
-        onClick={onCancel}
-        className="px-4 py-2 font-medium text-muted-foreground hover:text-foreground"
-      >
+    <div className="mt-6 flex justify-end gap-2">
+      <Button variant="plain" onClick={onCancel}>
         Cancel
-      </button>
-      <button
-        type="button"
-        onClick={onCreate}
-        disabled={!isValid}
-        className={`rounded-lg px-6 py-2 font-medium shadow-lg transition-all ${isValid ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'cursor-not-allowed bg-muted text-muted-foreground shadow-none'}`}
-      >
+      </Button>
+      <Button variant="filled" onClick={onCreate} disabled={!isValid}>
         Create User
-      </button>
+      </Button>
     </div>
   )
 }
@@ -319,12 +317,7 @@ function CreateUserModal({
 
   useEffect(() => {
     usernameInputRef.current?.focus()
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [onClose])
+  }, [])
 
   const createUser = async () => {
     setTouched({ username: true, email: true, password: true })
@@ -340,68 +333,54 @@ function CreateUserModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-user-title"
-        className="w-full max-w-md rounded-xl border border-border/50 bg-card p-6 shadow-2xl animate-scale-in"
-      >
-        <h3 id="add-user-title" className="mb-6 font-display text-xl font-medium">
-          Add User
-        </h3>
-        {serverError && (
-          <div
-            role="alert"
-            className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {serverError}
-          </div>
-        )}
-        <div className="space-y-4">
-          <UserField
-            id="username"
-            type="text"
-            label="Username"
-            value={user.username}
-            error={errors.username}
-            touched={Boolean(touched.username)}
-            inputRef={usernameInputRef}
-            onChange={(username) => setUser({ ...user, username })}
-            onBlur={() => setTouched({ ...touched, username: true })}
-          />
-          <UserField
-            id="email"
-            type="email"
-            label="Email"
-            value={user.email}
-            error={errors.email}
-            touched={Boolean(touched.email)}
-            inputRef={null}
-            onChange={(email) => setUser({ ...user, email })}
-            onBlur={() => setTouched({ ...touched, email: true })}
-          />
-          <UserField
-            id="password"
-            type="password"
-            label="Password"
-            value={user.password}
-            error={errors.password}
-            touched={Boolean(touched.password)}
-            inputRef={null}
-            onChange={(password) => setUser({ ...user, password })}
-            onBlur={() => setTouched({ ...touched, password: true })}
-          />
-          <UserRoleField role={user.role} onChange={(role) => setUser({ ...user, role })} />
+    <Dialog title="Add User" onClose={onClose}>
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-callout text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {serverError}
         </div>
-        <CreateUserActions
-          isValid={isValid}
-          onCancel={onClose}
-          onCreate={() => void createUser()}
+      )}
+      <div className="space-y-4">
+        <UserField
+          id="username"
+          type="text"
+          label="Username"
+          value={user.username}
+          error={errors.username}
+          touched={Boolean(touched.username)}
+          inputRef={usernameInputRef}
+          onChange={(username) => setUser({ ...user, username })}
+          onBlur={() => setTouched({ ...touched, username: true })}
         />
+        <UserField
+          id="email"
+          type="email"
+          label="Email"
+          value={user.email}
+          error={errors.email}
+          touched={Boolean(touched.email)}
+          inputRef={null}
+          onChange={(email) => setUser({ ...user, email })}
+          onBlur={() => setTouched({ ...touched, email: true })}
+        />
+        <UserField
+          id="password"
+          type="password"
+          label="Password"
+          value={user.password}
+          error={errors.password}
+          touched={Boolean(touched.password)}
+          inputRef={null}
+          onChange={(password) => setUser({ ...user, password })}
+          onBlur={() => setTouched({ ...touched, password: true })}
+        />
+        <UserRoleField role={user.role} onChange={(role) => setUser({ ...user, role })} />
       </div>
-    </div>
+      <CreateUserActions isValid={isValid} onCancel={onClose} onCreate={() => void createUser()} />
+    </Dialog>
   )
 }
 
@@ -414,14 +393,10 @@ export default function UserManagement() {
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h3 className="text-lg font-medium text-foreground">Users</h3>
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="min-h-11 cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
+        <h3 className="text-headline text-foreground">Users</h3>
+        <Button variant="filled" onClick={() => setShowCreateModal(true)}>
           Add User
-        </button>
+        </Button>
       </div>
       {managedUsers.actionError && (
         <p role="alert" className="mb-4 text-sm text-destructive">

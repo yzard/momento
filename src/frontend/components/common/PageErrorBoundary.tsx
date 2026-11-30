@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import PageState from './PageState'
+import Button from '../ui/Button'
+import PageState from '../ui/PageState'
 
 interface PageErrorBoundaryProps {
   children: ReactNode
@@ -51,6 +52,7 @@ export default class PageErrorBoundary extends Component<
     return (
       <main role="alert" className="mx-auto max-w-2xl p-6">
         <PageState
+          kind="error"
           icon={<span aria-hidden="true">!</span>}
           title={moduleFailed ? 'Page files could not be loaded' : 'This page encountered an error'}
           description={
@@ -59,13 +61,9 @@ export default class PageErrorBoundary extends Component<
               : 'Refresh to try again. If this continues, check the browser console for details. Unsaved changes may be lost.'
           }
           action={
-            <button
-              className="rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              type="button"
-              onClick={this.props.onReload}
-            >
+            <Button variant="tinted" onClick={this.props.onReload}>
               Refresh page
-            </button>
+            </Button>
           }
         />
       </main>

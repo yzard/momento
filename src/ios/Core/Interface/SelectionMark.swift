@@ -6,7 +6,7 @@ struct SelectionMark: View {
         ZStack {
             Circle().fill(selected ? Color.black.opacity(0.75) : .clear)
             Circle().strokeBorder(.white, lineWidth: 2)
-            if selected { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white) }
+            if selected { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.white) }
         }.frame(width: 24, height: 24).contentShape(Circle()).accessibilityHidden(true)
     }
 }

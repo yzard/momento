@@ -30,6 +30,7 @@ struct MediaViewer: View {
     @GestureState private var infoDrag: CGFloat = 0
     @State private var interaction = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var remaining: [Media] { media.filter { !removedIds.contains($0.id) } }
     private var current: Media? { remaining.first { $0.id == selected } }
     private var wide: Bool { size.width > size.height && size.width >= 600 }
@@ -114,30 +115,32 @@ struct MediaViewer: View {
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Button("Close", systemImage: "chevron.left") { dismiss() }
-                .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
-                .accessibilityIdentifier("viewerClose")
-            Spacer(minLength: 0)
-            Button { details.toggle() } label: {
-                VStack(spacing: 1) {
-                    Text(place ?? takenDate?.formatted(date: .abbreviated, time: .omitted) ?? "Unknown date")
-                        .font(.subheadline.weight(.semibold))
-                    Text(takenDate?.formatted(date: place == nil ? .omitted : .abbreviated, time: .shortened) ?? current?.dateTaken ?? current?.createdAt ?? "")
-                        .font(.caption)
-                }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
-            }.buttonStyle(FloatingGlassButtonStyle()).layoutPriority(1)
-                .accessibilityIdentifier("viewerDateLocation")
-            Spacer(minLength: 0)
-            Menu {
-                Button("Information", systemImage: "info.circle") { details = true }
-                Button("Add to album", systemImage: "rectangle.stack.badge.plus") { album = true }
-                Button("Share original", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }
-                Button("Save to Photos", systemImage: "square.and.arrow.down") { Task { await export(saveToPhotos: true) } }
-                Button("Move to Trash", systemImage: "trash", role: .destructive) { deleting = true }
-            } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) }
-                .buttonStyle(FloatingGlassButtonStyle()).disabled(busy)
-                .accessibilityIdentifier("viewerMore")
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                Button("Close", systemImage: "chevron.left") { dismiss() }
+                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                    .accessibilityIdentifier("viewerClose")
+                Spacer(minLength: 0)
+                Button { details.toggle() } label: {
+                    VStack(spacing: 1) {
+                        Text(place ?? takenDate?.formatted(date: .abbreviated, time: .omitted) ?? "Unknown date")
+                            .font(.subheadline.weight(.semibold))
+                        Text(takenDate?.formatted(date: place == nil ? .omitted : .abbreviated, time: .shortened) ?? current?.dateTaken ?? current?.createdAt ?? "")
+                            .font(.caption)
+                    }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
+                }.buttonStyle(FloatingGlassButtonStyle()).layoutPriority(1)
+                    .accessibilityIdentifier("viewerDateLocation")
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Information", systemImage: "info.circle") { details = true }
+                    Button("Add to album", systemImage: "rectangle.stack.badge.plus") { album = true }
+                    Button("Share original", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }
+                    Button("Save to Photos", systemImage: "square.and.arrow.down") { Task { await export(saveToPhotos: true) } }
+                    Button("Move to Trash", systemImage: "trash", role: .destructive) { deleting = true }
+                } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) }
+                    .buttonStyle(FloatingGlassButtonStyle()).disabled(busy)
+                    .accessibilityIdentifier("viewerMore")
+            }
         }.font(.title3).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
     }
 
@@ -161,22 +164,27 @@ struct MediaViewer: View {
                     }.padding(.horizontal, 16).padding(.vertical, 4)
                 }.scrollIndicators(.hidden).accessibilityIdentifier("viewerFilmstrip")
                     .onAppear { proxy.scrollTo(selected, anchor: .center) }
-                    .onChange(of: selected) { _, id in withAnimation { proxy.scrollTo(id, anchor: .center) } }
+                    .onChange(of: selected) { _, id in
+                        if reduceMotion { proxy.scrollTo(id, anchor: .center) }
+                        else { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+                    }
             }
-            HStack(spacing: 8) {
-                Button("Share", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }
-                    .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerShare")
-                Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    Button { album = true } label: { Label("Albums", systemImage: "rectangle.stack").frame(width: 44, height: 44) }
-                    Button { details.toggle() } label: { Label("Information", systemImage: "info.circle").frame(width: 44, height: 44) }
-                    Button { Task { await export(saveToPhotos: true) } } label: { Label("Save to Photos", systemImage: "square.and.arrow.down").frame(width: 44, height: 44) }
-                }.buttonStyle(.plain).padding(.horizontal, 6)
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .accessibilityIdentifier("viewerActions")
-                Spacer(minLength: 0)
-                Button("Trash", systemImage: "trash") { deleting = true }
-                    .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerTrash")
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    Button("Share", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }
+                        .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerShare")
+                    Spacer(minLength: 0)
+                    HStack(spacing: 4) {
+                        Button { album = true } label: { Label("Albums", systemImage: "rectangle.stack").frame(width: 44, height: 44) }
+                        Button { details.toggle() } label: { Label("Information", systemImage: "info.circle").frame(width: 44, height: 44) }
+                        Button { Task { await export(saveToPhotos: true) } } label: { Label("Save to Photos", systemImage: "square.and.arrow.down").frame(width: 44, height: 44) }
+                    }.buttonStyle(.plain).padding(.horizontal, 6)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .accessibilityIdentifier("viewerActions")
+                    Spacer(minLength: 0)
+                    Button("Trash", systemImage: "trash") { deleting = true }
+                        .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerTrash")
+                }
             }.labelStyle(.iconOnly).font(.title2).foregroundStyle(.white)
                 .buttonBorderShape(.circle).disabled(busy).padding(.horizontal, 16).padding(.bottom, 8)
         }
@@ -206,6 +214,7 @@ struct MediaViewer: View {
 
 private struct MediaPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let item: Media
     let active: Bool
     let playback: VideoPlayback
@@ -229,7 +238,10 @@ private struct MediaPage: View {
                             .scaleEffect(zoom * magnification)
                             .accessibilityLabel("Media preview").accessibilityIdentifier("viewerImage")
                             .gesture(MagnifyGesture().updating($magnification) { value, state, _ in state = value.magnification }.onEnded { zoom = min(5, max(1, zoom * $0.magnification)) })
-                            .onTapGesture(count: 2) { withAnimation { zoom = zoom > 1 ? 1 : 2.5 } }
+                            .onTapGesture(count: 2) {
+                                if reduceMotion { zoom = zoom > 1 ? 1 : 2.5 }
+                                else { withAnimation { zoom = zoom > 1 ? 1 : 2.5 } }
+                            }
                     }.simultaneousGesture(TapGesture().onEnded(toggleControls))
                 } else if let error { Text(error).foregroundStyle(.white).padding() }
                 else { ProgressView().tint(.white) }

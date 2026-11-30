@@ -1,4 +1,5 @@
 import type { GroupBy } from '../../api/media'
+import GlassSurface from '../ui/GlassSurface'
 
 interface DateHeaderProps {
   date: string
@@ -40,14 +41,12 @@ export default function DateHeader({ date, count, groupBy }: DateHeaderProps) {
   }
 
   return (
-    <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm pt-6 pb-4 mb-2 flex items-baseline gap-4">
-      <h3 className="text-2xl font-display font-semibold text-foreground tracking-tight">
-        {formatDate(date, groupBy)}
-      </h3>
-      <div className="h-px flex-1 bg-border/40"></div>
-      <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider bg-muted/50 px-2.5 py-1 rounded-full border border-border/50">
-        {count} items
-      </span>
-    </div>
+    <GlassSurface
+      material="chrome"
+      className="hairline-b sticky top-0 z-sticky mb-2 flex h-14 items-center justify-between gap-4 px-3 shadow-none"
+    >
+      <h3 className="truncate text-title3 glass-foreground">{formatDate(date, groupBy)}</h3>
+      <span className="shrink-0 text-footnote tabular-nums glass-secondary">{count} items</span>
+    </GlassSurface>
   )
 }

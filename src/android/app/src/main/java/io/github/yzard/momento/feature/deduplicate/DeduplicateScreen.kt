@@ -45,6 +45,7 @@ import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.RequestResult
 import io.github.yzard.momento.core.data.runRequest
 import io.github.yzard.momento.core.data.userMessage
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
@@ -312,6 +313,7 @@ MomentoSelectionDock(
     if (confirmTrash) {
         AlertDialog(
             onDismissRequest = { if (!working) confirmTrash = false },
+            containerColor = momentoDialogContainerColor(),
             title = { Text(deduplicateTrashConfirmation(selectedMediaIds.size)) },
             text = { Text("Only the selected media will move. At least one item must remain in every group.") },
             confirmButton = {
@@ -325,6 +327,7 @@ MomentoSelectionDock(
     confirmAdminAction?.let { action ->
         AlertDialog(
             onDismissRequest = { confirmAdminAction = null },
+            containerColor = momentoDialogContainerColor(),
             title = { Text(if (action == "clean") "Clean deduplication data?" else "Cancel deduplication?") },
             text = { Text(if (action == "clean") "Stored similarity results and duplicate groups will be removed." else "Queued and active deduplication jobs will be cancelled.") },
             confirmButton = {

@@ -1,33 +1,43 @@
 package io.github.yzard.momento.feature.media
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.yzard.momento.app.designsystem.MomentoSelectionMark
+import io.github.yzard.momento.app.designsystem.momentoGridGap
+import io.github.yzard.momento.app.designsystem.momentoMediaScrim
+import io.github.yzard.momento.app.designsystem.momentoTileRadius
 import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.ui.MomentoAsyncImage
-import io.github.yzard.momento.app.designsystem.MomentoSelectionMark
+import java.util.Locale
 
 @Composable
 fun MediaGrid(
@@ -80,8 +90,8 @@ internal fun <GridEntry> LazyMediaGrid(
         columns = GridCells.Adaptive(MINIMUM_MEDIA_CELL_SIZE),
         modifier = modifier,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
+        horizontalArrangement = Arrangement.spacedBy(momentoGridGap),
+        verticalArrangement = Arrangement.spacedBy(momentoGridGap),
     ) {
         headerContent?.let { header ->
             item(
@@ -129,20 +139,47 @@ fun SelectableMediaThumbnail(
     selecting: Boolean,
     modifier: Modifier,
 ) {
+    val tileShape = RoundedCornerShape(momentoTileRadius)
     Box(
-        modifier.semantics {
-            stateDescription = if (selected) "Selected" else "Not selected"
-        },
+        modifier
+            .clip(tileShape)
+            .semantics {
+                stateDescription = if (selected) "Selected" else "Not selected"
+            },
     ) {
-        MediaThumbnail(media, repository, trashed, tiny, Modifier.fillMaxSize())
-        if (selected) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))
+        val innerModifier = if (selected) {
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 0.94f
+                    scaleY = 0.94f
+                }
+                .clip(tileShape)
+                .border(2.dp, MaterialTheme.colorScheme.onBackground, tileShape)
+        } else {
+            Modifier.fillMaxSize()
+        }
+        MediaThumbnail(media, repository, trashed, tiny, innerModifier)
+        if (media.mediaType == "video") {
+            val seconds = (media.durationSeconds ?: 0.0).toLong().coerceAtLeast(0L)
+            val durationLabel = String.format(Locale.ENGLISH, "%d:%02d", seconds / 60L, seconds % 60L)
+            Text(
+                text = durationLabel,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .background(momentoMediaScrim, CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
         }
         if (selecting) {
             MomentoSelectionMark(
                 selected = selected,
                 contentDescription = if (selected) "Selected" else "Not selected",
-                modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
             )
         }
     }

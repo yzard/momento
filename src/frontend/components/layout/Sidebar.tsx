@@ -25,6 +25,7 @@ import {
 import { cn } from '../../lib/utils'
 import { MOMENTO_VERSION } from '../../lib/version'
 import { useAuth } from '../../hooks/useAuth'
+import GlassSurface from '../ui/GlassSurface'
 import AndroidAppDownloadLink from './AndroidAppDownloadLink'
 
 interface NavItem {
@@ -99,13 +100,13 @@ function PrimaryNavLink({
       title={isCollapsed ? item.label : undefined}
       className={({ isActive }) =>
         cn(
-          'group flex flex-1 rounded-lg border border-transparent font-medium transition-all duration-200',
+          'press group flex flex-1 rounded-sm font-medium transition-colors duration-quick',
           isCollapsed
             ? 'items-center justify-center px-1 py-3'
-            : 'flex-row items-center gap-4 px-4 py-3.5 text-sm',
+            : 'flex-row items-center gap-3.5 px-3.5 py-2.5 text-callout font-medium',
           isActive
-            ? 'border-border/50 bg-muted/50 text-foreground shadow-sm'
-            : 'text-muted-foreground hover:bg-muted/30 hover:text-foreground'
+            ? 'bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))] text-foreground'
+            : 'text-muted-foreground hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))] hover:text-foreground'
         )
       }
     >
@@ -114,13 +115,13 @@ function PrimaryNavLink({
           <item.icon
             aria-hidden="true"
             className={cn(
-              'transition-colors duration-200',
-              isCollapsed ? 'h-6 w-6' : 'h-5 w-5',
-              isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
+              'transition-colors duration-quick',
+              isCollapsed ? 'h-5 w-5' : 'h-5 w-5',
+              isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
             )}
-            strokeWidth={2}
+            strokeWidth={1.75}
           />
-          {!isCollapsed && <span className="whitespace-nowrap tracking-wide">{item.label}</span>}
+          {!isCollapsed && <span className="whitespace-nowrap">{item.label}</span>}
         </>
       )}
     </NavLink>
@@ -146,7 +147,11 @@ function ChildNavLinks({
 
   return (
     <div
-      className={cn('space-y-1', placement === 'before' ? 'mb-1' : 'mt-1', !isCollapsed && 'ml-4')}
+      className={cn(
+        'space-y-0.5',
+        placement === 'before' ? 'mb-1' : 'mt-1',
+        !isCollapsed && 'ml-4'
+      )}
     >
       {children.map((child) => (
         <NavLink
@@ -156,18 +161,21 @@ function ChildNavLinks({
           title={child.label}
           className={({ isActive }) =>
             cn(
-              'group flex items-center rounded-md transition-colors',
-              isCollapsed ? 'justify-center p-2' : 'gap-3 px-4 py-2 text-sm',
+              'press group flex items-center rounded-sm transition-colors duration-quick',
+              isCollapsed ? 'justify-center p-2' : 'gap-3 px-3.5 py-2 text-callout font-medium',
               isActive
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted/30 hover:text-foreground'
+                ? 'bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))] text-foreground'
+                : 'text-muted-foreground hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))] hover:text-foreground'
             )
           }
         >
           {({ isActive }) => (
             <>
               <child.icon
-                className={cn('h-4 w-4', isActive ? 'text-primary' : 'group-hover:text-foreground')}
+                className={cn(
+                  'h-4 w-4',
+                  isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
+                )}
               />
               {!isCollapsed && <span>{child.label}</span>}
             </>
@@ -297,8 +305,8 @@ function SidebarFooter({
   return (
     <div
       className={cn(
-        'max-h-[60vh] overflow-y-auto border-t border-border/50',
-        isCollapsed ? 'flex flex-col items-center gap-3 p-3' : 'space-y-3 p-6'
+        'hairline-t max-h-[60vh] overflow-y-auto border-t',
+        isCollapsed ? 'flex flex-col items-center gap-3 p-3' : 'space-y-3 p-5'
       )}
     >
       <AndroidAppDownloadLink compact={isCollapsed} />
@@ -306,15 +314,11 @@ function SidebarFooter({
       <div
         className={cn(
           'items-center',
-          isCollapsed
-            ? 'flex justify-center'
-            : 'grid grid-cols-[2.25rem_1fr_2.25rem] rounded-xl border border-primary/10 bg-primary/5'
+          isCollapsed ? 'flex justify-center' : 'flex items-center justify-between px-1'
         )}
       >
         {!isCollapsed && (
-          <p className="col-start-2 text-center text-xs font-medium text-primary/80">
-            v{MOMENTO_VERSION}
-          </p>
+          <p className="text-caption tabular-nums text-muted-foreground">v{MOMENTO_VERSION}</p>
         )}
         <SidebarCollapseButton isCollapsed={isCollapsed} onClick={toggleCollapse} />
       </div>
@@ -330,32 +334,22 @@ export default function Sidebar({
 }: SidebarProps) {
   const { user } = useAuth()
 
-  return (
-    <aside
-      className={cn(
-        'fixed inset-y-0 left-0 z-40 flex h-full w-72 flex-col border-r border-border bg-background transition-transform duration-300 ease-in-out md:relative md:z-20 md:translate-x-0',
-        isMobileOpen ? 'translate-x-0' : '-translate-x-full',
-        isCollapsed ? 'md:w-20' : 'md:w-72'
-      )}
-    >
+  const sidebarContent = (
+    <>
       <div
         className={cn(
           'flex items-center gap-3',
-          isCollapsed ? 'justify-center p-4 py-6' : 'p-8 pb-10'
+          isCollapsed ? 'justify-center p-4 py-6' : 'p-6 pb-8'
         )}
       >
-        <BrandMark className="h-9 w-9 shrink-0 rounded-xl" alt={isCollapsed ? 'Momento' : ''} />
-        {!isCollapsed && (
-          <h2 className="text-2xl font-display font-bold text-foreground tracking-tight animate-fade-in">
-            Momento
-          </h2>
-        )}
+        <BrandMark className="h-9 w-9 shrink-0 rounded-sm" alt={isCollapsed ? 'Momento' : ''} />
+        {!isCollapsed && <h2 className="animate-fade-in text-title3 text-foreground">Momento</h2>}
       </div>
 
       <nav
-        className={cn('flex flex-1 flex-col overflow-y-auto pb-2', isCollapsed ? 'px-2' : 'px-6')}
+        className={cn('flex flex-1 flex-col overflow-y-auto pb-2', isCollapsed ? 'px-2' : 'px-4')}
       >
-        <div className="space-y-2">
+        <div className="space-y-1">
           {navItems.map((item) => (
             <NavSection
               key={item.to}
@@ -383,6 +377,26 @@ export default function Sidebar({
         toggleCollapse={toggleCollapse}
         onNavigate={onNavigate}
       />
-    </aside>
+    </>
   )
+
+  const sharedClasses = cn(
+    'fixed inset-y-0 left-0 z-nav flex h-full w-72 flex-col transition-transform duration-sheet ease-sheet motion-reduce:transition-none md:relative md:z-nav md:translate-x-0',
+    isMobileOpen ? 'translate-x-0' : '-translate-x-full',
+    isCollapsed ? 'md:w-20' : 'md:w-72'
+  )
+
+  if (isMobileOpen) {
+    return (
+      <GlassSurface
+        as="aside"
+        material="thick"
+        className={cn(sharedClasses, 'shadow-float md:bg-sidebar md:shadow-none')}
+      >
+        {sidebarContent}
+      </GlassSurface>
+    )
+  }
+
+  return <aside className={cn(sharedClasses, 'hairline-r bg-sidebar')}>{sidebarContent}</aside>
 }

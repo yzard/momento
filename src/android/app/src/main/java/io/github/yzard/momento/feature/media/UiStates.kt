@@ -4,15 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,13 +23,28 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun LoadingState(label: String, modifier: Modifier) = StateLayout(modifier) {
     CircularProgressIndicator()
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
 fun EmptyState(title: String, explanation: String, modifier: Modifier) = StateLayout(modifier) {
-    Icon(Icons.Outlined.Collections, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    Icon(
+        Icons.Outlined.Collections,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(40.dp),
+    )
+    Text(
+        title,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+    )
     Text(
         explanation,
         style = MaterialTheme.typography.bodyMedium,
@@ -39,9 +55,19 @@ fun EmptyState(title: String, explanation: String, modifier: Modifier) = StateLa
 
 @Composable
 fun ErrorState(message: String, retry: () -> Unit, modifier: Modifier) = StateLayout(modifier) {
-    Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-    Text(message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    TextButton(onClick = retry) { Text("Try again") }
+    Icon(
+        Icons.Outlined.ErrorOutline,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.size(40.dp),
+    )
+    Text(
+        message,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onBackground,
+        textAlign = TextAlign.Center,
+    )
+    FilledTonalButton(onClick = retry) { Text("Try again") }
 }
 
 @Composable

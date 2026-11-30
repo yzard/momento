@@ -1,4 +1,4 @@
-import { AlertTriangle, Monitor, Moon, Palette, ShieldCheck, Sun } from 'lucide-react'
+import { AlertTriangle, Monitor, Moon, Sun } from 'lucide-react'
 
 import PasswordChangeForm from '../components/auth/PasswordChangeForm'
 import AndroidAppDownloadLink from '../components/layout/AndroidAppDownloadLink'
@@ -17,45 +17,45 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: typeof
 function AppearanceSettings() {
   const { preference, setPreference } = useTheme()
   return (
-    <section
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-      aria-labelledby="appearance-title"
-    >
-      <div className="flex items-center gap-4 border-b border-border bg-muted/30 px-8 py-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-primary shadow-sm">
-          <Palette className="h-5 w-5" />
+    <section aria-labelledby="appearance-title">
+      <h2
+        id="appearance-title"
+        className="mb-2 px-4 text-footnote font-semibold text-muted-foreground"
+      >
+        Appearance
+      </h2>
+      <div className="hairline overflow-hidden rounded-md bg-card">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-body text-foreground">Theme</p>
+            <p className="text-footnote text-muted-foreground">
+              Choose a light, dark, or system-matched theme.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 rounded-full bg-secondary p-1">
+            {THEME_OPTIONS.map((option) => {
+              const Icon = option.icon
+              const selected = preference === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setPreference(option.value)}
+                  className={cn(
+                    'press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-footnote font-semibold transition-colors',
+                    selected
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <div>
-          <h2 id="appearance-title" className="font-display text-xl font-semibold text-foreground">
-            Appearance
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Choose a light, dark, or system-matched theme.
-          </p>
-        </div>
-      </div>
-      <div className="grid gap-3 p-6 sm:grid-cols-3 sm:p-8">
-        {THEME_OPTIONS.map((option) => {
-          const Icon = option.icon
-          const selected = preference === option.value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setPreference(option.value)}
-              className={cn(
-                'flex items-center justify-center gap-3 rounded-lg border px-4 py-3 text-sm font-semibold transition-colors',
-                selected
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {option.label}
-            </button>
-          )
-        })}
       </div>
     </section>
   )
@@ -63,39 +63,32 @@ function AppearanceSettings() {
 
 function SecuritySettings({ mustChangePassword }: { mustChangePassword: boolean }) {
   return (
-    <section
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-      aria-labelledby="security-title"
-    >
-      <div className="flex items-center gap-4 border-b border-border bg-muted/30 px-8 py-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-primary shadow-sm">
-          <ShieldCheck className="h-5 w-5" />
-        </div>
-        <div>
-          <h2 id="security-title" className="font-display text-xl font-semibold text-foreground">
-            Security
-          </h2>
-          <p className="text-sm text-muted-foreground">
+    <section aria-labelledby="security-title">
+      <h2
+        id="security-title"
+        className="mb-2 px-4 text-footnote font-semibold text-muted-foreground"
+      >
+        Security
+      </h2>
+      <div className="hairline overflow-hidden rounded-md bg-card">
+        <div className="px-4 py-4 sm:px-6 sm:py-5">
+          <p className="mb-4 text-callout text-muted-foreground">
             Update your password and security settings.
           </p>
-        </div>
-      </div>
-      <div className="p-8 sm:p-10">
-        {mustChangePassword && (
-          <div className="mb-8 flex items-start gap-4 rounded-lg border border-amber-500/20 bg-amber-500/10 p-4">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            <div>
-              <h3 className="text-sm font-bold uppercase tracking-wide text-amber-700">
-                Action Required
-              </h3>
-              <p className="mt-1 text-sm font-medium text-amber-600/90">
-                Your account requires a password update. Please set a new password to continue using
-                all features.
-              </p>
+          {mustChangePassword && (
+            <div className="mb-6 flex items-start gap-3 rounded-md border border-amber-500/20 bg-amber-500/10 p-4">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+              <div>
+                <h3 className="text-footnote font-semibold text-amber-700">Action Required</h3>
+                <p className="mt-1 text-callout text-amber-600/90">
+                  Your account requires a password update. Please set a new password to continue
+                  using all features.
+                </p>
+              </div>
             </div>
-          </div>
-        )}
-        <PasswordChangeForm layout="settings" onComplete={() => undefined} />
+          )}
+          <PasswordChangeForm layout="settings" onComplete={() => undefined} />
+        </div>
       </div>
     </section>
   )
@@ -103,7 +96,7 @@ function SecuritySettings({ mustChangePassword }: { mustChangePassword: boolean 
 
 function LocationAttribution() {
   return (
-    <p className="mt-6 text-center text-xs text-muted-foreground">
+    <p className="mt-8 text-center text-caption text-muted-foreground">
       Location data adapted from{' '}
       <a
         href="https://www.geonames.org/"
@@ -138,26 +131,25 @@ export default function Settings() {
           actions={null}
         />
         <div className="grid items-start gap-8 xl:grid-cols-2">
-          <div className="space-y-8">
+          <div className="space-y-6">
             <AppearanceSettings />
-            <section
-              className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-              aria-labelledby="android-app-title"
-            >
-              <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-                <div className="max-w-xl">
-                  <h2
-                    id="android-app-title"
-                    className="font-display text-xl font-semibold text-foreground"
-                  >
-                    Android app
-                  </h2>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            <section aria-labelledby="android-app-title">
+              <h2
+                id="android-app-title"
+                className="mb-2 px-4 text-footnote font-semibold text-muted-foreground"
+              >
+                Android app
+              </h2>
+              <div className="hairline overflow-hidden rounded-md bg-card">
+                <div className="flex min-h-11 flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="max-w-xl text-callout text-muted-foreground">
                     Install the release APK provided by this Momento server. Android may ask you to
                     allow installs from your browser.
                   </p>
+                  <div className="shrink-0">
+                    <AndroidAppDownloadLink compact={false} />
+                  </div>
                 </div>
-                <AndroidAppDownloadLink compact={false} />
               </div>
             </section>
           </div>

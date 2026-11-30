@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Image as ImageIcon, Loader2 } from 'lucide-react'
+import { AlertCircle, Image as ImageIcon, Loader2 } from 'lucide-react'
 import type {
   GroupBy,
   MediaTypeFilter,
@@ -10,6 +10,8 @@ import type { Media } from '../../api/types'
 import { useActiveTimelineMarker, useTimelinePaging } from '../../hooks/useTimelineNavigation'
 import { useTimelineMarkers, useTimelineWindow } from '../../hooks/useTimeline'
 import { timelinePresentation } from '../../lib/timelinePresentation'
+import GlassSurface from '../ui/GlassSurface'
+import PageState from '../ui/PageState'
 import DateHeader from './DateHeader'
 import PhotoGrid, { type PhotoGridSelection } from './PhotoGrid'
 import TimelineScrubber from './TimelineScrubber'
@@ -32,35 +34,33 @@ function TimelineEmptyState({
 }: Pick<TimelineViewProps, 'classification' | 'mediaType' | 'search'>) {
   const { mediaLabel, emptyDescription } = timelinePresentation(mediaType, classification)
   return (
-    <div className="flex h-[50vh] flex-col items-center justify-center gap-6 text-muted-foreground">
-      <ImageIcon className="h-12 w-12 opacity-40" />
-      <div className="text-center">
-        <h3 className="text-xl font-medium text-foreground">
-          {search ? `No matching ${mediaLabel}` : `No ${mediaLabel} yet`}
-        </h3>
-        <p className="mt-2 text-sm">
-          {search ? `No ${mediaLabel} matched "${search}".` : emptyDescription}
-        </p>
-      </div>
-    </div>
+    <PageState
+      kind="empty"
+      icon={<ImageIcon />}
+      title={search ? `No matching ${mediaLabel}` : `No ${mediaLabel} yet`}
+      description={search ? `No ${mediaLabel} matched "${search}".` : emptyDescription}
+    />
   )
 }
 
 function timelineStatus(isLoading: boolean, error: unknown) {
   if (isLoading) {
     return (
-      <div className="flex h-[50vh] flex-col items-center justify-center gap-3 text-muted-foreground">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium">Loading your memories...</p>
-      </div>
+      <PageState
+        kind="loading"
+        title="Loading your memories"
+        description="Loading your memories..."
+      />
     )
   }
   if (error) {
     return (
-      <div className="flex h-[50vh] flex-col items-center justify-center gap-3 text-destructive">
-        <p className="text-lg font-semibold">Unable to load photos</p>
-        <p className="text-sm text-muted-foreground">Please try again later</p>
-      </div>
+      <PageState
+        kind="error"
+        icon={<AlertCircle />}
+        title="Unable to load photos"
+        description="Please try again later"
+      />
     )
   }
   return null
@@ -76,12 +76,15 @@ function TimelineActivityIndicators({
   return (
     <>
       {isFetching && (
-        <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating timeline
-        </div>
+        <GlassSurface
+          material="chrome"
+          className="absolute right-4 top-4 z-chrome flex items-center gap-2 rounded-full px-3 py-1.5 text-caption font-medium glass-foreground shadow-float"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Updating timeline
+        </GlassSurface>
       )}
       {isLoadingNewer && (
-        <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2">
+        <div className="pointer-events-none absolute left-1/2 top-4 z-chrome -translate-x-1/2">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       )}
@@ -205,7 +208,7 @@ export default function TimelineView({
           </div>
         )}
         {!hasNextPage && (
-          <div className="py-10 text-center text-xs uppercase tracking-[0.2em] text-muted-foreground">
+          <div className="py-10 text-center text-footnote text-muted-foreground">
             End of timeline
           </div>
         )}

@@ -60,7 +60,10 @@ import io.github.yzard.momento.core.data.userMessage
 import io.github.yzard.momento.core.model.FaceGroup
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.ui.MomentoAsyncImage
+import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
+import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor
+import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionMark
 import io.github.yzard.momento.app.navigation.LibraryChange
@@ -276,6 +279,7 @@ fun FacesScreen(
     if (confirmMerge) {
         AlertDialog(
             onDismissRequest = { if (!working) confirmMerge = false },
+            containerColor = momentoDialogContainerColor(),
             title = { Text("Merge ${selectedIds.size} people?") },
             text = { Text("Their face groups will become one person. Media files are not changed.") },
             confirmButton = {
@@ -410,54 +414,53 @@ private fun FaceCard(
             is RequestResult.Failure -> null
         }
     }
-    Card(
+    MomentoCollectionCard(
+        aspectRatio = 1f,
+        accessibilityLabel = "Person ${group.faceGroupId}, ${group.mediaCount} media",
+        enabled = true,
+        selected = selected,
+        onClick = open,
         modifier = Modifier.padding(6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
     ) {
-        Box(Modifier.clickable(onClick = open)) {
-            if (image == null) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.Face, "No face thumbnail") }
-            } else {
-                MomentoAsyncImage(
-                    model = image,
-                    repository = repository,
-                    contentDescription = "Person ${group.faceGroupId}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                )
-            }
-            if (selectable) {
-                IconButton(onClick = toggleSelection, modifier = Modifier.align(Alignment.TopStart)) {
-                    MomentoSelectionMark(
-                        selected = selected,
-                        contentDescription = if (selected) {
-                            "Deselect person ${group.faceGroupId}"
-                        } else {
-                            "Select person ${group.faceGroupId}"
-                        },
-                        modifier = Modifier,
-                    )
-                }
-            }
-            Text(
-                text = group.mediaCount.toString(),
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+        if (image == null) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.Face, "No face thumbnail") }
+        } else {
+            MomentoAsyncImage(
+                model = image,
+                repository = repository,
+                contentDescription = "Person ${group.faceGroupId}",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         }
+        if (selectable) {
+            IconButton(onClick = toggleSelection, modifier = Modifier.align(Alignment.TopStart)) {
+                MomentoSelectionMark(
+                    selected = selected,
+                    contentDescription = if (selected) {
+                        "Deselect person ${group.faceGroupId}"
+                    } else {
+                        "Select person ${group.faceGroupId}"
+                    },
+                    modifier = Modifier,
+                )
+            }
+        }
+        Text(
+            text = group.mediaCount.toString(),
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .background(momentoMediaScrim, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { mediaApi } from '../../api/media'
+import { cn } from '../../lib/utils'
+import GlassSurface from '../ui/GlassSurface'
 
 const ITEM_WIDTH = 60
 const OVERSCAN = 2
@@ -8,9 +10,15 @@ interface ThumbnailStripProps {
   mediaIds: number[]
   currentIndex: number
   onIndexChange: (index: number) => void
+  className?: string
 }
 
-export function ThumbnailStrip({ mediaIds, currentIndex, onIndexChange }: ThumbnailStripProps) {
+export function ThumbnailStrip({
+  mediaIds,
+  currentIndex,
+  onIndexChange,
+  className,
+}: ThumbnailStripProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [left, setLeft] = useState(0)
@@ -39,11 +47,15 @@ export function ThumbnailStrip({ mediaIds, currentIndex, onIndexChange }: Thumbn
   const start = Math.max(0, Math.floor(left / ITEM_WIDTH) - OVERSCAN)
   const end = Math.min(mediaIds.length, Math.ceil((left + width) / ITEM_WIDTH) + OVERSCAN)
   return (
-    <div
+    <GlassSurface
       ref={viewport}
+      material="chrome"
       role="region"
       aria-label="Media thumbnails"
-      className="shrink-0 overflow-x-auto overscroll-x-contain border-t border-border bg-background/80 py-2"
+      className={cn(
+        'hairline-t shrink-0 overflow-x-auto overscroll-x-contain py-2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+        className
+      )}
       onScroll={(event) => setLeft(event.currentTarget.scrollLeft)}
     >
       <div className="relative h-14" style={{ width: mediaIds.length * ITEM_WIDTH }}>
@@ -56,13 +68,14 @@ export function ThumbnailStrip({ mediaIds, currentIndex, onIndexChange }: Thumbn
               aria-label={`View media ${index + 1}`}
               aria-current={index === currentIndex ? 'true' : undefined}
               onClick={() => onIndexChange(index)}
-              className={`absolute top-0 h-14 w-14 overflow-hidden rounded border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${index === currentIndex ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100'}`}
+              className={`absolute top-0 h-14 w-14 cursor-pointer overflow-hidden rounded-tile border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${index === currentIndex ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'}`}
               style={{ left: index * ITEM_WIDTH + 2 }}
             >
               <img
                 src={mediaApi.getThumbnailURL(id, 'tiny')}
                 alt=""
                 loading="lazy"
+                decoding="async"
                 draggable={false}
                 className="h-full w-full object-cover"
               />
@@ -70,6 +83,6 @@ export function ThumbnailStrip({ mediaIds, currentIndex, onIndexChange }: Thumbn
           )
         })}
       </div>
-    </div>
+    </GlassSurface>
   )
 }

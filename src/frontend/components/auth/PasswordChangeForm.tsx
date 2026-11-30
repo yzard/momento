@@ -101,7 +101,7 @@ export default function PasswordChangeForm({ onComplete, layout }: PasswordChang
         type="submit"
         disabled={isLoading}
         className={cn(
-          'bg-foreground text-background px-8 py-3 font-bold text-sm uppercase tracking-wider hover:bg-foreground/90 transition-all rounded-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed',
+          'press h-11 rounded-md bg-primary px-6 text-button text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40',
           layout === 'modal' && 'w-full',
           isLoading && 'opacity-70'
         )}
@@ -124,7 +124,7 @@ function PasswordField({ id, label, minLength, inputClassName }: PasswordFieldPr
     <div className="space-y-2 group">
       <label
         htmlFor={id}
-        className="text-xs font-bold uppercase tracking-widest text-muted-foreground group-focus-within:text-foreground transition-colors"
+        className="block text-footnote font-semibold text-muted-foreground transition-colors group-focus-within:text-foreground"
       >
         {label}
       </label>

@@ -1,21 +1,20 @@
-import SelectionMark from '../components/media/SelectionMark'
 import { useRef, useState, type RefObject } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ImageOff, Loader2, Play, Trash2 } from 'lucide-react'
+import { AlertCircle, ImageOff, Loader2, Trash2 } from 'lucide-react'
 import { duplicatesApi, type DuplicateGroup } from '../api/duplicates'
 import { mediaApi } from '../api/media'
 import type { Media } from '../api/types'
-import PageState from '../components/common/PageState'
-import { PageFrame, PageHeader } from '../components/layout/PageLayout'
-import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import ConfirmationDialog from '../components/common/ConfirmationDialog'
+import { PageFrame, PageHeader } from '../components/layout/PageLayout'
+import Button from '../components/ui/Button'
+import MediaTile from '../components/ui/MediaTile'
+import PageState from '../components/ui/PageState'
+import SelectionBar from '../components/ui/SelectionBar'
+import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import { useAuth } from '../hooks/useAuth'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
-import { cn } from '../lib/utils'
-import { invalidateMediaConsumers, queryKeys } from '../lib/queryKeys'
-import { thumbnailUrlLoader } from '../utils/assetUrlLoader'
-import { useLazyImage } from '../hooks/useLazyImage'
 import { useLightbox } from '../hooks/useLightbox'
+import { invalidateMediaConsumers, queryKeys } from '../lib/queryKeys'
 
 const GROUP_PAGE_SIZE = 20
 const originalFilenameCollator = new Intl.Collator(undefined, {
@@ -69,7 +68,7 @@ function DuplicateGroupsContent(props: DuplicateGroupsContentProps) {
   if (props.isLoading) {
     return (
       <PageState
-        icon={<Loader2 className="h-9 w-9 animate-spin text-primary" />}
+        kind="loading"
         title="Loading duplicate groups"
         description="Checking your accessible media..."
       />
@@ -78,17 +77,14 @@ function DuplicateGroupsContent(props: DuplicateGroupsContentProps) {
   if (props.isError) {
     return (
       <PageState
-        icon={<AlertCircle className="h-9 w-9 text-destructive" />}
+        kind="error"
+        icon={<AlertCircle />}
         title="Unable to load duplicate groups"
         description="Try the request again. Existing media has not been changed."
         action={
-          <button
-            type="button"
-            onClick={props.onRetry}
-            className="min-h-11 rounded-lg bg-foreground px-5 py-2 text-sm font-bold text-background hover:bg-foreground/90"
-          >
+          <Button variant="tinted" onClick={props.onRetry}>
             Try again
-          </button>
+          </Button>
         }
       />
     )
@@ -96,7 +92,8 @@ function DuplicateGroupsContent(props: DuplicateGroupsContentProps) {
   if (props.groups.length === 0) {
     return (
       <PageState
-        icon={<ImageOff className="h-10 w-10 text-muted-foreground/60" />}
+        kind="empty"
+        icon={<ImageOff />}
         title="No duplicate groups"
         description="No similar media is currently available in your library."
       />
@@ -122,15 +119,11 @@ function DuplicateGroupsContent(props: DuplicateGroupsContentProps) {
           aria-live="polite"
         >
           {props.isFetchNextPageError ? (
-            <button
-              type="button"
-              onClick={props.onLoadMore}
-              className="min-h-11 rounded-lg border border-border bg-card px-6 py-2.5 text-sm font-bold text-foreground shadow-sm transition-colors hover:bg-muted/40"
-            >
+            <Button variant="tinted" onClick={props.onLoadMore}>
               Retry loading groups
-            </button>
+            </Button>
           ) : props.isFetchingNextPage ? (
-            <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <span className="flex items-center gap-2 text-footnote text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading more groups...
             </span>
@@ -139,48 +132,6 @@ function DuplicateGroupsContent(props: DuplicateGroupsContentProps) {
           )}
         </div>
       )}
-    </div>
-  )
-}
-
-interface DeduplicateSelectionBarProps {
-  selectedCount: number
-  isPending: boolean
-  onClear: () => void
-  onMoveToTrash: () => void
-}
-
-function DeduplicateSelectionBar(props: DeduplicateSelectionBarProps) {
-  if (props.selectedCount === 0) return null
-  return (
-    <div className="sticky bottom-4 z-30 mt-8 flex flex-col gap-3 rounded-xl border border-border bg-background/95 p-3 shadow-xl backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:p-4">
-      <div className="px-1">
-        <p className="font-bold text-foreground">{props.selectedCount} selected</p>
-        <p className="text-xs text-muted-foreground">Only selected media will be moved.</p>
-      </div>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={props.onClear}
-          disabled={props.isPending}
-          className="min-h-11 flex-1 rounded-lg px-4 py-2 text-sm font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 sm:flex-none"
-        >
-          Clear
-        </button>
-        <button
-          type="button"
-          onClick={props.onMoveToTrash}
-          disabled={props.isPending}
-          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-destructive px-5 py-2 text-sm font-bold text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-        >
-          {props.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Trash2 className="h-4 w-4" />
-          )}
-          {props.isPending ? 'Moving...' : 'Move to Trash'}
-        </button>
-      </div>
     </div>
   )
 }
@@ -194,15 +145,12 @@ function DeduplicateTotals({
 }) {
   return (
     <div
-      className="mb-8 flex flex-wrap gap-3 text-sm text-muted-foreground"
+      className="mb-8 flex flex-wrap items-center gap-4 text-footnote tabular-nums text-muted-foreground"
       aria-label="Deduplicate totals"
     >
-      <span className="rounded-lg border border-border bg-card px-3 py-2 font-medium">
-        Total {totalGroups} Similar Groups
-      </span>
-      <span className="rounded-lg border border-border bg-card px-3 py-2 font-medium">
-        Total {totalMedia} Media
-      </span>
+      <span>Total {totalGroups} Similar Groups</span>
+      <span aria-hidden="true">·</span>
+      <span>Total {totalMedia} Media</span>
     </div>
   )
 }
@@ -268,7 +216,7 @@ export default function Deduplicate() {
       ref={scrollContainerRef}
       className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent"
     >
-      <PageFrame className="animate-fade-in pb-28">
+      <PageFrame className={selectedIds.size > 0 ? 'animate-fade-in pb-28' : 'animate-fade-in'}>
         <PageHeader
           title="Deduplicate"
           description="Review similar media and keep the versions you want."
@@ -300,19 +248,27 @@ export default function Deduplicate() {
         {trashMutation.isError && (
           <div
             role="alert"
-            className="mt-6 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+            className="mt-6 flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-callout text-destructive"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
             Failed to move the selected media to Trash. Nothing was removed from this view.
           </div>
         )}
 
-        {!groupsQuery.isLoading && (
-          <DeduplicateSelectionBar
+        {!groupsQuery.isLoading && selectedIds.size > 0 && (
+          <SelectionBar
             selectedCount={selectedIds.size}
-            isPending={trashMutation.isPending}
+            isProcessing={trashMutation.isPending}
+            actions={[
+              {
+                label: 'Move to Trash',
+                icon: <Trash2 className="h-4 w-4" />,
+                onClick: () => setShowTrashConfirmation(true),
+                destructive: true,
+              },
+            ]}
             onClear={() => setSelectedIds(new Set())}
-            onMoveToTrash={() => setShowTrashConfirmation(true)}
+            onDone={() => setSelectedIds(new Set())}
           />
         )}
       </PageFrame>
@@ -349,109 +305,36 @@ function DuplicateGroupSection({
   const selectedCount = sortedItems.filter((media) => selectedIds.has(media.id)).length
 
   return (
-    <section
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
-      aria-labelledby={`duplicate-group-${group.clusterId}`}
-    >
-      <div className="flex items-center justify-between gap-4 border-b border-border bg-muted/20 px-4 py-4 sm:px-6">
-        <div>
-          <h2
-            id={`duplicate-group-${group.clusterId}`}
-            className="font-display text-lg font-semibold text-foreground"
-          >
+    <section aria-labelledby={`duplicate-group-${group.clusterId}`} className="space-y-3">
+      <div className="hairline-b flex items-baseline justify-between gap-4 pb-2.5">
+        <div className="flex items-baseline gap-3">
+          <h2 id={`duplicate-group-${group.clusterId}`} className="text-headline text-foreground">
             Similar group {group.clusterId}
           </h2>
-          <p className="mt-0.5 text-xs font-medium text-muted-foreground">
+          <span className="text-footnote tabular-nums text-muted-foreground">
             {sortedItems.length} items to compare
-          </p>
+          </span>
         </div>
         {selectedCount > 0 && (
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+          <span className="text-footnote font-semibold tabular-nums text-foreground">
             {selectedCount} selected
           </span>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:p-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+      <div className="grid grid-cols-2 gap-[2px] sm:grid-cols-3 md:grid-cols-4 md:gap-1 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
         {sortedItems.map((media) => (
-          <DuplicateMediaCard
+          <MediaTile
             key={media.id}
             media={media}
+            thumbnailUrl={mediaApi.getThumbnailURL(media.id, 'normal')}
             selected={selectedIds.has(media.id)}
-            onToggle={() => onToggle(media.id)}
-            onInspect={() => onInspect(media, sortedItems)}
+            onActivate={() => onInspect(media, sortedItems)}
+            activateLabel={`Inspect ${media.originalFilename}`}
+            onToggleSelect={() => onToggle(media.id)}
+            overlay={`${formatFileSize(media.fileSize)} · ${formatDimensions(media)}`}
           />
         ))}
       </div>
     </section>
-  )
-}
-
-interface DuplicateMediaCardProps {
-  media: Media
-  selected: boolean
-  onToggle: () => void
-  onInspect: () => void
-}
-
-function DuplicateMediaCard({ media, selected, onToggle, onInspect }: DuplicateMediaCardProps) {
-  const { targetRef: cardRef, imageUrl: thumbnailUrl } = useLazyImage<HTMLDivElement, number>({
-    resourceId: media.id,
-    loader: thumbnailUrlLoader,
-    getCachedUrl: null,
-    rootMargin: '400px',
-  })
-
-  return (
-    <div
-      ref={cardRef}
-      className={cn(
-        'group relative min-h-11 overflow-hidden rounded-lg border bg-background text-left transition-all focus-visible:ring-offset-2',
-        selected
-          ? 'border-primary ring-2 ring-primary'
-          : 'border-border hover:border-primary/50 hover:shadow-md'
-      )}
-    >
-      <button
-        type="button"
-        aria-label={`Inspect ${media.originalFilename}`}
-        onClick={onInspect}
-        className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
-      >
-        <div className="relative aspect-square overflow-hidden bg-muted">
-          {thumbnailUrl ? (
-            <img
-              src={thumbnailUrl}
-              alt=""
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <div className="h-full w-full animate-pulse bg-muted" aria-hidden="true" />
-          )}
-          {media.mediaType === 'video' && (
-            <span className="absolute right-2 top-2 rounded-md border border-white/20 bg-black/60 p-1.5 text-white backdrop-blur-sm">
-              <Play className="h-3.5 w-3.5 fill-current" />
-            </span>
-          )}
-        </div>
-        <div className="space-y-1 p-3">
-          <p className="truncate text-xs font-bold text-foreground" title={media.originalFilename}>
-            {media.originalFilename}
-          </p>
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
-            {formatFileSize(media.fileSize)}
-          </p>
-          <p className="truncate text-[11px] text-muted-foreground">{formatDimensions(media)}</p>
-        </div>
-      </button>
-      <button
-        type="button"
-        aria-pressed={selected}
-        aria-label={`${selected ? 'Deselect' : 'Select'} ${media.originalFilename}`}
-        onClick={onToggle}
-        className="absolute left-2 top-2 flex h-11 w-11 items-start justify-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <SelectionMark selected={selected} />
-      </button>
-    </div>
   )
 }
