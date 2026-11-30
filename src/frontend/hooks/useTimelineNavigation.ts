@@ -13,13 +13,14 @@ import type { TimelineGroup } from '../api/types'
 export function useActiveTimelineMarker(
   scrollRef: RefObject<HTMLDivElement | null>,
   markers: TimelineMarker[],
-  groups: TimelineGroup[]
+  groups: TimelineGroup[],
+  headerHeight: number
 ) {
   const [activeMarkerIndex, setActiveMarkerIndex] = useState(0)
   const updateActiveMarker = useCallback(() => {
     const container = scrollRef.current
     if (!container || markers.length === 0) return
-    const viewportTop = container.getBoundingClientRect().top
+    const viewportTop = container.getBoundingClientRect().top + headerHeight
     const firstSection = Array.from(
       container.querySelectorAll<HTMLElement>('[data-timeline-group]')
     ).find((section) => section.getBoundingClientRect().bottom > viewportTop + 1)
@@ -30,7 +31,7 @@ export function useActiveTimelineMarker(
     if (markerIndex >= 0) {
       setActiveMarkerIndex((current) => (current === markerIndex ? current : markerIndex))
     }
-  }, [groups, markers, scrollRef])
+  }, [groups, markers, scrollRef, headerHeight])
 
   useEffect(() => {
     const frame = requestAnimationFrame(updateActiveMarker)

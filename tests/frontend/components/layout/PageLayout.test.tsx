@@ -33,6 +33,9 @@ describe('PageLayout', () => {
     )
 
     const header = screen.getByRole('banner')
+    expect([...header.classList]).toEqual(
+      expect.arrayContaining(['glass-header', 'sticky', 'top-0'])
+    )
     expect(header.className).toContain('lg:justify-between')
     expect(screen.getByRole('heading', { name: 'Timeline' })).toBeTruthy()
     expect(screen.getByText('Browse your library.')).toBeTruthy()

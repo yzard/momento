@@ -474,51 +474,50 @@ export default function Lightbox({
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-4">
-          {mediaState.currentMedia ? (
-            <GlassSurface
-              material="chrome"
-              className={cn(
-                'absolute left-4 top-4 z-viewer-chrome max-w-[calc(100%-9rem)] rounded-full px-4 py-2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
-                chromeVisibilityClass
-              )}
-            >
-              <p className="truncate text-headline glass-foreground">
-                {viewerDate ?? mediaState.currentMedia.originalFilename}
-              </p>
-              {viewerDate ? (
-                <p className="truncate text-footnote glass-secondary">
-                  {mediaState.currentMedia.originalFilename}
-                </p>
-              ) : null}
-            </GlassSurface>
-          ) : null}
-
-          <div
+          <GlassSurface
+            as="header"
+            material="header"
             className={cn(
-              'absolute right-4 top-4 z-viewer-chrome flex items-center gap-2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+              'absolute inset-x-0 top-0 z-viewer-chrome flex items-start justify-between gap-4 p-4 pb-8 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
               chromeVisibilityClass
             )}
           >
-            <Button
-              variant="glass"
-              size="icon"
-              aria-label="Toggle details"
-              aria-pressed={showDetails}
-              onClick={() => setShowDetails((current) => !current)}
-              className="shadow-float"
-            >
-              <Info className="h-5 w-5" aria-hidden="true" />
-            </Button>
-            <Button
-              variant="glass"
-              size="icon"
-              aria-label="Close viewer"
-              onClick={handleClose}
-              className="shadow-float"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </Button>
-          </div>
+            <div className="min-w-0">
+              {mediaState.currentMedia && (
+                <>
+                  <p className="truncate text-headline glass-foreground">
+                    {viewerDate ?? mediaState.currentMedia.originalFilename}
+                  </p>
+                  {viewerDate && (
+                    <p className="truncate text-footnote glass-secondary">
+                      {mediaState.currentMedia.originalFilename}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="glass"
+                size="icon"
+                aria-label="Toggle details"
+                aria-pressed={showDetails}
+                onClick={() => setShowDetails((current) => !current)}
+                className="shadow-float"
+              >
+                <Info className="h-5 w-5" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="glass"
+                size="icon"
+                aria-label="Close viewer"
+                onClick={handleClose}
+                className="shadow-float"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </div>
+          </GlassSurface>
 
           <LightboxNavigation
             currentIndex={mediaState.safeIndex}

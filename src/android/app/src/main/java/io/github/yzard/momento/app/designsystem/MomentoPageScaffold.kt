@@ -96,15 +96,8 @@ fun MomentoPageScaffold(
                 ),
             )
         }
-        MomentoEdgeScrim(
-            edge = MomentoScrimEdge.TOP,
-            height = statusBarPadding + 80.dp,
-            color = edgeScrimColor,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
         if (reserveBottomControls || bottomContent != null) {
-            MomentoEdgeScrim(
-                edge = MomentoScrimEdge.BOTTOM,
+            MomentoBottomScrim(
                 height = navigationBarPadding + 92.dp,
                 color = edgeScrimColor,
                 modifier = Modifier.align(Alignment.BottomCenter),

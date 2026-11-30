@@ -5,6 +5,7 @@ import type { Media } from '../../api/types'
 import { useAlbum, useRemoveAlbumMedia, useReorderAlbum } from '../../hooks/useAlbums'
 import { useMediaSelection } from '../../hooks/useMediaSelection'
 import ConfirmationDialog from '../common/ConfirmationDialog'
+import { PageTitleBar } from '../layout/PageLayout'
 import Button from '../ui/Button'
 import MediaTile from '../ui/MediaTile'
 import PageState from '../ui/PageState'
@@ -106,7 +107,7 @@ interface AlbumHeaderProps {
 
 function AlbumHeader(props: AlbumHeaderProps) {
   return (
-    <div className="mb-8 flex flex-col gap-4">
+    <PageTitleBar className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
         <Button variant="plain" size="icon" onClick={props.onBack} aria-label="Back to Albums">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -129,7 +130,7 @@ function AlbumHeader(props: AlbumHeaderProps) {
           {props.description && <span>{props.description}</span>}
         </div>
       </div>
-    </div>
+    </PageTitleBar>
   )
 }
 

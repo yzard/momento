@@ -112,6 +112,50 @@
 }
 
 @layer components {
+  .glass-header {
+    isolation: isolate;
+    color: hsl(var(--glass-foreground));
+  }
+
+  .glass-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --header-tint: hsl(var(--glass-fill) / var(--glass-fill-alpha));
+    background: linear-gradient(to bottom, var(--header-tint), transparent);
+  }
+
+  @supports (
+    (mask-image: linear-gradient(black, transparent)) or
+      (-webkit-mask-image: linear-gradient(black, transparent))
+  ) {
+    .glass-header::before {
+      background: var(--header-tint);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+      mask-image: linear-gradient(to bottom, black, transparent);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .glass-header::before {
+      --header-tint: hsl(var(--glass-fill) / var(--glass-solid-alpha));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .glass-header::before {
+      background: Canvas;
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+  }
+
   .glass-chrome,
   .glass-thick {
     --glass-edge-shadow:

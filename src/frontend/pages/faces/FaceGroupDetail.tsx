@@ -76,17 +76,43 @@ export default function FaceGroupDetail({
     lightbox.open(media.id, mediaIds)
   }
 
+  const backLink = (
+    <Button variant="plain" icon={<ChevronLeft className="h-4 w-4" />} onClick={close}>
+      All faces
+    </Button>
+  )
+
   return (
     <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
       <PageFrame className="animate-fade-in">
-        <Button
-          variant="plain"
-          icon={<ChevronLeft className="h-4 w-4" />}
-          onClick={close}
-          className="mb-6 -ml-3"
-        >
-          All faces
-        </Button>
+        {groupQuery.data ? (
+          <PageHeader
+            title={`Face Group #${faceGroupId}`}
+            description={`${groupQuery.data.group.mediaCount} media`}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                {backLink}
+                {user?.role === 'admin' && groupQuery.data.media.length > 0 ? (
+                  <Button
+                    variant="glass"
+                    aria-pressed={selecting}
+                    disabled={rejection.isPending}
+                    onClick={() => {
+                      setSelecting((current) => !current)
+                      setSelectedMedia(new Set())
+                      setSelectedFaces(new Set())
+                      rejection.reset()
+                    }}
+                  >
+                    {selecting ? 'Cancel selection' : 'Select'}
+                  </Button>
+                ) : null}
+              </div>
+            }
+          />
+        ) : (
+          <div className="pt-16 md:pt-6">{backLink}</div>
+        )}
         {groupQuery.isLoading ? (
           <PageState
             kind="loading"
@@ -109,27 +135,6 @@ export default function FaceGroupDetail({
         ) : null}
         {groupQuery.data ? (
           <>
-            <PageHeader
-              title={`Face Group #${faceGroupId}`}
-              description={`${groupQuery.data.group.mediaCount} media`}
-              actions={
-                user?.role === 'admin' && groupQuery.data.media.length > 0 ? (
-                  <Button
-                    variant="glass"
-                    aria-pressed={selecting}
-                    disabled={rejection.isPending}
-                    onClick={() => {
-                      setSelecting((current) => !current)
-                      setSelectedMedia(new Set())
-                      setSelectedFaces(new Set())
-                      rejection.reset()
-                    }}
-                  >
-                    {selecting ? 'Cancel selection' : 'Select'}
-                  </Button>
-                ) : null
-              }
-            />
             {groupQuery.data.media.length > 0 ? (
               <>
                 <PhotoGrid

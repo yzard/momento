@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ vi.mock('../../../../src/frontend/hooks/useTimeline', () => ({
 
 import TimelineView from '../../../../src/frontend/components/timeline/TimelineView'
 
-describe('TimelineView classification empty state', () => {
+describe('TimelineView', () => {
   beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       callback(0)
@@ -47,9 +47,56 @@ describe('TimelineView classification empty state', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps the date and page title in one scroll area and reserves the resized title height', () => {
+    let resize = () => {}
+    let header: HTMLElement
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback
+        }
+        observe(element: HTMLElement) {
+          header = element
+        }
+        disconnect() {}
+      }
+    )
+    mocks.useTimelineMarkers.mockReturnValue({
+      data: { markers: [{ label: '2026-11', anchorDate: '2026-11-01' }] },
+    })
+    mocks.useTimelineWindow.mockReturnValue({
+      groups: [{ date: '2026', media: [] }],
+      loadOlder: vi.fn(),
+      loadNewer: vi.fn(),
+    })
+    render(
+      <TimelineView
+        header={<h1>Timeline</h1>}
+        message={null}
+        onPhotoClick={vi.fn()}
+        selection={null}
+        groupBy="year"
+        search=""
+        mediaType={null}
+        classification={null}
+      />
+    )
+    const date = screen.getByRole('heading', { name: '2026' }).parentElement!
+    const title = screen.getByRole('heading', { name: 'Timeline' })
+    expect(date.classList.contains('glass-header')).toBe(true)
+    expect(date.closest('.overflow-y-auto')).toBe(title.closest('.overflow-y-auto'))
+    Object.defineProperty(header!, 'offsetHeight', { value: 128 })
+    act(() => resize())
+    const viewport = date.closest<HTMLElement>('[style*="--timeline-header-height"]')
+    expect(viewport?.style.getPropertyValue('--timeline-header-height')).toBe('128px')
+  })
+
   it('shows screenshot-specific empty copy and propagates classification', () => {
     render(
       <TimelineView
+        header={<h1>Timeline</h1>}
+        message={null}
         onPhotoClick={vi.fn()}
         selection={null}
         groupBy="day"
@@ -72,6 +119,8 @@ describe('TimelineView classification empty state', () => {
   it('shows document-specific search empty copy', () => {
     render(
       <TimelineView
+        header={<h1>Timeline</h1>}
+        message={null}
         onPhotoClick={vi.fn()}
         selection={null}
         groupBy="day"

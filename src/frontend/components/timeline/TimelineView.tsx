@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { AlertCircle, Image as ImageIcon, Loader2 } from 'lucide-react'
 import type {
   GroupBy,
@@ -10,6 +18,7 @@ import type { Media } from '../../api/types'
 import { useActiveTimelineMarker, useTimelinePaging } from '../../hooks/useTimelineNavigation'
 import { useTimelineMarkers, useTimelineWindow } from '../../hooks/useTimeline'
 import { timelinePresentation } from '../../lib/timelinePresentation'
+import { PageFrame } from '../layout/PageLayout'
 import GlassSurface from '../ui/GlassSurface'
 import PageState from '../ui/PageState'
 import DateHeader from './DateHeader'
@@ -19,6 +28,8 @@ import TimelineScrubber from './TimelineScrubber'
 const EMPTY_MARKERS: TimelineMarker[] = []
 
 interface TimelineViewProps {
+  header: ReactNode
+  message: ReactNode
   onPhotoClick: (media: Media, allMedia: Media[]) => void
   selection: PhotoGridSelection | null
   groupBy: GroupBy
@@ -93,6 +104,8 @@ function TimelineActivityIndicators({
 }
 
 export default function TimelineView({
+  header,
+  message,
   onPhotoClick,
   selection,
   groupBy,
@@ -101,6 +114,18 @@ export default function TimelineView({
   classification,
 }: TimelineViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const [headerHeight, setHeaderHeight] = useState(0)
+  useLayoutEffect(() => {
+    const element = headerRef.current
+    if (!element) return
+    const measure = () => setHeaderHeight(element.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const [selectedMarker, setSelectedMarker] = useState<TimelineMarker | null>(null)
   const markerQuery = useTimelineMarkers(mediaType, classification, search)
   const { data: markerData, isLoading: isLoadingMarkers, error: markerError } = markerQuery
@@ -131,7 +156,8 @@ export default function TimelineView({
   const { activeMarkerIndex, setActiveMarkerIndex, updateActiveMarker } = useActiveTimelineMarker(
     scrollRef,
     markers,
-    timelineGroups
+    timelineGroups,
+    headerHeight
   )
   const paging = useTimelinePaging({
     scrollRef,
@@ -166,52 +192,69 @@ export default function TimelineView({
     isLoadingMarkers || (selectedMarker !== null && isLoading),
     markerError || error
   )
-  if (status) return status
-
-  if (markers.length === 0) {
-    return (
-      <TimelineEmptyState classification={classification} mediaType={mediaType} search={search} />
-    )
-  }
 
   const allMedia = timelineGroups.flatMap((group) => group.media)
 
   return (
-    <div className="relative h-full min-h-0">
-      <TimelineActivityIndicators isFetching={isFetching} isLoadingNewer={isLoadingNewer} />
-      <TimelineScrubber
-        markers={markers}
-        activeMarkerIndex={activeMarkerIndex}
-        onMarkerSelect={handleMarkerSelect}
-        onWheel={handleWheel}
-      />
+    <div
+      className="relative min-h-0 flex-1"
+      style={{ '--timeline-header-height': `${headerHeight}px` } as CSSProperties}
+    >
+      {markers.length > 0 && !status && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-[var(--timeline-header-height)] z-chrome [&>aside]:pointer-events-auto">
+          <TimelineActivityIndicators isFetching={isFetching} isLoadingNewer={isLoadingNewer} />
+          <TimelineScrubber
+            markers={markers}
+            activeMarkerIndex={activeMarkerIndex}
+            onMarkerSelect={handleMarkerSelect}
+            onWheel={handleWheel}
+          />
+        </div>
+      )}
       <div
         ref={scrollRef}
         style={{ overflowAnchor: 'none' }}
-        className="h-full overflow-y-auto overscroll-contain pr-4 md:pr-20"
+        className="h-full overflow-y-auto overscroll-contain"
         onScroll={handleScroll}
         onWheel={handleWheel}
       >
-        {timelineGroups.map((group) => (
-          <section key={group.date} data-timeline-group={group.date} className="mb-2">
-            <DateHeader date={group.date} count={group.media.length} groupBy={groupBy} />
-            <PhotoGrid
-              media={group.media}
-              onPhotoClick={(media) => onPhotoClick(media, allMedia)}
-              selection={selection}
-            />
-          </section>
-        ))}
-        {isLoadingOlder && (
-          <div className="flex justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <PageFrame className={selection ? 'pb-24' : 'pb-0'}>
+          <div ref={headerRef} className="sticky top-0 z-chrome">
+            {header}
           </div>
-        )}
-        {!hasNextPage && (
-          <div className="py-10 text-center text-footnote text-muted-foreground">
-            End of timeline
-          </div>
-        )}
+          {message}
+          {status ??
+            (markers.length === 0 ? (
+              <TimelineEmptyState
+                classification={classification}
+                mediaType={mediaType}
+                search={search}
+              />
+            ) : (
+              <div className="pr-4 md:pr-20">
+                {timelineGroups.map((group) => (
+                  <section key={group.date} data-timeline-group={group.date} className="mb-2">
+                    <DateHeader date={group.date} count={group.media.length} groupBy={groupBy} />
+                    <PhotoGrid
+                      media={group.media}
+                      onPhotoClick={(media) => onPhotoClick(media, allMedia)}
+                      selection={selection}
+                    />
+                  </section>
+                ))}
+                {isLoadingOlder && (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                )}
+                {!hasNextPage && (
+                  <div className="py-10 text-center text-footnote text-muted-foreground">
+                    End of timeline
+                  </div>
+                )}
+              </div>
+            ))}
+        </PageFrame>
       </div>
     </div>
   )

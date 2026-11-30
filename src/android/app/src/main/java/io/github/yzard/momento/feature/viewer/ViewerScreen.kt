@@ -28,11 +28,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -132,15 +134,13 @@ import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoDropdownMenu
-import io.github.yzard.momento.app.designsystem.MomentoEdgeScrim
+import io.github.yzard.momento.app.designsystem.MomentoBottomScrim
 import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
-import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
 import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
-import io.github.yzard.momento.app.designsystem.MomentoGlassEdge
 import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
 import io.github.yzard.momento.app.designsystem.MomentoGlassSurface
 import io.github.yzard.momento.app.designsystem.MomentoModalBottomSheet
-import io.github.yzard.momento.app.designsystem.MomentoScrimEdge
+import io.github.yzard.momento.app.designsystem.MomentoHeaderBackdrop
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.momentoFloatingControlHeight
 import io.github.yzard.momento.app.designsystem.momentoLargeRadius
@@ -476,7 +476,6 @@ fun ViewerScreen(
             val viewerBackdrop = rememberMomentoBackdrop()
             val activeBackdrop = if (item.mediaType == "video") null else viewerBackdrop
             val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
-            val safeTop = safeDrawingPadding.calculateTopPadding()
             val safeBottom = safeDrawingPadding.calculateBottomPadding()
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -521,12 +520,7 @@ fun ViewerScreen(
                             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                         ) {
                             Box(Modifier.fillMaxWidth()) {
-                                MomentoEdgeScrim(
-                                    edge = MomentoScrimEdge.TOP,
-                                    height = safeTop + 80.dp,
-                                    color = Color.Black.copy(alpha = momentoViewerEdgeScrimAlpha),
-                                    modifier = Modifier.align(Alignment.TopCenter),
-                                )
+                                MomentoHeaderBackdrop(Modifier.matchParentSize())
                                 ViewerTopControls(
                                     timestamp = timestamp,
                                     place = viewerPlace(item),
@@ -548,8 +542,7 @@ fun ViewerScreen(
                             modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
                         ) {
                             Box(Modifier.fillMaxWidth()) {
-                                MomentoEdgeScrim(
-                                    edge = MomentoScrimEdge.BOTTOM,
+                                MomentoBottomScrim(
                                     height = safeBottom + 160.dp,
                                     color = Color.Black.copy(alpha = momentoViewerEdgeScrimAlpha),
                                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -873,7 +866,9 @@ private fun ViewerTopControls(
     val floatingColors = momentoFloatingControlColors()
     fun dismissMenu() { menuOpen = false; interactionChanged(false) }
     Row(
-        modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
+        modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -881,22 +876,21 @@ private fun ViewerTopControls(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close media viewer")
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            MomentoFloatingSurface(
-                modifier = Modifier.clickable(onClick = information),
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .height(momentoFloatingControlHeight)
+                    .clickable(onClick = information)
+                    .padding(horizontal = 18.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                ) {
-                    Text(place ?: timestamp.date, style = MaterialTheme.typography.titleMedium,
+                Text(place ?: timestamp.date, style = MaterialTheme.typography.titleMedium,
+                    color = floatingColors.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}"
+                if (subtitle.isNotBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.labelSmall,
+                        color = floatingColors.secondaryContent,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}"
-                    if (subtitle.isNotBlank()) {
-                        Text(subtitle, style = MaterialTheme.typography.labelSmall,
-                            color = floatingColors.secondaryContent,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                 }
             }
         }
@@ -1026,7 +1020,6 @@ private fun ViewerFilmstrip(
         shape = RoundedCornerShape(momentoLargeRadius),
         material = MomentoGlassMaterial.CHROME,
         fillOverride = null,
-        edge = MomentoGlassEdge.OUTLINE,
         elevated = true,
         backdrop = LocalMomentoBackdrop.current,
     ) {
@@ -1117,7 +1110,6 @@ private fun VideoPlaybackControls(
         shape = RoundedCornerShape(momentoLargeRadius),
         material = MomentoGlassMaterial.CHROME,
         fillOverride = null,
-        edge = MomentoGlassEdge.OUTLINE,
         elevated = true,
         backdrop = LocalMomentoBackdrop.current,
     ) {
