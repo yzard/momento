@@ -24,6 +24,7 @@ target/
 # Rust
 .cargo/*
 !.cargo/config.toml
+!.cargo/audit.toml
 *.rs.bk
 
 # Python

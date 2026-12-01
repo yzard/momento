@@ -1,0 +1,13 @@
+# cargo-audit configuration used by .github/workflows/security.yml
+# (`cargo audit --deny warnings --file ...` from the repository root).
+
+[advisories]
+# 2026-11-30: chrono and chrono-tz are informational "unmaintained"
+# (RUSTSEC-2026-0543, RUSTSEC-2026-0555). There is no patched version.
+# Momento uses chrono (and backend chrono-tz) directly for timestamps and
+# timezone handling. A migration to jiff or time is a behavior-sensitive
+# follow-up, not a drop-in upgrade.
+ignore = [
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2026-0555",
+]
