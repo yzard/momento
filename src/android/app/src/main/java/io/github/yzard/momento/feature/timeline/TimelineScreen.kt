@@ -1,5 +1,7 @@
 package io.github.yzard.momento.feature.timeline
 
+import io.github.yzard.momento.app.designsystem.MomentoFloatingTextButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
-import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
 import io.github.yzard.momento.app.designsystem.MomentoModalBottomSheet
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoPageTitleAction
@@ -533,11 +534,8 @@ internal fun TimelineSelectionControl(
     cancelSelecting: () -> Unit,
     modifier: Modifier,
 ) {
-    MomentoFloatingDock(modifier.testTag("timeline-selection-control")) {
-        TextButton(onClick = if (selecting) cancelSelecting else startSelecting) {
-            Text(if (selecting) "Done" else "Select")
-        }
-    }
+    MomentoFloatingTextButton(MomentoFloatingSize.REGULAR, if (selecting) "Done" else "Select",
+        if (selecting) cancelSelecting else startSelecting, modifier.testTag("timeline-selection-control"))
 }
 
 fun mergeTimelineGroups(existing: List<TimelineGroup>, next: List<TimelineGroup>): List<TimelineGroup> =

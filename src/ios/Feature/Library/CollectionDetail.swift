@@ -49,16 +49,16 @@ struct CollectionDetail: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle(album?.name ?? target.title)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.buttonStyle(FloatingGlassButtonStyle(size: .regular, textPadding: FloatingGlass.textPadding)) }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) {
                     if target.destination == .albums {
                         Menu {
                             Button("Edit album") { editing = true }
                             Button(selecting ? "Finish selection" : "Select media") { selecting.toggle() }
                             Button("Delete album", role: .destructive) { action = "delete" }
-                        } label: { Image(systemName: "ellipsis") }
+                        } label: { Image(systemName: "ellipsis") }.buttonStyle(FloatingGlassButtonStyle(size: .regular))
                     }
-                }
+                }.sharedBackgroundVisibility(.hidden)
             }
             .safeAreaBar(edge: .bottom) {
                 if selecting {
@@ -67,7 +67,7 @@ struct CollectionDetail: View {
                         Button("Earlier", systemImage: "arrow.left") { Task { await reorder(delta: -1) } }.disabled(selection.count != 1)
                         Button("Later", systemImage: "arrow.right") { Task { await reorder(delta: 1) } }.disabled(selection.count != 1)
                         Button("Set cover", systemImage: "photo.badge.checkmark") { Task { await cover() } }.disabled(selection.count != 1)
-                    }.labelStyle(.iconOnly).buttonStyle(.glass).padding().glassEffect(in: .capsule).padding()
+                    }.labelStyle(.iconOnly).floatingGlassGroup(size: .large).padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8)
                 }
             }
             .task { if !loaded { await model.api.loads.begin(api: model.api); await load() } }

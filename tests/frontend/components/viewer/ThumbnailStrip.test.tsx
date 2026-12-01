@@ -40,17 +40,17 @@ describe('ThumbnailStrip', () => {
       />
     )
     const strip = screen.getByRole('region', { name: 'Media thumbnails' })
-    expect(within(strip).getAllByRole('button').length).toBeLessThanOrEqual(14)
+    expect(within(strip).getAllByRole('button').length).toBeLessThanOrEqual(33)
     await waitFor(() => expect(strip.querySelector('img')?.src).toMatch(/^blob:/))
     expect(fetch).toHaveBeenCalledWith('/api/v1/media/100/thumbnail/tiny', expect.anything())
     expect(screen.getByRole('button', { name: 'View media 1' }).getAttribute('aria-current')).toBe(
       'true'
     )
-    fireEvent.scroll(strip, { target: { scrollLeft: 89400 } })
+    fireEvent.scroll(strip, { target: { scrollLeft: 32410 } })
     expect(screen.queryByRole('button', { name: 'View media 1' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'View media 1500' }))
     expect(select).toHaveBeenCalledWith(1499)
-    expect(within(strip).getAllByRole('button').length).toBeLessThanOrEqual(14)
+    expect(within(strip).getAllByRole('button').length).toBeLessThanOrEqual(33)
     view.rerender(
       <ThumbnailStrip
         currentVersion={null}
@@ -62,8 +62,33 @@ describe('ThumbnailStrip', () => {
     expect(
       screen.getByRole('button', { name: 'View media 801' }).getAttribute('aria-current')
     ).toBe('true')
+    const current = screen.getByRole('button', { name: 'View media 801' })
+    const next = screen.getByRole('button', { name: 'View media 802' })
+    expect(current.style.width).toBe('30px')
+    expect(next.style.width).toBe('20px')
+    expect(parseInt(next.style.left) - parseInt(current.style.left) - 30).toBe(2)
+    expect(parseInt(current.style.left) + 15 - strip.scrollLeft).toBe(width / 2)
     view.unmount()
     expect(disconnect).toHaveBeenCalled()
+  })
+
+  it('changes thumbnail geometry at the desktop breakpoint', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    render(
+      <ThumbnailStrip
+        currentVersion={null}
+        mediaIds={[1, 2]}
+        currentIndex={1}
+        onIndexChange={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'View media 1' }).style.width).toBe('30px')
+    expect(screen.getByRole('button', { name: 'View media 2' }).style.width).toBe('44px')
+    expect(screen.getByRole('button', { name: 'View media 2' }).style.left).toBe('32px')
   })
 
   it('recalculates the visible range for viewport resizing and handles an empty group', async () => {
@@ -79,7 +104,7 @@ describe('ThumbnailStrip', () => {
     )
     width = 240
     act(() => resize())
-    expect(screen.getAllByRole('button').length).toBeLessThanOrEqual(9)
+    expect(screen.getAllByRole('button').length).toBeLessThanOrEqual(17)
     expect(screen.getByRole('button', { name: 'View media 1001' })).toBeTruthy()
     view.rerender(
       <ThumbnailStrip

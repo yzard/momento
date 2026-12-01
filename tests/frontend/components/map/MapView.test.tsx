@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => {
@@ -85,6 +85,10 @@ it.each([false, true])('draws a location fix and respects a prior pan (%s)', asy
     )
     expect(centered).toHaveLength(panned ? 0 : 1)
     if (!panned) expect(centered[0]?.[1]).toBeGreaterThanOrEqual(12)
+    fireEvent.click(screen.getByRole('button', { name: 'Locate me' }))
+    expect(get).toHaveBeenCalledTimes(2)
+    act(() => get.mock.calls[1]![1]({ code: 1 }))
+    expect(screen.getByRole('status').textContent).toContain('Location access is turned off.')
   } finally {
     cleanup()
     view.mockRestore()

@@ -1,6 +1,5 @@
 package io.github.yzard.momento.app.designsystem
 
-import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +69,7 @@ fun MomentoPageHeader(
     leadingContent: (@Composable RowScope.() -> Unit)?,
     trailingContent: (@Composable RowScope.() -> Unit)?,
 ) {
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Start,
@@ -85,7 +82,7 @@ fun MomentoPageHeader(
         val titleColumnModifier = if (titleAction != null) {
             Modifier
                 .weight(1f)
-                .height(momentoFloatingControlHeight)
+                .height(MomentoFloatingSize.REGULAR.height)
                 .testTag(titleAction.testTag)
                 .clickable(role = Role.Button, onClick = titleAction.perform)
                 .semantics { contentDescription = titleAction.contentDescription }
@@ -145,26 +142,9 @@ fun MomentoDetailPageHeader(
             titleAction = null,
             modifier = Modifier,
             leadingContent = {
-                IconButton(onClick = onBack, enabled = enabled) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, backContentDescription)
-                }
+                MomentoFloatingIconButton(MomentoFloatingSize.REGULAR, Icons.AutoMirrored.Filled.ArrowBack, backContentDescription, onBack, enabled = enabled)
             },
             trailingContent = null,
-        )
-    }
-}
-
-@Composable
-fun MomentoFloatingDock(
-    modifier: Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    MomentoFloatingSurface(modifier) {
-        Row(
-            modifier = Modifier.fillMaxHeight().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content,
         )
     }
 }
@@ -177,15 +157,8 @@ fun MomentoActionChip(
     onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val colors = momentoFloatingControlColors()
-    val nested = LocalMomentoGlassNesting.current
-    val backdrop = LocalMomentoBackdrop.current
-    val effectiveMode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null, Build.VERSION.SDK_INT)
-    val base = if (nested) {
-        Color.Transparent
-    } else {
-        momentoGlassFill(colors, effectiveMode, MomentoGlassMaterial.CHROME)
-    }
+    val colors = momentoGlassPanelColors()
+    val base = Color.Transparent
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val targetContainer = momentoActionChipContainerColor(base, colors, pressed, enabled)
@@ -196,7 +169,7 @@ fun MomentoActionChip(
     )
     MomentoGlassSurface(
         modifier = modifier
-            .height(momentoFloatingControlHeight)
+            .height(56.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -207,8 +180,8 @@ fun MomentoActionChip(
         shape = CircleShape,
         material = MomentoGlassMaterial.CHROME,
         fillOverride = container,
-        elevated = !nested,
-        backdrop = backdrop,
+        elevated = false,
+        backdrop = null,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -223,24 +196,11 @@ fun MomentoActionChip(
 
 internal fun momentoActionChipContainerColor(
     base: Color,
-    colors: FloatingControlColors,
+    colors: GlassPanelColors,
     pressed: Boolean,
     enabled: Boolean,
 ): Color {
     if (!enabled) return base.copy(alpha = base.alpha * 0.55f)
     if (!pressed) return base
     return colors.selected.compositeOver(base)
-}
-
-@Composable
-fun MomentoFloatingSurface(modifier: Modifier, content: @Composable () -> Unit) {
-    MomentoGlassSurface(
-        modifier = modifier.height(momentoFloatingControlHeight),
-        shape = CircleShape,
-        material = MomentoGlassMaterial.CHROME,
-        fillOverride = null,
-        elevated = true,
-        backdrop = LocalMomentoBackdrop.current,
-        content = content,
-    )
 }

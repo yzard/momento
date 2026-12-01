@@ -11,13 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -65,41 +60,21 @@ fun MomentoSelectionDock(
     clearEnabled: Boolean,
     modifier: Modifier,
 ) {
-    MomentoFloatingDock(modifier) {
+    MomentoFloatingGroup(MomentoFloatingSize.LARGE, modifier) {
         Row(
             modifier = Modifier.padding(start = 10.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(momentoSelectionCountLabel(selectedCount))
+            Text(momentoSelectionCountLabel(selectedCount), style = momentoFloatingLabel.copy(fontFeatureSettings = "tnum"))
             Spacer(Modifier.width(2.dp))
             actions.forEach { action ->
-                MomentoSelectionActionButton(action, Modifier)
+                MomentoFloatingGroupTextSlot(action.label, action.perform, MomentoFloatingSize.LARGE, enabled = action.enabled, icon = action.icon)
             }
-            IconButton(onClick = clearSelection, enabled = clearEnabled) {
-                Icon(Icons.Default.Close, "Clear selection")
-            }
+            MomentoFloatingGroupIconSlot(Icons.Default.Close, "Clear selection", clearSelection, clearEnabled)
         }
     }
 }
-
-@Composable
-fun MomentoSelectionActionButton(action: MomentoSelectionAction, modifier: Modifier) {
-    val colors = momentoFloatingControlColors()
-    TextButton(
-        onClick = action.perform,
-        enabled = action.enabled,
-        modifier = modifier,
-        colors = ButtonDefaults.textButtonColors(
-            contentColor = if (action.destructive) MaterialTheme.colorScheme.error else colors.content,
-        ),
-    ) {
-        Icon(action.icon, contentDescription = null)
-        Spacer(Modifier.width(6.dp))
-        Text(action.label)
-    }
-}
-
 
 class SelectionDockState {
     var content by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)

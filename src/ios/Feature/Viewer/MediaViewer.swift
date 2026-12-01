@@ -32,6 +32,8 @@ struct MediaViewer: View {
     @State private var interaction = 0
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var filmstripEdges = [false, false]
     private var remaining: [Media] { media.filter { !removedIds.contains($0.id) } }
     private var current: Media? { remaining.first { $0.id == selected } }
     private var wide: Bool { size.width > size.height && size.width >= 600 }
@@ -64,7 +66,8 @@ struct MediaViewer: View {
                         MediaPage(item: item, active: item.id == selected, playback: playback, controls: controls, toggleControls: { controls.toggle(); interaction += 1 }).id(MediaAssetRef(item.id,item.assetVersion,.preview)).tag(item.id)
                     }
                 }.tabViewStyle(.page(indexDisplayMode: .never))
-                if busy { ProgressView().padding().glassEffect() }
+                    .scrollEdgeEffectHidden(true, for: [.top, .bottom])
+                if busy { ProgressView().floatingGlassStatus() }
             }
             .frame(minWidth: 0, maxWidth: .infinity)
             .safeAreaBar(edge: .top) { if controls { header } }
@@ -80,6 +83,7 @@ struct MediaViewer: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: selected) { _, _ in interaction += 1; controls = true }
             .task(id: "\(interaction):\(controls):\(details):\(album):\(share):\(busy):\(deleting):\(voiceOver)") {
@@ -117,24 +121,25 @@ struct MediaViewer: View {
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { playback.pause() } }
             .onDisappear { prefetcher.stop();playback.stop();cleanupShare(); Task{await model.api.loads.begin(api:model.api)} }
-        }.preferredColorScheme(.dark)
+        }
     }
 
     private var header: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
+        GlassEffectContainer(spacing: ViewerChrome.controlGap) {
+            HStack(spacing: ViewerChrome.controlGap) {
                 Button("Close", systemImage: "chevron.left") { dismiss() }
-                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .regular))
                     .accessibilityIdentifier("viewerClose")
                 Spacer(minLength: 0)
                 Button { details.toggle() } label: {
                     VStack(spacing: 1) {
-                        Text(place ?? takenDate?.formatted(date: .abbreviated, time: .omitted) ?? "Unknown date")
-                            .font(.subheadline.weight(.semibold))
-                        Text(takenDate?.formatted(date: place == nil ? .omitted : .abbreviated, time: .shortened) ?? current?.dateTaken ?? current?.createdAt ?? "")
-                            .font(.caption)
-                    }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 8)
-                }.buttonStyle(FloatingGlassButtonStyle()).layoutPriority(1)
+                        let heading = ViewerChrome.heading(place: place, date: takenDate)
+                        Text(heading.title).font(.headline)
+                        if !heading.subtitle.isEmpty {
+                            Text(heading.subtitle).font(.footnote).foregroundStyle(FloatingGlass.secondaryForeground)
+                        }
+                    }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 20)
+                }.buttonStyle(FloatingGlassButtonStyle(size: .regular)).layoutPriority(1)
                     .accessibilityIdentifier("viewerDateLocation")
                 Spacer(minLength: 0)
                 Menu {
@@ -144,31 +149,42 @@ struct MediaViewer: View {
                     Button("Save to Photos", systemImage: "square.and.arrow.down") { Task { await export(saveToPhotos: true) } }
                     Button("Move to Trash", systemImage: "trash", role: .destructive) { deleting = true }
                 } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) }
-                    .buttonStyle(FloatingGlassButtonStyle()).disabled(busy)
+                    .buttonStyle(FloatingGlassButtonStyle(size: .regular)).disabled(busy)
                     .accessibilityIdentifier("viewerMore")
             }
-        }.font(.title3).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8)
+        }.font(.title3).foregroundStyle(.white).padding(.horizontal, ViewerChrome.edgeInset).padding(.vertical, 8)
     }
 
     private var footer: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: ViewerChrome.filmstripGap) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 4) {
+                    LazyHStack(spacing: ViewerChrome.thumbGap) {
                         ForEach(remaining) { item in
+                            let compact = horizontalSizeClass == .compact
+                            let thumb = ViewerChrome.thumbnail(compact: compact, selected: selected == item.id)
                             Button { selected = item.id } label: {
                                 RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.tiny),rep: .tiny)
-                                    .frame(width: selected == item.id ? 40 : 28, height: 44)
-                                    .clipShape(.rect(cornerRadius: 4))
-                                    .overlay { RoundedRectangle(cornerRadius: 4).stroke(selected == item.id ? .white : .clear, lineWidth: 1.5) }
-                                    .opacity(selected == item.id ? 1 : 0.7)
+                                    .frame(width: thumb.width, height: thumb.height)
+                                    .clipShape(.rect(cornerRadius: compact ? 3 : 4))
+                                    .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: selected)
                             }.buttonStyle(.plain).id(item.id)
                                 .accessibilityIdentifier("viewerThumbnail.\(item.id)")
                                 .accessibilityLabel("View \(item.originalFilename)")
                                 .accessibilityAddTraits(selected == item.id ? .isSelected : [])
                         }
-                    }.padding(.horizontal, 16).padding(.vertical, 4)
-                }.scrollIndicators(.hidden).accessibilityIdentifier("viewerFilmstrip")
+                    }
+                }.scrollIndicators(.hidden)
+                    .onScrollGeometryChange(for: [Bool].self) { geometry in
+                        [geometry.visibleRect.minX > 0, geometry.visibleRect.maxX < geometry.contentSize.width]
+                    } action: { _, edges in filmstripEdges = edges }
+                    .mask {
+                        HStack(spacing: 0) {
+                            LinearGradient(colors: [filmstripEdges[0] ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: ViewerChrome.filmstripFade)
+                            Color.black
+                            LinearGradient(colors: [.black, filmstripEdges[1] ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: ViewerChrome.filmstripFade)
+                        }
+                    }.accessibilityIdentifier("viewerFilmstrip")
                     .onAppear { proxy.scrollTo(selected, anchor: .center) }
                     .onChange(of: selected) { _, id in
                         if reduceMotion { proxy.scrollTo(id, anchor: .center) }
@@ -178,21 +194,20 @@ struct MediaViewer: View {
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     Button("Share", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }
-                        .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerShare")
+                        .buttonStyle(FloatingGlassButtonStyle(size: .large)).accessibilityIdentifier("viewerShare")
                     Spacer(minLength: 0)
-                    HStack(spacing: 4) {
-                        Button { album = true } label: { Label("Albums", systemImage: "rectangle.stack").frame(width: 44, height: 44) }
-                        Button { details.toggle() } label: { Label("Information", systemImage: "info.circle").frame(width: 44, height: 44) }
-                        Button { Task { await export(saveToPhotos: true) } } label: { Label("Save to Photos", systemImage: "square.and.arrow.down").frame(width: 44, height: 44) }
-                    }.buttonStyle(.plain).padding(.horizontal, 6)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                    HStack(spacing: 0) {
+                        Button { album = true } label: { Label("Albums", systemImage: "rectangle.stack").frame(width: FloatingGlass.height(.large), height: FloatingGlass.height(.large)) }
+                        Button { details.toggle() } label: { Label("Information", systemImage: "info.circle").frame(width: FloatingGlass.height(.large), height: FloatingGlass.height(.large)) }
+                        Button { Task { await export(saveToPhotos: true) } } label: { Label("Save to Photos", systemImage: "square.and.arrow.down").frame(width: FloatingGlass.height(.large), height: FloatingGlass.height(.large)) }
+                    }.floatingGlassGroup(size: .large).font(.title2)
                         .accessibilityIdentifier("viewerActions")
                     Spacer(minLength: 0)
                     Button("Trash", systemImage: "trash") { deleting = true }
-                        .buttonStyle(FloatingGlassButtonStyle()).accessibilityIdentifier("viewerTrash")
+                        .buttonStyle(FloatingGlassButtonStyle(size: .large)).accessibilityIdentifier("viewerTrash")
                 }
             }.labelStyle(.iconOnly).font(.title2).foregroundStyle(.white)
-                .buttonBorderShape(.circle).disabled(busy).padding(.horizontal, 16).padding(.bottom, 8)
+                .buttonBorderShape(.circle).disabled(busy).padding(.horizontal, ViewerChrome.edgeInset).padding(.bottom, 8)
         }
     }
 
@@ -318,7 +333,7 @@ private struct MediaInformation: View {
                 HStack {
                     Text("Information").font(.headline)
                     Spacer()
-                    Button("Done", action: close).buttonStyle(FloatingGlassButtonStyle())
+                    Button("Done", action: close).buttonStyle(.glass)
                 }.padding(16)
                 information
             }.background(Color(uiColor: .systemGroupedBackground))

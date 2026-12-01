@@ -44,10 +44,11 @@ final class LaunchTests: XCTestCase {
         // Also verify Keychain restoration independently of the system's password-save window.
         app.terminate(); app.launch()
         XCTAssertTrue(app.buttons["photo-1.jpg"].waitForExistence(timeout: 10))
-        for button in [app.buttons["Library"], app.buttons["Search"], app.buttons["Day"],
-                       app.buttons["timelineDate"], app.buttons["timelineSelection"]] {
-            XCTAssertEqual(button.frame.height, 44, accuracy: 1, "Floating controls must share the same height")
+        for button in [app.buttons["Library"], app.buttons["Search"], app.buttons["Day"]] {
+            XCTAssertEqual(button.frame.height, 48, accuracy: 1)
         }
+        XCTAssertEqual(app.buttons["timelineDate"].frame.height, 44, accuracy: 1)
+        XCTAssertEqual(app.buttons["timelineSelection"].frame.height, 44, accuracy: 1)
         app.buttons["Select"].tap()
         let firstPhoto = app.buttons["photo-1.jpg"]
         if firstPhoto.isHittable { firstPhoto.tap() }
@@ -126,7 +127,8 @@ final class LaunchTests: XCTestCase {
         let trashFrame = app.buttons["viewerTrash"].frame
         XCTAssertLessThan(app.buttons["viewerThumbnail.1"].frame.maxY, shareFrame.minY,
                           "The filmstrip must sit above the floating action row")
-        XCTAssertEqual(shareFrame.height, 44, accuracy: 1)
+        XCTAssertEqual(shareFrame.height, 48, accuracy: 1)
+        XCTAssertEqual(trashFrame.height, 48, accuracy: 1)
         XCTAssertEqual(trashFrame.midY, shareFrame.midY, accuracy: 1)
         let viewerShot = XCTAttachment(screenshot: app.screenshot())
         viewerShot.name = "Photos-style floating viewer"; viewerShot.lifetime = .keepAlways; add(viewerShot)
@@ -173,7 +175,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2 selected"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Merge"].isEnabled)
         let dock = app.descendants(matching: .any).matching(identifier: "selectionActions").firstMatch
-        XCTAssertEqual(app.buttons["Done"].frame.maxX + 12, dock.frame.maxX, accuracy: 2,
+        XCTAssertEqual(app.buttons["Done"].frame.maxX + 4, dock.frame.maxX, accuracy: 2,
                        "The selection dock must align to the trailing edge")
         let selectionShot = XCTAttachment(screenshot: app.screenshot())
         selectionShot.name = "Faces single-circle selection and inline dock"; selectionShot.lifetime = .keepAlways; add(selectionShot)

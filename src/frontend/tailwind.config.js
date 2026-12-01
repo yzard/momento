@@ -109,6 +109,7 @@ export default {
         sheet: 'var(--ease-sheet)',
       },
       zIndex: {
+        'map-chrome': '1000',
         content: '0',
         sticky: '10',
         chrome: '20',

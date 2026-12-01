@@ -60,11 +60,13 @@ struct LibraryMapView: View {
                 }.annotationTitles(.hidden)
             }
         }
-        .mapControls { MapCompass(); MapScaleView(); MapUserLocationButton() }
+        .mapControls { MapCompass(); MapScaleView() }
         .overlay(alignment:.bottomLeading){
-            VStack {Button("Locate me"){moved=false;locate+=1}.buttonStyle(.glass)
-                if provider.deniedHint {Text("Location access is turned off.").font(.caption)}
-            }.padding()
+            VStack(alignment: .leading, spacing: FloatingGlass.controlGap) {
+                if provider.deniedHint { Text("Location access is turned off.").floatingGlassStatus() }
+                Button("Locate me", systemImage: "location") { moved = false; locate += 1 }
+                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
+            }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8)
         }
         .onChange(of:camera.positionedByUser){_,user in if user{moved=true}}
         .task(id:"\(active)-\(locate)"){

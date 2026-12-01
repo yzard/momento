@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CollectionCover: View {
+    let cornerRadius: CGFloat
     let title: String?
     let subtitle: String?
     let badge: String
@@ -32,7 +33,7 @@ struct CollectionCover: View {
                 }.foregroundStyle(.white).padding(10)
                     .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             }
-            .clipShape(.rect(cornerRadius: InterfaceMetrics.radiusMedium, style: .continuous))
+            .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
     }
     @ViewBuilder private func thumbnail(_ index: Int) -> some View {
         if let progressiveId {
@@ -52,7 +53,7 @@ struct DuplicateMediaCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button(action: open) { CollectionCover(title: nil, subtitle: nil, badge: item.mediaType, aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image") }.buttonStyle(.plain)
+            Button(action: open) { CollectionCover(cornerRadius: InterfaceMetrics.radiusMedium, title: nil, subtitle: nil, badge: item.mediaType, aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image") }.buttonStyle(.plain)
                 .overlay(alignment: .topLeading) {
                     Button { selected.toggle() } label: { SelectionMark(selected: selected).frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityLabel("Select \(item.originalFilename)")

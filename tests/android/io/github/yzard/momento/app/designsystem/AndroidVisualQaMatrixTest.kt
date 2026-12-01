@@ -70,11 +70,11 @@ class AndroidVisualQaMatrixTest {
                 edgeToEdgeContent = false,
             )
             assertTrue(layout.topPadding >= 104)
-            assertTrue(layout.bottomPadding >= 116)
+            assertTrue(layout.bottomPadding >= 92)
             assertTrue(viewport.heightDp > 0)
         }
         for (dark in listOf(false, true)) {
-            val colors = momentoFloatingControlColors(dark)
+            val colors = momentoGlassPanelColors(dark)
             assertTrue(colors.glassContainer.alpha < colors.tintContainer.alpha)
             assertTrue(colors.tintContainer.alpha < colors.container.alpha)
             assertTrue(colors.glassThickContainer.alpha < colors.tintThickContainer.alpha)

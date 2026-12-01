@@ -1,3 +1,4 @@
+import { FloatingButton } from '../ui/FloatingGlass'
 import { useMemo, useState } from 'react'
 import { AlertCircle, Folder, FolderPlus, Plus, X } from 'lucide-react'
 import { mediaApi } from '../../api/media'
@@ -125,18 +126,16 @@ function AlbumCollection({
             headingLevel="h3"
             onActivate={() => onAlbumClick(album)}
             trailingAction={
-              <button
-                type="button"
+              <FloatingButton
+                size="compact"
+                icon={<X />}
                 onClick={(event) => {
                   event.stopPropagation()
                   onDelete(album.id)
                 }}
-                className="scrim-media press flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`Delete ${album.name}`}
                 title="Delete album"
-              >
-                <X className="h-4 w-4" aria-hidden="true" strokeWidth={2} />
-              </button>
+              />
             }
           />
         )

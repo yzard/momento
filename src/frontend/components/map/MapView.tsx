@@ -17,8 +17,8 @@ import 'leaflet/dist/leaflet.css'
 import MapClusterMarkers from './MapClusterMarkers'
 import { useMapClusters, type MapCluster } from '../../hooks/useMapClusters'
 import { normalizeMapBounds, type BoundingBox } from '../../api/map'
-import GlassSurface from '../ui/GlassSurface'
-import { Loader2 } from 'lucide-react'
+import { FloatingButton, FloatingStatus } from '../ui/FloatingGlass'
+import { LocateFixed, Loader2 } from 'lucide-react'
 
 const VIEWPORT_STORAGE_KEY = 'map_viewport'
 const OPENSTREETMAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -230,31 +230,24 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
         />
         <MapClusterMarkers clusters={clusters} onClusterClick={handleClusterClick} />
       </MapContainer>
-      <div className="absolute bottom-5 left-3 z-[1000]">
-        <button
-          className="rounded bg-card p-2"
+      <div className="absolute bottom-[max(16px,env(safe-area-inset-bottom))] left-[calc(16px+env(safe-area-inset-left))] z-map-chrome flex flex-col-reverse items-start gap-2">
+        <FloatingButton
+          size="large"
+          aria-label="Locate me"
+          icon={<LocateFixed />}
           onClick={() => {
             moved.current = false
             location.locate()
           }}
-        >
-          Locate me
-        </button>
-        {location.denied && (
-          <p role="status" className="bg-card p-1">
-            Location access is turned off.
-          </p>
-        )}
+        />
+        {location.denied && <FloatingStatus>Location access is turned off.</FloatingStatus>}
       </div>
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 z-chrome flex items-center justify-center">
-          <GlassSurface
-            material="chrome"
-            className="flex items-center gap-3 rounded-full px-4 py-2.5 shadow-float"
-          >
-            <Loader2 className="h-4 w-4 animate-spin glass-foreground" aria-hidden="true" />
-            <p className="text-callout font-medium glass-foreground">Loading map data...</p>
-          </GlassSurface>
+          <FloatingStatus>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <p className="text-callout font-semibold">Loading map data...</p>
+          </FloatingStatus>
         </div>
       )}
     </div>

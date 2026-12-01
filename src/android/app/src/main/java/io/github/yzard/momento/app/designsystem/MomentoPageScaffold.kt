@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,7 +48,7 @@ fun momentoPageLayout(
             else -> 28
         }
     }
-    val bottomControlClearance = if (hasBottomControls) 92 else 20
+    val bottomControlClearance = if (hasBottomControls) (MomentoFloatingSize.LARGE.height + momentoFloatingInset + momentoFloatingControlGap).value.toInt() else 20
     return MomentoPageLayout(
         horizontalPadding = horizontalPadding,
         topPadding = statusBarInsetDp + 80,
@@ -79,7 +77,6 @@ fun MomentoPageScaffold(
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backdrop = rememberMomentoBackdrop()
-    val edgeScrimColor = MaterialTheme.colorScheme.background.copy(alpha = momentoEdgeScrimAlpha)
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -92,15 +89,8 @@ fun MomentoPageScaffold(
                     start = adaptivePageHorizontalPadding(edgeToEdgeContent),
                     top = statusBarPadding + 80.dp,
                     end = adaptivePageHorizontalPadding(edgeToEdgeContent),
-                    bottom = navigationBarPadding + if (reserveBottomControls || bottomContent != null) 92.dp else 20.dp,
+                    bottom = navigationBarPadding + if (reserveBottomControls || bottomContent != null) MomentoFloatingSize.LARGE.height + momentoFloatingInset + momentoFloatingControlGap else 20.dp,
                 ),
-            )
-        }
-        if (reserveBottomControls || bottomContent != null) {
-            MomentoBottomScrim(
-                height = navigationBarPadding + 92.dp,
-                color = edgeScrimColor,
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
         CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
@@ -112,12 +102,7 @@ fun MomentoPageScaffold(
                     modifier = Modifier,
                     leadingContent = onBack?.let { backAction ->
                         {
-                            IconButton(onClick = backAction) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = requireNotNull(backContentDescription),
-                                )
-                            }
+                            MomentoFloatingIconButton(MomentoFloatingSize.REGULAR, Icons.AutoMirrored.Filled.ArrowBack, requireNotNull(backContentDescription), backAction)
                         }
                     },
                     trailingContent = trailingContent,

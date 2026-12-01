@@ -3,12 +3,11 @@
 Web, iOS and Android use neutral black, white and gray interface colors. Light mode
 uses a white canvas and dark text; dark mode uses a black canvas and light text.
 Destructive actions and meaningful status indicators retain their semantic colors.
-Selection marks use one circle with a white check. Android floating surfaces have
-shared raised elevation, a contrasting gray/white fill and a visible edge.
-The shared dark floating fill is deep charcoal (`#1C1C1E`) throughout Android.
-Timeline date, Select, menu, period and search controls share a 56 dp height,
-including the expanded search field. Viewer date and album/information controls
-use the same capsule surface, border, fill and elevation as the circular controls.
+Selection marks use one circle with a white check.
+Floating controls use dark glass (#292929 at 80% opacity with blur) and white content in both themes.
+Regular, large, and compact controls measure 44, 48, and 36 px or pt. Android uses 48, 52, and 40 dp.
+The viewer uses a black canvas. Its filmstrip floats directly over the media.
+Mobile media grids use square tiles. See [the viewer chrome design](viewer_chrome_design.md).
 iOS retains the native glass material and adaptive black/white accent.
 Filled iOS glass buttons use `ProminentGlassButtonStyle`: `InterfaceOnAccent` is
 white over the light theme's black accent and black over the dark theme's white
@@ -38,14 +37,7 @@ items have no redundant count badge.
 Full design tokens and platform specs live in [apple_glass_design.md](apple_glass_design.md).
 Two deliberate deviations apply relative to the original baseline above:
 
-- **Android floating fill alpha**: `MomentoGlassSurface` uses three render modes (`BLUR`,
-  `TINT`, `SOLID`) across chrome and thick materials while retaining the monochrome hue
-  (white / `#1C1C1E`), 1 dp outline, 56 dp control height, and elevation: `BLUR` pairs
-  `glassContainer` (`0.72`/`0.70`) or `glassThickContainer` (`0.86`/`0.84`) with a
-  1.8×-saturated backdrop blur (24 dp chrome / 40 dp thick); `TINT` uses visibly
-  translucent `tintContainer` (`0.80`/`0.78`) or `tintThickContainer` (`0.90`/`0.88`)
-  with edge scrims on photo pages; `SOLID` restores the near-opaque `container`
-  (`0.98`/`0.97`).
+- Android panels retain their themed fills, outlines, and blur, tint, and solid material modes. Floating controls have no outline or elevation.
 - **Web tile grid gap and radius**: media grids use a tighter 2 px (mobile) / 4 px
   (desktop) gap and 6 px tile radius (`--radius-tile`) so floating glass chrome reads
   cleanly over imagery.

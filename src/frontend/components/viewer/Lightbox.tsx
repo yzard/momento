@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Download, Info, Loader2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Info, Loader2 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 
 import { mediaApi } from '../../api/media'
@@ -17,7 +17,7 @@ import type { Media } from '../../api/types'
 import { useMediaStreamURL } from '../../hooks/useMediaStreamURL'
 import { cn } from '../../lib/utils'
 import Button from '../ui/Button'
-import GlassSurface from '../ui/GlassSurface'
+import { FloatingButton, FloatingSurface } from '../ui/FloatingGlass'
 import { MediaDetails } from './MediaDetails'
 import { useProgressiveImage } from '../../hooks/useProgressiveImage'
 import { scheduler } from '../../lib/mediaLoading/loadScheduler'
@@ -38,15 +38,18 @@ interface LightboxProps {
 const ZOOM_SCALE = 2
 const CHROME_AUTO_HIDE_MS = 3000
 
-function formatViewerDate(dateTaken: string | null): string | null {
-  if (!dateTaken) return null
-  const date = new Date(dateTaken)
-  if (Number.isNaN(date.getTime())) return null
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+function viewerTitle(media: Media | undefined) {
+  const place = [media?.locationCity, media?.locationState, media?.locationCountry]
+    .find((value) => value?.trim())
+    ?.trim()
+  const stamp = media?.dateTaken || media?.createdAt
+  const date = stamp ? new Date(stamp) : null
+  const valid = date && Number.isFinite(date.getTime())
+  const day = valid
+    ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : 'Unknown date'
+  const time = valid ? date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''
+  return { title: place || day, subtitle: place ? [day, time].filter(Boolean).join('  ') : time }
 }
 
 function DownloadOriginal({ media }: { media: Media }) {
@@ -446,32 +449,28 @@ function LightboxNavigation({
   return (
     <>
       {currentIndex > 0 && (
-        <Button
-          variant="glass"
-          size="icon"
+        <FloatingButton
+          size="regular"
+          icon={<ChevronLeft />}
           aria-label="Previous media"
           onClick={onPrevious}
           className={cn(
-            'absolute left-4 top-1/2 z-viewer-chrome -translate-y-1/2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+            'absolute left-[calc(var(--viewer-edge-inset)+env(safe-area-inset-left))] top-1/2 z-viewer-chrome -translate-y-1/2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
             visibilityClass
           )}
-        >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-        </Button>
+        />
       )}
       {currentIndex < mediaCount - 1 && (
-        <Button
-          variant="glass"
-          size="icon"
+        <FloatingButton
+          size="regular"
+          icon={<ChevronRight />}
           aria-label="Next media"
           onClick={onNext}
           className={cn(
-            'absolute right-4 top-1/2 z-viewer-chrome -translate-y-1/2 shadow-float transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+            'absolute right-[calc(var(--viewer-edge-inset)+env(safe-area-inset-right))] top-1/2 z-viewer-chrome -translate-y-1/2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
             visibilityClass
           )}
-        >
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
-        </Button>
+        />
       )}
     </>
   )
@@ -543,13 +542,13 @@ export default function Lightbox({
     return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [goToNext, goToPrevious, handleClose, mediaState.currentMedia?.mediaType, revealChrome])
 
-  const viewerDate = formatViewerDate(mediaState.currentMedia?.dateTaken ?? null)
+  const { title, subtitle } = viewerTitle(mediaState.currentMedia)
   const chromeVisibilityClass = chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
 
   const content = (
     <div
       data-media-viewer
-      className="absolute inset-0 z-viewer flex bg-background"
+      className="absolute inset-0 z-viewer dark flex bg-[hsl(var(--viewer-canvas))] text-foreground [color-scheme:dark]"
       onPointerMove={revealChrome}
       onFocusCapture={(event) => {
         if (
@@ -570,53 +569,47 @@ export default function Lightbox({
         }
       }}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-4">
-          <GlassSurface
-            as="header"
-            material="header"
-            className={cn(
-              'absolute inset-x-0 top-0 z-viewer-chrome flex items-start justify-between gap-4 p-4 pb-8 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
-              chromeVisibilityClass
-            )}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <header
+          className={cn(
+            'pointer-events-none absolute inset-x-0 top-[max(16px,env(safe-area-inset-top))] z-viewer-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pl-[calc(var(--viewer-edge-inset)+env(safe-area-inset-left))] pr-[calc(var(--viewer-edge-inset)+env(safe-area-inset-right))] transition-opacity duration-quick motion-reduce:transition-none',
+            chromeVisibilityClass
+          )}
+        >
+          <FloatingButton
+            size="regular"
+            icon={<ChevronLeft />}
+            aria-label="Close viewer"
+            onClick={handleClose}
+            className={chromeVisible ? 'pointer-events-auto' : ''}
+          />
+          <FloatingSurface
+            size="regular"
+            shape="capsule"
+            className="flex min-w-0 max-w-full flex-col justify-center justify-self-center px-5 text-center"
           >
-            <div className="min-w-0">
-              {mediaState.currentMedia && (
-                <>
-                  <p className="truncate text-headline glass-foreground">
-                    {viewerDate ?? mediaState.currentMedia.originalFilename}
-                  </p>
-                  {viewerDate && (
-                    <p className="truncate text-footnote glass-secondary">
-                      {mediaState.currentMedia.originalFilename}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                variant="glass"
-                size="icon"
-                aria-label="Toggle details"
-                aria-pressed={showDetails}
-                onClick={() => setShowDetails((current) => !current)}
-                className="shadow-float"
-              >
-                <Info className="h-5 w-5" aria-hidden="true" />
-              </Button>
-              <Button
-                variant="glass"
-                size="icon"
-                aria-label="Close viewer"
-                onClick={handleClose}
-                className="shadow-float"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </Button>
-            </div>
-          </GlassSurface>
-
+            <p className="truncate text-headline">{title}</p>
+            {subtitle && (
+              <p className="truncate whitespace-pre text-footnote font-normal opacity-[var(--floating-secondary-foreground-alpha)]">
+                {subtitle}
+              </p>
+            )}
+          </FloatingSurface>
+          <FloatingButton
+            size="regular"
+            icon={<Info />}
+            aria-label="Toggle details"
+            aria-pressed={showDetails}
+            onClick={() => setShowDetails((current) => !current)}
+            className={chromeVisible ? 'pointer-events-auto' : ''}
+          />
+        </header>
+        <div
+          className={cn(
+            'relative flex min-h-0 min-w-0 flex-1 items-center justify-center',
+            isVideo && 'viewer-stage-video'
+          )}
+        >
           <LightboxNavigation
             currentIndex={mediaState.safeIndex}
             mediaCount={mediaIds.length}
@@ -655,7 +648,7 @@ export default function Lightbox({
         />
       </div>
       {showDetails && (
-        <aside className="hairline-l h-full w-[320px] shrink-0 overflow-y-auto bg-card p-6">
+        <aside className="hairline-l h-full w-[min(320px,50%)] shrink-0 overflow-y-auto bg-card p-6">
           {mediaState.currentMedia && (
             <>
               <DownloadOriginal key={mediaState.currentMedia.id} media={mediaState.currentMedia} />

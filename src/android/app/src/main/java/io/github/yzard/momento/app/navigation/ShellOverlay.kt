@@ -1,7 +1,18 @@
 package io.github.yzard.momento.app.navigation
 
+import io.github.yzard.momento.app.designsystem.MomentoFloatingIconButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGlassSurface
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroup
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroupTextSlot
+import io.github.yzard.momento.app.designsystem.momentoFloatingGlassColors
+import io.github.yzard.momento.app.designsystem.momentoFloatingEdgeInset
+import io.github.yzard.momento.app.designsystem.momentoFloatingInset
+import io.github.yzard.momento.app.designsystem.momentoFloatingControlGap
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Search
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,9 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,22 +45,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
-import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
-import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.feature.timeline.TimelinePeriod
 import io.github.yzard.momento.feature.timeline.normalizedTimelineSearchQuery
 
@@ -75,7 +77,9 @@ internal fun ShellOverlay(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val floatingColors = momentoFloatingControlColors()
+    val floatingColors = momentoFloatingGlassColors
+
+    val sideClearance = momentoFloatingEdgeInset + MomentoFloatingSize.LARGE.height + momentoFloatingControlGap
 
     fun hideKeyboard() {
         editing = false
@@ -111,14 +115,16 @@ internal fun ShellOverlay(
             Box(Modifier.fillMaxSize().testTag("dismiss-search-keyboard").clickable { dismissEditing() })
         }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-            MomentoFloatingButton(
-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("timeline-menu-button"),
+            MomentoFloatingIconButton(
+                size = MomentoFloatingSize.LARGE,
+                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = momentoFloatingEdgeInset, vertical = momentoFloatingInset).testTag("timeline-menu-button"),
+                icon = Icons.Outlined.Menu, contentDescription = "Open navigation menu",
                 onClick = { dismissEditing(); openMenu() },
-            ) { Icon(Icons.Default.Menu, "Open navigation menu") }
+            )
 
             if (selection != null) {
                 androidx.compose.foundation.layout.Row(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 80.dp, end = 12.dp, bottom = 12.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = sideClearance, end = momentoFloatingEdgeInset, bottom = momentoFloatingInset),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
                 ) {
@@ -129,13 +135,13 @@ internal fun ShellOverlay(
                 TimelinePeriodDock(
                     selected = timelinePeriod,
                     select = selectTimelinePeriod,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = momentoFloatingInset),
                 )
             }
             if (timeline && (activeSearch || editing)) {
-                MomentoFloatingSurface(
+                MomentoFloatingGlassSurface(MomentoFloatingSize.LARGE,
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth().padding(start = 80.dp, end = 80.dp, bottom = 12.dp)
+                        .fillMaxWidth().padding(start = sideClearance, end = sideClearance, bottom = momentoFloatingInset)
                         .testTag("timeline-search-bar"),
                 ) {
                     Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
@@ -161,8 +167,11 @@ internal fun ShellOverlay(
                 }
             }
             if (timeline) {
-                MomentoFloatingButton(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("timeline-search-button"),
+                MomentoFloatingIconButton(
+                    size = MomentoFloatingSize.LARGE,
+                    icon = if (activeSearch) Icons.Outlined.Close else Icons.Outlined.Search,
+                    contentDescription = if (activeSearch) "Clear search" else if (editing) "Search" else "Open search",
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = momentoFloatingEdgeInset, vertical = momentoFloatingInset).testTag("timeline-search-button"),
                     onClick = {
                         when {
                             activeSearch -> clearSearch()
@@ -170,10 +179,7 @@ internal fun ShellOverlay(
                             else -> editing = true
                         }
                     },
-                ) {
-                    if (activeSearch) Icon(Icons.Default.Close, "Clear search")
-                    else Icon(Icons.Default.Search, if (editing) "Search" else "Open search")
-                }
+                )
             }
         }
     }
@@ -181,15 +187,9 @@ internal fun ShellOverlay(
 
 @Composable
 private fun TimelinePeriodDock(selected: TimelinePeriod, select: (TimelinePeriod) -> Unit, modifier: Modifier) {
-    val colors = momentoFloatingControlColors()
-    MomentoFloatingDock(modifier = modifier.selectableGroup().testTag("timeline-period-dock")) {
+    MomentoFloatingGroup(MomentoFloatingSize.LARGE, modifier.selectableGroup().testTag("timeline-period-dock")) {
         TimelinePeriod.entries.forEach { period ->
-            Box(
-                modifier = Modifier.size(48.dp)
-                    .background(if (selected == period) colors.selected else Color.Transparent, CircleShape)
-                    .selectable(selected = selected == period, onClick = { select(period) }, role = Role.RadioButton),
-                contentAlignment = Alignment.Center,
-            ) { Text(period.label, style = MaterialTheme.typography.labelMedium, color = colors.content) }
+            MomentoFloatingGroupTextSlot(period.label, { select(period) }, MomentoFloatingSize.LARGE, selected = selected == period)
         }
     }
 }

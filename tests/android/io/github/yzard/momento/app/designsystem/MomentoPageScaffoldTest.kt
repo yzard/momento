@@ -8,7 +8,7 @@ class MomentoPageScaffoldTest {
     @Test
     fun compactPageIncludesInsetsAndBottomControls() {
         assertEquals(
-            MomentoPageLayout(horizontalPadding = 12, topPadding = 104, bottomPadding = 116),
+            MomentoPageLayout(horizontalPadding = 12, topPadding = 104, bottomPadding = 92),
             momentoPageLayout(
                 widthDp = 390,
                 statusBarInsetDp = 24,
@@ -36,7 +36,7 @@ class MomentoPageScaffoldTest {
     @Test
     fun edgeToEdgePageRemovesHorizontalPaddingAtEveryWidth() {
         assertEquals(
-            MomentoPageLayout(horizontalPadding = 0, topPadding = 104, bottomPadding = 116),
+            MomentoPageLayout(horizontalPadding = 0, topPadding = 104, bottomPadding = 92),
             momentoPageLayout(
                 widthDp = 1_024,
                 statusBarInsetDp = 24,

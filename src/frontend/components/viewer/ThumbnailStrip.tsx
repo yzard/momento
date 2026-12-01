@@ -2,9 +2,8 @@ import { useScheduledAsset } from '../../hooks/useScheduledAsset'
 import { useEffect, useRef, useState } from 'react'
 import { mediaApi } from '../../api/media'
 import { cn } from '../../lib/utils'
-import GlassSurface from '../ui/GlassSurface'
 
-const ITEM_WIDTH = 60
+const GAP = 2
 const OVERSCAN = 2
 
 interface ThumbnailStripProps {
@@ -27,7 +26,6 @@ function StripImage({ id, version }: { id: number; version?: string | null }) {
     <img
       src={url}
       alt=""
-
       decoding="async"
       draggable={false}
       className="h-full w-full object-cover"
@@ -46,6 +44,21 @@ export function ThumbnailStrip({
   const viewport = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [left, setLeft] = useState(0)
+  const [regular, setRegular] = useState(
+    () => window.matchMedia?.('(min-width: 768px)').matches ?? false
+  )
+  const thumb = regular ? 30 : 20
+  const height = regular ? 44 : 30
+  const stride = thumb + GAP
+  const extra = height - thumb
+  const total = Math.max(0, mediaIds.length * stride + extra - GAP)
+  useEffect(() => {
+    const query = window.matchMedia?.('(min-width: 768px)')
+    if (!query) return
+    const update = () => setRegular(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
   useEffect(() => {
     const element = viewport.current
     if (!element) return
@@ -60,29 +73,28 @@ export function ThumbnailStrip({
     if (!element) return
     const target = Math.max(
       0,
-      Math.min(
-        currentIndex * ITEM_WIDTH - (width - ITEM_WIDTH) / 2,
-        mediaIds.length * ITEM_WIDTH - width
-      )
+      Math.min(currentIndex * stride - (width - height) / 2, total - width)
     )
     element.scrollLeft = target
     setLeft(target)
-  }, [currentIndex, width, mediaIds.length])
-  const start = Math.max(0, Math.floor(left / ITEM_WIDTH) - OVERSCAN)
-  const end = Math.min(mediaIds.length, Math.ceil((left + width) / ITEM_WIDTH) + OVERSCAN)
+  }, [currentIndex, width, stride, height, total])
+  const start = Math.max(0, Math.floor((left - extra) / stride) - OVERSCAN)
+  const end = Math.min(mediaIds.length, Math.ceil((left + width) / stride) + OVERSCAN)
   return (
-    <GlassSurface
+    <div
       ref={viewport}
-      material="chrome"
+      style={{
+        maskImage: `linear-gradient(to right, ${left > 0 ? 'transparent, black 24px' : 'black'}, ${left + width < total ? 'black calc(100% - 24px), transparent' : 'black'})`,
+      }}
       role="region"
       aria-label="Media thumbnails"
       className={cn(
-        'hairline-t shrink-0 overflow-x-auto overscroll-x-contain py-2 transition-opacity duration-quick ease-standard motion-reduce:transition-none',
+        'absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] bottom-[max(16px,env(safe-area-inset-bottom))] overflow-x-auto overscroll-x-contain [scrollbar-width:none] transition-opacity duration-quick ease-standard motion-reduce:transition-none',
         className
       )}
       onScroll={(event) => setLeft(event.currentTarget.scrollLeft)}
     >
-      <div className="relative h-14" style={{ width: mediaIds.length * ITEM_WIDTH }}>
+      <div className="relative mx-auto" style={{ width: total, height }}>
         {mediaIds.slice(start, end).map((id, offset) => {
           const index = start + offset
           return (
@@ -92,8 +104,13 @@ export function ThumbnailStrip({
               aria-label={`View media ${index + 1}`}
               aria-current={index === currentIndex ? 'true' : undefined}
               onClick={() => onIndexChange(index)}
-              className={`absolute top-0 h-14 w-14 cursor-pointer overflow-hidden rounded-tile border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${index === currentIndex ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'}`}
-              style={{ left: index * ITEM_WIDTH + 2 }}
+              className="absolute top-0 cursor-pointer overflow-hidden transition-[left,width] duration-quick ease-standard focus-visible:outline-white motion-reduce:transition-none"
+              style={{
+                left: index * stride + (index > currentIndex ? extra : 0),
+                width: index === currentIndex ? height : thumb,
+                height,
+                borderRadius: regular ? 4 : 3,
+              }}
             >
               {(index !== currentIndex ||
                 currentVersion !== undefined ||
@@ -111,6 +128,6 @@ export function ThumbnailStrip({
           )
         })}
       </div>
-    </GlassSurface>
+    </div>
   )
 }

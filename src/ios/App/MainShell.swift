@@ -87,12 +87,12 @@ struct MainShell: View {
                                         GlassEffectContainer(spacing: 8) {
                                             HStack(spacing: 8) {
                                                 Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
-                                                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle())
+                                                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
                                                 if let content = actions[destination] {
                                                     TrailingSelectionActions { content }
                                                 } else { Spacer() }
                                             }
-                                        }.padding(12).frame(maxHeight: .infinity, alignment: .bottom)
+                                        }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .bottom)
                                     }
                                 }
                         }

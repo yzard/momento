@@ -14,15 +14,12 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -33,10 +30,9 @@ import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoSelectionMark
 import io.github.yzard.momento.app.designsystem.momentoGridGap
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
-import io.github.yzard.momento.app.designsystem.momentoTileRadius
+import androidx.compose.ui.graphics.RectangleShape
 import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
 import io.github.yzard.momento.core.model.Media
-import io.github.yzard.momento.core.ui.MomentoAsyncImage
 import java.util.Locale
 
 @Composable
@@ -130,26 +126,13 @@ fun SelectableMediaThumbnail(
     selecting: Boolean,
     modifier: Modifier,
 ) {
-    val tileShape = RoundedCornerShape(momentoTileRadius)
     Box(
         modifier
-            .clip(tileShape)
             .semantics {
                 stateDescription = if (selected) "Selected" else "Not selected"
             },
     ) {
-        val innerModifier = if (selected) {
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 0.94f
-                    scaleY = 0.94f
-                }
-                .clip(tileShape)
-                .border(2.dp, MaterialTheme.colorScheme.onBackground, tileShape)
-        } else {
-            Modifier.fillMaxSize()
-        }
+        val innerModifier = Modifier.fillMaxSize().mediaTileFrame(selected, MaterialTheme.colorScheme.onBackground)
         MediaThumbnail(media, repository, trashed, tiny, innerModifier)
         if (media.mediaType == "video") {
             val seconds = (media.durationSeconds ?: 0.0).toLong().coerceAtLeast(0L)
@@ -182,3 +165,7 @@ fun toggleMediaSelection(selectedIds: Set<Long>, mediaId: Long): Set<Long> =
 private val MINIMUM_MEDIA_CELL_SIZE = 112.dp
 private const val MEDIA_GRID_HEADER_KEY = "media-grid-header"
 private const val MEDIA_GRID_FOOTER_KEY = "media-grid-footer"
+
+internal fun Modifier.mediaTileFrame(selected: Boolean, borderColor: Color): Modifier =
+    if (selected) graphicsLayer { scaleX = 0.94f; scaleY = 0.94f }.border(2.dp, borderColor, RectangleShape)
+    else this

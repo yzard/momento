@@ -96,14 +96,17 @@ class MomentoGlassInstrumentedTest {
                     LocalMomentoGlassState provides MomentoGlassState(mode, crossWindowBlur = false),
                     LocalMomentoBackdrop provides backdrop,
                 ) {
-                    Box(Modifier.size(240.dp, 140.dp).testTag("header-sample")) {
+                    // Supply opaque stripe pixels above the sample for the blur kernel.
+                    Box(Modifier.size(240.dp, 236.dp), contentAlignment = Alignment.Center) {
                         StripedBackdrop(
                             stripeCount = 30,
                             modifier = Modifier.fillMaxSize().momentoBackdropSource(backdrop),
                         )
-                        MomentoGlassBar(Modifier.fillMaxSize()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-                                Box(Modifier.size(12.dp).background(Color.Green))
+                        Box(Modifier.size(240.dp, 140.dp).testTag("header-sample")) {
+                            MomentoGlassBar(Modifier.fillMaxSize()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                                    Box(Modifier.size(12.dp).background(Color.Green))
+                                }
                             }
                         }
                     }
@@ -202,7 +205,7 @@ class MomentoGlassInstrumentedTest {
         rule.waitForIdle()
         val blurStats = measureInnerRegion(rule.onNodeWithTag("glass-sample").captureToImage())
 
-        val lightColors = momentoFloatingControlColors(darkTheme = false)
+        val lightColors = momentoGlassPanelColors(darkTheme = false)
         val tintOverBlack = luminance(lightColors.tintContainer.compositeOver(Color.Black))
         val tintOverWhite = luminance(lightColors.tintContainer.compositeOver(Color.White))
 
@@ -258,7 +261,7 @@ class MomentoGlassInstrumentedTest {
             }
         }
 
-        val lightColors = momentoFloatingControlColors(darkTheme = false)
+        val lightColors = momentoGlassPanelColors(darkTheme = false)
         val tintOverWhite = luminance(lightColors.tintContainer.compositeOver(Color.White))
         val blurOverWhite = luminance(lightColors.glassContainer.compositeOver(Color.White))
 

@@ -48,7 +48,7 @@ class SelectionDockInstrumentedTest {
         val count = rule.onNodeWithText("1 selected").fetchSemanticsNode().boundsInRoot
         val actions = rule.onNodeWithTag("shell-selection-actions").fetchSemanticsNode().boundsInRoot
         val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
-        val inset = with(rule.density) { 12.dp.toPx() }
+        val inset = with(rule.density) { 16.dp.toPx() }
         assertTrue(abs(actions.right - (root.right - inset)) < 3)
         assertTrue(count.left >= menu.right)
         assertTrue(abs(count.center.y - menu.center.y) < 3)

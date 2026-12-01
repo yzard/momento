@@ -1,5 +1,6 @@
 package io.github.yzard.momento.feature.map
 
+import io.github.yzard.momento.app.designsystem.momentoFloatingEdgeInset
 import io.github.yzard.momento.core.cache.CacheSubject
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.core.cache.MediaRep
@@ -16,7 +17,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -445,7 +445,7 @@ fun NativeMapScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = contentPadding.calculateBottomPadding()),
+                    .padding(end = momentoFloatingEdgeInset, bottom = contentPadding.calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CurrentLocation(mapView,moved)
