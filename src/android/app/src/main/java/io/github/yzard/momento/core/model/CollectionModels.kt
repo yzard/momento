@@ -39,7 +39,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class MapClustersRequest(val bounds: BoundingBox, val zoom: Int)
 @Serializable data class MapMediaRequest(val bounds: BoundingBox, val geohashPrefixes: List<String>)
 @Serializable data class MapCluster(val id: String, val lat: Double, val lng: Double, val count: Long, val representativeId: Long,val representativeAssetVersion: String? = null)
-@Serializable data class MapClustersResponse(val clusters: List<MapCluster>, val totalCount: Long)
+@Serializable data class MapClustersResponse(val clusters: List<MapCluster>, val totalCount: Long, val mapVersion: String? = null)
+@Serializable data class MapVersionResponse(val mapVersion: String)
 @Serializable data class MapMediaResponse(val items: List<Media>)
 
 @Serializable data class FaceDetection(val faceId: Long, val mediaId: Long, val inputSequence: Long, val x: Double, val y: Double, val width: Double, val height: Double)

@@ -13,6 +13,9 @@ const MAX_INDEX_BYTES: usize = 32 * 1024 * 1024;
 const MAX_INDEX_ENTRIES: usize = 16;
 const MAX_RESPONSE_ROWS: usize = 4096;
 
+/// Bump when the precision mapping or cluster SQL changes.
+pub const MAP_CLUSTER_ALGORITHM: &str = "1";
+
 /// Add two spatial bits per zoom step: at most four children per stable cell.
 pub fn cluster_precision_bits_for_zoom(zoom: u8) -> usize {
     (10 + usize::from(zoom.saturating_sub(5)) * 2).min(40)
@@ -72,13 +75,94 @@ pub struct IndexedConnection {
     connection: Connection,
     revision: Option<(i64, i64)>,
     indexes: VecDeque<ClusterIndex>,
+    versions: VecDeque<(i64, String)>,
+}
+
+fn snapshot_version(
+    transaction: &Connection,
+    user_id: i64,
+    revision_cache: &mut Option<(i64, i64)>,
+    indexes: &mut VecDeque<ClusterIndex>,
+    versions: &mut VecDeque<(i64, String)>,
+) -> rusqlite::Result<String> {
+    use sha2::{Digest, Sha256};
+    // Acquire one read snapshot for both invalidation and a possible index rebuild.
+    let version =
+        transaction.pragma_query_value(None, "data_version", |row| row.get::<_, i64>(0))?;
+    let revision = (
+        version,
+        transaction.query_row(crate::database::queries::map::TOTAL_CHANGES, [], |row| {
+            row.get::<_, i64>(0)
+        })?,
+    );
+    if *revision_cache != Some(revision) {
+        indexes.clear();
+        versions.clear();
+        *revision_cache = Some(revision);
+    }
+
+    let version = if let Some(i) = versions.iter().position(|(id, _)| *id == user_id) {
+        versions.remove(i).unwrap().1
+    } else {
+        let mut hash = Sha256::new();
+        hash.update(format!("momento-map\n{MAP_CLUSTER_ALGORITHM}\n"));
+        let mut statement =
+            transaction.prepare(crate::database::queries::map::SELECT_MAP_VERSION_ROWS)?;
+        let mut rows = statement.query([user_id])?;
+        while let Some(row) = rows.next()? {
+            for i in 0..7 {
+                use rusqlite::types::ValueRef::*;
+                let number;
+                let bytes = match row.get_ref(i)? {
+                    Null => {
+                        hash.update(u64::MAX.to_be_bytes());
+                        continue;
+                    }
+                    Integer(n) => {
+                        number = n.to_be_bytes();
+                        &number[..]
+                    }
+                    Real(n) => {
+                        number = n.to_bits().to_be_bytes();
+                        &number[..]
+                    }
+                    Text(b) | Blob(b) => b,
+                };
+                hash.update((bytes.len() as u64).to_be_bytes());
+                hash.update(bytes);
+            }
+        }
+        format!(
+            "m1-{:032x}",
+            u128::from_be_bytes(hash.finalize()[..16].try_into().unwrap())
+        )
+    };
+    if versions.len() >= 16 {
+        versions.pop_front();
+    }
+    versions.push_back((user_id, version.clone()));
+    Ok(version)
 }
 
 impl IndexedConnection {
+    pub(crate) fn load_map_version(&mut self, user_id: i64) -> rusqlite::Result<String> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let version = snapshot_version(
+            &transaction,
+            user_id,
+            &mut self.revision,
+            &mut self.indexes,
+            &mut self.versions,
+        )?;
+        transaction.commit()?;
+        Ok(version)
+    }
+
     pub(crate) fn new(connection: Connection) -> Self {
         Self {
             connection,
             revision: None,
+            versions: VecDeque::new(),
             indexes: VecDeque::new(),
         }
     }
@@ -88,19 +172,13 @@ impl IndexedConnection {
         request: MapClustersQuery,
     ) -> rusqlite::Result<MapClustersResponse> {
         let transaction = self.connection.unchecked_transaction()?;
-        // Acquire one read snapshot for both invalidation and a possible index rebuild.
-        let version =
-            transaction.pragma_query_value(None, "data_version", |row| row.get::<_, i64>(0))?;
-        let revision = (
-            version,
-            transaction.query_row(crate::database::queries::map::TOTAL_CHANGES, [], |row| {
-                row.get::<_, i64>(0)
-            })?,
-        );
-        if self.revision != Some(revision) {
-            self.indexes.clear();
-            self.revision = Some(revision);
-        }
+        let map_version = snapshot_version(
+            &transaction,
+            request.user_id,
+            &mut self.revision,
+            &mut self.indexes,
+            &mut self.versions,
+        )?;
         let cached = self.indexes.iter().position(|index| {
             index.user_id == request.user_id && index.precision_bits == request.precision_bits
         });
@@ -157,14 +235,18 @@ impl IndexedConnection {
             .indexes
             .back()
             .expect("map index")
-            .query(request.bounds);
+            .query(request.bounds, map_version);
         transaction.commit()?;
         response
     }
 }
 
 impl ClusterIndex {
-    fn query(&self, bounds: SpatialBounds) -> rusqlite::Result<MapClustersResponse> {
+    fn query(
+        &self,
+        bounds: SpatialBounds,
+        map_version: String,
+    ) -> rusqlite::Result<MapClustersResponse> {
         let mut clusters = Vec::new();
         let mut total_count = 0;
         let longitude_ranges = if bounds.west <= bounds.east {
@@ -196,6 +278,7 @@ impl ClusterIndex {
             }
         }
         Ok(MapClustersResponse {
+            map_version,
             clusters,
             total_count,
         })

@@ -18,6 +18,7 @@ import android.content.Context
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
+import io.github.yzard.momento.core.cache.mediaNamespaceKey
 import java.io.File
 
 class MomentoRepository(
@@ -65,6 +66,7 @@ class MomentoRepository(
             MediaLoadSession.reset()
         }
         val refresh = tokenStore.refreshToken()
+        val namespaceKey = currentNamespaceKey()
         runBestEffortLogout(
             remoteLogout = {
                 if (refresh != null) api().logout(LogoutRequest(refresh))
@@ -75,6 +77,7 @@ class MomentoRepository(
                         clearLocalBackupState()
                     } finally {
                         tokenStore.clear()
+                        if (namespaceKey != null) networkClient.cacheStore.deleteNamespace(namespaceKey)
                     }
                 }
             },
@@ -140,6 +143,13 @@ class MomentoRepository(
     override suspend fun startAiFeature(feature: String): AiActionResponse = api().startAiFeature(feature)
     override suspend fun cancelAiFeature(feature: String): AiActionResponse = api().cancelAiFeature(feature)
     override suspend fun cleanAiFeature(feature: String): AiActionResponse = api().cleanAiFeature(feature)
+    private suspend fun currentNamespaceKey(): String? {
+        val login = cacheNamespace() ?: return null
+        val origin = settingsStore.settings.first().origin ?: return null
+        return mediaNamespaceKey(origin,login)
+    }
+    internal suspend fun mapNamespace(): String = currentNamespaceKey() ?: throw CancellationException("Map session ended")
+    suspend fun mapVersion(): String = api().mapVersion(emptyMap()).mapVersion
     suspend fun mapClusters(bounds: BoundingBox, zoom: Int): MapClustersResponse = api().mapClusters(MapClustersRequest(bounds, zoom))
     suspend fun mapMedia(bounds: BoundingBox, prefixes: List<String>): List<Media> = api().mapMedia(MapMediaRequest(bounds, prefixes)).items
     override suspend fun changePassword(current: String, updated: String): MessageResponse {

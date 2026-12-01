@@ -109,6 +109,12 @@ async fn test_map_clusters_single_media() {
     assert_eq!(response.clusters.len(), 1);
     assert_eq!(response.clusters[0].count, 1);
     assert_eq!(response.clusters[0].representative_id, media_id);
+    let version = test_executor_handles(pool.clone())
+        .sqlite
+        .load_map_version_request(user_id)
+        .await
+        .unwrap();
+    assert_eq!(response.map_version, version.map_version);
     assert_eq!(response.total_count, 1);
 }
 
@@ -523,4 +529,46 @@ async fn selected_cluster_includes_accessible_members_outside_viewport() {
         .await
         .unwrap();
     assert_eq!(response.items.len(), 2);
+}
+
+#[tokio::test]
+async fn authenticated_map_reads_publish_the_same_version() {
+    use axum::http::{header::AUTHORIZATION, StatusCode};
+    use axum_test::TestServer;
+    use serde_json::{json, Value};
+    let (app, pool) = crate::test_utils::create_test_app();
+    let id = create_test_user(&pool, "map-reader", "map-reader@example.com");
+    let token = momento_api::auth::create_access_token(
+        id,
+        0,
+        "map-reader",
+        "user",
+        &crate::test_utils::test_config(),
+        None,
+    )
+    .unwrap();
+    let server = TestServer::new(app).unwrap();
+    server
+        .post("/api/v1/map/version")
+        .json(&json!({}))
+        .await
+        .assert_status(StatusCode::UNAUTHORIZED);
+    let version = server
+        .post("/api/v1/map/version")
+        .add_header(AUTHORIZATION, format!("Bearer {token}"))
+        .json(&json!({}))
+        .await;
+    version.assert_status_ok();
+    let clusters = server
+        .post("/api/v1/map/clusters")
+        .add_header(AUTHORIZATION, format!("Bearer {token}"))
+        .json(&json!({"zoom":5,"bounds":{"west":-180,"east":180,"south":-90,"north":90}}))
+        .await;
+    clusters.assert_status_ok();
+    let clusters = clusters.json::<Value>();
+    assert!(clusters["mapVersion"].as_str().unwrap().starts_with("m1-"));
+    assert_eq!(
+        version.json::<Value>(),
+        json!({"mapVersion":clusters["mapVersion"]})
+    );
 }

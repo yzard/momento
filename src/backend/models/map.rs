@@ -40,6 +40,7 @@ pub struct Cluster {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapClustersResponse {
+    pub map_version: String,
     pub clusters: Vec<Cluster>,
     pub total_count: i64,
 }
@@ -48,4 +49,12 @@ pub struct MapClustersResponse {
 #[serde(rename_all = "camelCase")]
 pub struct MapMediaListResponse {
     pub items: Vec<MediaResponse>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MapVersionRequest {}
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapVersionResponse {
+    pub map_version: String,
 }

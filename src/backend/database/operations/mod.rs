@@ -1330,6 +1330,15 @@ pub(crate) enum DeleteUserOutcome {
     Deleted,
 }
 
+pub(crate) fn load_map_version_request(
+    connection: &mut crate::database::map::IndexedConnection,
+    user_id: i64,
+) -> rusqlite::Result<crate::models::MapVersionResponse> {
+    Ok(crate::models::MapVersionResponse {
+        map_version: connection.load_map_version(user_id)?,
+    })
+}
+
 pub(crate) fn load_map_media(
     connection: &Connection,
     request: MapMediaQuery,

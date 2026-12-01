@@ -6,6 +6,9 @@ import Observation
     let api: APIClient
     var session: SavedSession?
     var capabilities: Capabilities?
+    var cacheUsage = CacheUsage(bytes: 0, mediaItems: 0, mapTiles: 0, budgetBytes: 512 * 1048576)
+    private var usageTask: Task<Void,Never>?
+    var mapTiles: MapTileStore?
     var cache: MediaCache?
     var backup: BackupController?
     var error: String?
@@ -48,9 +51,21 @@ import Observation
             let cache = try MediaCache(root: base.appending(path: "media-v2/\(session.namespace)"), origin: session.origin,
                 login: session.namespace, limit: self.cacheMB * 1024 * 1024)
             try await cache.setLimit(self.cacheMB * 1024 * 1024)
-            self.cache = cache
+            self.observeCache(cache)
+            self.mapTiles = MapTileStore(cache:cache, api:self.api, online: { MediaNetwork.shared.online })
             self.backup = try BackupController(api: self.api, root: base.appending(path: "backup/\(account)"))
             self.capabilities = try await self.api.capabilities()
+        }
+    }
+
+    func observeCache(_ cache: MediaCache) {
+        self.cache = cache
+        usageTask?.cancel()
+        usageTask = Task { [weak self] in
+            for await value in await cache.usageUpdates() {
+                guard !Task.isCancelled else { return }
+                self?.cacheUsage = value
+            }
         }
     }
 
@@ -94,7 +109,11 @@ import Observation
             let previousCache = self.cache
             self.session = nil
             self.capabilities = nil
+            self.usageTask?.cancel()
+            self.mapTiles?.close()
+            self.mapTiles = nil
             self.cache = nil
+            self.cacheUsage = CacheUsage(bytes:0,mediaItems:0,mapTiles:0,budgetBytes:self.cacheMB * 1048576)
             self.backup = nil
             self.trashedMedia = []; self.albumUpdates = [:]; self.deletedAlbums = []; self.albumRevision = 0
             try await previousCache?.clear()

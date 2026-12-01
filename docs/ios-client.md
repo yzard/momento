@@ -16,6 +16,12 @@ A unit can use up to one eighth of the selected limit. Face and place thumbnails
 Settings offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
 Video playback streams the original through the authenticated asset loader.
 
+MapKit reads cached cluster tiles for the current map version and requests gaps after a 250 ms camera delay.
+A tile covers eight by eight server cells at one precision. A version change removes older tiles from the login cache.
+Map tiles and media units share a recency list. The tile guard limits tiles to one quarter of the cache budget.
+The Local Cache Limit row shows live usage in MiB or GiB, with media and map tile counts.
+The byte total includes auxiliary files and active reservations. Clearing the cache immediately publishes zero usage.
+
 ## Build and run
 
 macOS, Xcode with an installed iOS SDK/simulator runtime, and XcodeGen are required.

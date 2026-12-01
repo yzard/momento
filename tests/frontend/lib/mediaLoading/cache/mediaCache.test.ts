@@ -66,3 +66,62 @@ it('remembers an oversized rep without losing a partial unit', async () => {
   expect(await store.begin(unit, 'preview')).toBeUndefined()
   expect((await store.read(unit.unitKey, 'thumbnail'))?.size).toBe(4)
 })
+
+it.each(['old tile', 'old unit', 'touched tile'])('evicts by shared recency: %s', async (order) => {
+  const cache = new IdbUnitStore(() => 8192, order)
+  await cache.deleteMapTilesExcept('login', 'v', undefined)
+  const tile = () => cache.putMapTile('login', 'v', '10/1/1', [], Date.now())
+  const readTile = () => cache.readMapTile('login', 'v', '10/1/1')
+  const unit = (id: number) => unitIdentity('login', { mediaId: id, assetVersion: '1' })!
+  const commit = async (id: number) => {
+    const writer = await cache.begin(unit(id), 'tiny')
+    await cache.commit(writer!, new Blob([new Uint8Array(744)]) as globalThis.Blob)
+  }
+  if (order !== 'old unit') await tile()
+  for (let id = 1; id <= 7; id++) await commit(id)
+  if (order === 'touched tile') await readTile()
+  await commit(8)
+  if (order === 'old unit') await tile()
+  expect(!!(await readTile())).toBe(order !== 'old tile')
+  expect(!!(await cache.read(unit(1).unitKey, 'tiny'))).toBe(order === 'old tile')
+  expect(!!(await cache.read(unit(8).unitKey, 'tiny'))).toBe(true)
+})
+it('limits map entries to one quarter and leaves media intact', async () => {
+  const cache = new IdbUnitStore(() => 4096, 'tile guard')
+  const unit = unitIdentity('guard', { mediaId: 1, assetVersion: 'v' })!
+  await cache.commit((await cache.begin(unit, 'tiny'))!, new Blob(['a']) as globalThis.Blob)
+  await cache.deleteMapTilesExcept('guard', 'v', undefined)
+  for (let i = 0; i < 4; i++) await cache.putMapTile('guard', 'v', '10/0/' + i, [], Date.now())
+  expect(await cache.readMapTile('guard', 'v', '10/0/0')).toBeUndefined()
+  expect(await cache.readMapTile('guard', 'v', '10/0/1')).toBeDefined()
+  expect((await cache.read(unit.unitKey, 'tiny'))?.size).toBe(1)
+})
+
+it('recounts a version-one database with a bytes-only total on its first open', async () => {
+  const name = 'version-one-counts'
+  const cache = new IdbUnitStore(() => 8192, name)
+  const unit = unitIdentity('imported', { mediaId: 1, assetVersion: 'v' })!
+  await cache.commit((await cache.begin(unit, 'tiny'))!, new Blob(['tiny']) as globalThis.Blob)
+  const open = indexedDB.open(name, 1)
+  const db = await new Promise<IDBDatabase>((resolve) => {
+    open.onsuccess = () => resolve(open.result)
+  })
+  try {
+    const tx = db.transaction('meta', 'readwrite')
+    tx.objectStore('meta').put({ bytes: 260 }, 'totals')
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve()
+    })
+    const reopened = new IdbUnitStore(() => 8192, name)
+    expect(await reopened.usage()).toBe(260)
+    const totals = db.transaction('meta').objectStore('meta').get('totals')
+    expect(
+      await new Promise((resolve) => {
+        totals.onsuccess = () => resolve(totals.result)
+      })
+    ).toEqual({ bytes: 260, units: 1, mapTiles: 0, tileBytes: 0 })
+    expect(db.version).toBe(1)
+  } finally {
+    db.close()
+  }
+})

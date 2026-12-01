@@ -207,7 +207,12 @@ struct AdminView: View {
         await model.perform {
             switch destination {
             case .users: let response: UsersResponse = try await model.api.call("user/list", EmptyRequest()); users = response.users;serverDefault=response.generationConcurrencyDefault;maximum=response.generationConcurrencyMaximum
-            case .imports: imports = try await model.api.call("import/status", EmptyRequest())
+            case .imports:
+                let status: ImportStatus = try await model.api.call("import/status", EmptyRequest())
+                if let previous = imports?.successfulImports, previous != status.successfulImports {
+                    NotificationCenter.default.post(name:.mapLibraryChanged,object:nil)
+                }
+                imports = status
             case .metadata: metadata = try await model.api.call("metadata/status", EmptyRequest())
             default: ai = try await model.api.call("ai/status", EmptyRequest())
             }

@@ -17,6 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.core.cache.MediaCacheLimit
 import io.github.yzard.momento.core.cache.MediaCacheStore
+import io.github.yzard.momento.core.cache.CacheUsage
+import io.github.yzard.momento.core.cache.formatted
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -25,6 +28,7 @@ internal fun MediaCacheSettingsSection() {
     val context = LocalContext.current
     val store = remember(context) { MediaCacheStore.get(context) }
     val selected by store.limit.collectAsState()
+    val usage by store.usage.collectAsStateWithLifecycle(initialValue = CacheUsage(0,0,0,selected.bytes))
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -49,6 +53,7 @@ internal fun MediaCacheSettingsSection() {
     SettingsDropdownRow(
         title = "Local Cache Limit",
         icon = Icons.Default.Storage,
+        supportingText = usage.formatted(),
         selected = selected,
         options = MediaCacheLimit.entries,
         label = { it.label },

@@ -31,6 +31,7 @@ import io.github.yzard.momento.app.designsystem.MomentoDropdownMenu
 internal fun SettingsControlRow(
     title: String,
     icon: ImageVector?,
+    supportingText: String? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
@@ -40,7 +41,10 @@ internal fun SettingsControlRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, contentDescription = null)
-            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (supportingText != null) Text(supportingText, style = MaterialTheme.typography.bodySmall)
+            }
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
@@ -50,6 +54,7 @@ internal fun SettingsControlRow(
 internal fun <T> SettingsDropdownRow(
     title: String,
     icon: ImageVector,
+    supportingText: String? = null,
     selected: T,
     options: List<T>,
     label: (T) -> String,
@@ -58,7 +63,7 @@ internal fun <T> SettingsDropdownRow(
     leadingAction: @Composable RowScope.() -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    SettingsControlRow(title = title, icon = icon) {
+    SettingsControlRow(title = title, icon = icon, supportingText = supportingText) {
         leadingAction()
         Box {
             TextButton(onClick = { expanded = true }, enabled = enabled) {

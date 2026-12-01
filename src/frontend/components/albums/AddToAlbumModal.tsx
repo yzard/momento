@@ -110,6 +110,7 @@ export default function AddToAlbumModal({ mediaIds, onClose }: AddToAlbumModalPr
   const addMutation = useMutation({
     mutationFn: (albumId: number) => albumsApi.addMedia(albumId, mediaIds),
     onSuccess: (_, albumId) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion })
       void queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
       void queryClient.invalidateQueries({ queryKey: queryKeys.albums.detail(albumId) })
       onClose()

@@ -16,7 +16,7 @@ describe('query keys', () => {
       queryKeys.timeline.all,
       queryKeys.trash.all,
       queryKeys.duplicates.all,
-      queryKeys.mapClusters.all,
+      queryKeys.mapVersion,
       queryKeys.albums.all,
       queryKeys.albums.detailRoot,
       queryKeys.places.all,

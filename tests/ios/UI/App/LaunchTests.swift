@@ -147,6 +147,9 @@ final class LaunchTests: XCTestCase {
         if !app.buttons["Close"].isHittable { app.tap() }
         app.buttons["Close"].tap()
         navigate(app, to: "Map")
+        XCTAssertTrue(app.buttons["Locate me"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["Zoom in"].exists)
+        XCTAssertFalse(app.buttons["Zoom out"].exists)
         let cluster = app.buttons["mapCluster.fixture"]
         XCTAssertTrue(cluster.waitForExistence(timeout: 15))
         XCTAssertEqual(cluster.label, "12 media")

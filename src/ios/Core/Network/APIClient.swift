@@ -1,5 +1,7 @@
 import Foundation
 
+extension Notification.Name { static let mapLibraryChanged = Notification.Name("MomentoLibraryChanged") }
+
 actor APIClient {
     let loads = MediaLoadSession()
     private let transport: URLSession
@@ -57,6 +59,10 @@ actor APIClient {
 
     func call<Body: Encodable & Sendable, Response: Decodable & Sendable>(_ path: String, _ body: Body) async throws -> Response {
         let data = try await bytes(path: path, method: "POST", body: JSONEncoder().encode(body), contentType: "application/json", headers: [:], cellular: true)
+        if ["media/delete", "trash/restore", "trash/delete", "share/accept", "backup/upload/complete", "import/local",
+            "album/update", "album/delete", "album/add-media", "album/remove-media"].contains(path) {
+            NotificationCenter.default.post(name: .mapLibraryChanged, object: nil)
+        }
         return try JSONDecoder().decode(Response.self, from: data)
     }
 
@@ -97,8 +103,10 @@ actor APIClient {
     }
 
     func uploadFile(path: String, file: URL, length: Int64, cellular: Bool, progress: @escaping @Sendable (Int64) -> Void) async throws -> Data {
-        try await response(path: path, method: "POST", payload: .file(file), contentType: "application/octet-stream",
+        let result = try await response(path: path, method: "POST", payload: .file(file), contentType: "application/octet-stream",
             headers: ["Content-Length": String(length)], cellular: cellular, delegate: SameOriginDelegate(progress: progress)).0
+        if path == "backup/upload/batch" { NotificationCenter.default.post(name:.mapLibraryChanged,object:nil) }
+        return result
     }
 
     private enum Payload: Sendable { case data(Data?); case file(URL); case asset(Int) }

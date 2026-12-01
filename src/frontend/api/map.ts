@@ -67,6 +67,7 @@ export interface Cluster {
 }
 
 export interface MapClustersResponse {
+  mapVersion?: string
   clusters: Cluster[]
   totalCount: number
 }
@@ -76,11 +77,21 @@ export interface MapMediaResponse {
 }
 
 export const mapApi = {
-  getClusters: async (bounds: BoundingBox, zoom: number): Promise<MapClustersResponse> => {
-    const response = await apiClient.post<MapClustersResponse>('/map/clusters', {
-      bounds: normalizeMapBounds(bounds),
-      zoom,
-    })
+  getVersion: async (signal?: AbortSignal): Promise<string> =>
+    (await apiClient.post<{ mapVersion: string }>('/map/version', {}, { signal })).data.mapVersion,
+  getClusters: async (
+    bounds: BoundingBox,
+    zoom: number,
+    signal?: AbortSignal
+  ): Promise<MapClustersResponse> => {
+    const response = await apiClient.post<MapClustersResponse>(
+      '/map/clusters',
+      {
+        bounds: normalizeMapBounds(bounds),
+        zoom,
+      },
+      { signal }
+    )
     return response.data
   },
   getMedia: async (request: MapMediaRequest): Promise<MapMediaResponse> => {

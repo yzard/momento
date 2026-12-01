@@ -283,3 +283,60 @@ fn cluster_selection_rejects_wildcards_and_noncanonical_partial_cells() {
     );
     assert_eq!(cluster_media_pattern("dr5").as_deref(), Some("dr5*"));
 }
+
+#[test]
+fn map_version_tracks_only_visible_cluster_inputs() {
+    let connection = Connection::open_in_memory().unwrap();
+    prepare(&connection);
+    let mut db = IndexedConnection::new(connection);
+    let empty = db.load_map_version(0).unwrap();
+    let initial = db.load_map_version(10).unwrap();
+    assert!(initial.starts_with("m1-") && initial.len() == 35);
+    assert_ne!(db.load_map_version(20).unwrap(), initial);
+    assert_eq!(
+        db.load_map_clusters(query(10, -90., 90.))
+            .unwrap()
+            .map_version,
+        initial
+    );
+    db.execute_batch("CREATE TABLE albums(name TEXT); INSERT INTO albums VALUES ('first'); UPDATE albums SET name='second';
+        INSERT INTO media VALUES (4,'today','new'); INSERT INTO media_access VALUES(4,10,NULL);
+        INSERT INTO media_metadata VALUES(4,NULL,NULL,NULL,'today',0); UPDATE media_metadata SET date_taken='yesterday' WHERE media_id=4;
+        INSERT INTO media VALUES(5,'today','other'); INSERT INTO media_access VALUES(5,20,NULL); INSERT INTO media_metadata VALUES(5,30,40,'abc','today',0);").unwrap();
+    assert_eq!(db.load_map_version(10).unwrap(), initial);
+    let mut previous = initial;
+    for sql in [
+        "UPDATE media_metadata SET gps_latitude=42 WHERE media_id=1",
+        "UPDATE media_metadata SET gps_longitude=-77 WHERE media_id=1",
+        "UPDATE media_metadata SET geohash='dr6' WHERE media_id=1",
+        "UPDATE media_metadata SET date_taken='tomorrow' WHERE media_id=1",
+        "UPDATE media SET content_hash='changed' WHERE id=1",
+        "UPDATE media_metadata SET artifact_version=2 WHERE media_id=1",
+        "UPDATE media_access SET deleted_at='today' WHERE media_id=1",
+        "UPDATE media_access SET deleted_at=NULL WHERE media_id=1",
+        "INSERT INTO media_access VALUES (5,10,NULL)",
+        "DELETE FROM media_access WHERE media_id=5 AND user_id=10",
+    ] {
+        db.execute_batch(sql).unwrap();
+        let version = db.load_map_version(10).unwrap();
+        assert_ne!(previous, version, "{sql}");
+        previous = version;
+    }
+    assert_eq!(db.load_map_version(0).unwrap(), empty);
+}
+
+#[test]
+fn versioned_precision_table() {
+    for (zoom, expected) in [
+        10, 10, 10, 10, 10, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 40,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(
+            cluster_precision_bits_for_zoom(zoom as u8),
+            expected,
+            "Update MAP_CLUSTER_ALGORITHM when changing precision"
+        );
+    }
+}

@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,10 @@ class MediaCacheStore private constructor(context: Context) {
     val limit = selected.asStateFlow()
     private val storage = lazy { openDisk(context.cacheDir, selected.value.bytes) }
     internal val disk by storage
+    val usage = kotlinx.coroutines.flow.flow {
+        val ready = withContext(Dispatchers.IO) { disk.also { it.initialize() } }
+        emitAll(ready.usage)
+    }
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
     suspend fun setLimit(limit: MediaCacheLimit) = withContext(Dispatchers.IO) {
@@ -25,14 +30,19 @@ class MediaCacheStore private constructor(context: Context) {
         selected.value = limit
     }
 
+    internal suspend fun deleteNamespace(key: String) = withContext(Dispatchers.IO) { disk.deleteNamespace(key) }
+
     suspend fun clear() = withContext(Dispatchers.IO) { disk.clear() }
+
+    internal fun online(): Boolean {
+        val network = connectivity.activeNetwork
+        return network != null && connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
 
     fun interceptor(namespace: () -> String?): Interceptor = MediaCacheInterceptor({
         if (storage.isInitialized()) disk else kotlinx.coroutines.runBlocking(Dispatchers.IO) { disk }
-    }, namespace, {
-        val network = connectivity.activeNetwork
-        network != null && connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    }, System::currentTimeMillis)
+    }, namespace, ::online, System::currentTimeMillis)
+
 
     companion object {
         internal fun openDisk(parent: File, bytes: Long): DiskMediaCache {

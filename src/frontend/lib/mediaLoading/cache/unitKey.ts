@@ -12,7 +12,7 @@ export interface UnitIdentity {
   mediaId: number
   assetVersion: string
 }
-const digest = (value: string) => bytesToHex(sha256(new TextEncoder().encode(value)))
+export const digest = (value: string) => bytesToHex(sha256(new TextEncoder().encode(value)))
 export const namespaceKey = (origin: string, namespace: string) =>
   digest([origin, namespace].join('\n'))
 export function unitIdentity(namespace: string, ref: MediaRef): UnitIdentity | null {

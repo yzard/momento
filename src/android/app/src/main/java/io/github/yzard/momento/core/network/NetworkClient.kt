@@ -19,7 +19,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.Base64
 
 @OptIn(ExperimentalSerializationApi::class)
-class NetworkClient(private val tokenStore: EncryptedTokenStore, cacheStore: io.github.yzard.momento.core.cache.MediaCacheStore) {
+class NetworkClient(private val tokenStore: EncryptedTokenStore, internal val cacheStore: io.github.yzard.momento.core.cache.MediaCacheStore) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val client = OkHttpClient.Builder()
         .addInterceptor(cacheStore.interceptor(tokenStore::mediaCacheNamespace))

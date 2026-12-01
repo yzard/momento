@@ -1,3 +1,5 @@
+import 'fake-indexeddb/auto'
+import { activateNamespace } from '../../../src/frontend/lib/mediaLoading/cache/namespace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -5,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoundingBox } from '../../../src/frontend/api/map'
 import { useMapClusters } from '../../../src/frontend/hooks/useMapClusters'
 
-const { getClusters } = vi.hoisted(() => ({ getClusters: vi.fn() }))
-vi.mock('../../../src/frontend/api/map', () => ({ mapApi: { getClusters } }))
+const { getClusters, getVersion } = vi.hoisted(() => ({
+  getClusters: vi.fn(),
+  getVersion: vi.fn(),
+}))
+vi.mock('../../../src/frontend/api/map', () => ({ mapApi: { getClusters, getVersion } }))
 
 function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -30,6 +35,8 @@ const second = {
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  activateNamespace(1, true)
+  getVersion.mockResolvedValue('legacy')
   getClusters.mockReset()
 })
 afterEach(() => {
@@ -52,7 +59,7 @@ describe('useMapClusters', () => {
       geometry: { coordinates: [-74.2, 40.2] },
       properties: { cellId: 'dr5', count: 8, representativeId: 10 },
     })
-    rerender({ bounds: { ...bounds, west: -74.5 } })
+    rerender({ bounds: { ...bounds, west: -74.20005 } })
     await waitFor(() => expect(result.current.clusters).toHaveLength(1))
     expect(result.current.clusters[0]).toEqual(marker)
   })
@@ -79,15 +86,16 @@ describe('useMapClusters', () => {
     await waitFor(() => expect(getClusters).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(result.current.clusters).toHaveLength(1))
     rerender({ bounds: { ...bounds, west: -74.5 }, zoom: 8 })
-    await waitFor(() => expect(getClusters).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
     await waitFor(() => expect(result.current.clusters).toHaveLength(1))
     rerender({ bounds, zoom: 8 })
     expect(result.current.clusters).toHaveLength(1)
-    expect(getClusters).toHaveBeenCalledTimes(3)
-    getClusters.mockResolvedValue({ clusters: [second], totalCount: 2 })
-    await client.invalidateQueries({ queryKey: ['map-clusters'] })
+    expect(getClusters).toHaveBeenCalledTimes(2)
+    getVersion.mockResolvedValue('m2')
+    getClusters.mockResolvedValue({ mapVersion: 'm2', clusters: [second], totalCount: 2 })
+    await client.invalidateQueries({ queryKey: ['map-version'] })
     await waitFor(() => expect(result.current.totalCount).toBe(2))
-    expect(getClusters).toHaveBeenCalledTimes(4)
+    expect(getClusters).toHaveBeenCalledTimes(3)
   })
   it('keeps markers visible while a new zoom loads and accepts an empty result', async () => {
     let finish!: (value: { clusters: (typeof first)[]; totalCount: number }) => void
@@ -106,7 +114,7 @@ describe('useMapClusters', () => {
     rerender({ zoom: 9 })
     await waitFor(() => expect(getClusters).toHaveBeenCalledTimes(2))
     expect(result.current.clusters[0]).toEqual(visible)
-    expect(result.current.isLoading).toBe(false)
+    expect(result.current.isLoading).toBe(true)
     finish({ clusters: [], totalCount: 0 })
     await waitFor(() => expect(result.current.clusters).toHaveLength(0))
   })

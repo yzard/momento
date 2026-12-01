@@ -126,7 +126,10 @@ struct MapCluster: Codable, Sendable {
     var representativeAssetVersion: String?
 }
 
+struct MapVersionResponse: Codable, Sendable { let mapVersion: String }
+
 struct MapClustersResponse: Codable, Sendable {
+    var mapVersion: String? = nil
     var clusters: [MapCluster]
     var totalCount: Int64
 }

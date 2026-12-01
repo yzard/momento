@@ -1,5 +1,4 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { BoundingBox } from '../api/map'
 import type { MediaTypeFilter, TimelineClassification } from '../api/media'
 
 type QueryInvalidator = Pick<QueryClient, 'invalidateQueries'>
@@ -29,11 +28,7 @@ export const queryKeys = {
     groups: ['faces', 'groups'] as const,
     group: (faceGroupId: number) => ['faces', 'groups', faceGroupId] as const,
   },
-  mapClusters: {
-    all: ['map-clusters'] as const,
-    viewport: (bounds: BoundingBox | null, dataZoom: number) =>
-      ['map-clusters', bounds, dataZoom] as const,
-  },
+  mapVersion: ['map-version'] as const,
   places: {
     all: ['places'] as const,
     detail: (placeId: string) => ['places', placeId] as const,
@@ -56,7 +51,7 @@ export async function invalidateMediaConsumers(queryClient: QueryInvalidator): P
     queryClient.invalidateQueries({ queryKey: queryKeys.timeline.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.trash.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.duplicates.all }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.mapClusters.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion }),
     queryClient.invalidateQueries({ queryKey: queryKeys.albums.all }),
     queryClient.invalidateQueries({ queryKey: queryKeys.albums.detailRoot }),
     queryClient.invalidateQueries({ queryKey: queryKeys.places.all }),

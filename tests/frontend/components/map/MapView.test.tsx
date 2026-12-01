@@ -94,3 +94,22 @@ it.each([false, true])('draws a location fix and respects a prior pan (%s)', asy
     else Reflect.deleteProperty(navigator, 'geolocation')
   }
 })
+
+it.each([true, false])(
+  'shows the zoom control only in the desktop layout (mobile=%s)',
+  (mobile) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: mobile,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    try {
+      const ui = render(<MapView />)
+      expect(Boolean(ui.container.querySelector('.leaflet-control-zoom'))).toBe(!mobile)
+      expect(ui.getByRole('button', { name: 'Locate me' })).toBeTruthy()
+    } finally {
+      cleanup()
+      vi.unstubAllGlobals()
+    }
+  }
+)
