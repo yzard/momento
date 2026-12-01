@@ -59,6 +59,29 @@ describe('Lightbox', () => {
     )
   }
 
+  it('replaces the thumbnail in a single metadata-sized image after the preview decodes', async () => {
+    mocks.getBatch.mockResolvedValue([{ ...photo(6701), width: 800, height: 200 }])
+    let finish!: () => void
+    HTMLImageElement.prototype.decode = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve
+        })
+    )
+    render(viewer([6701], 0))
+    const stage = await screen.findByRole('button', { name: 'Toggle zoom' })
+    const thumbnail = stage.querySelector('img')!
+    expect(thumbnail.style.aspectRatio).toBe('4')
+    expect(thumbnail.style.objectFit).toBe('cover')
+    const first = thumbnail.src
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    finish()
+    await waitFor(() => expect(thumbnail.src).not.toBe(first))
+    expect(thumbnail.style.objectFit).toBe('contain')
+    expect(stage.querySelectorAll('img')).toHaveLength(1)
+    expect(thumbnail.style.aspectRatio).toBe('4')
+  })
+
   it('loads only the visible item in a large group and preserves the global position', async () => {
     mocks.getBatch.mockImplementation(async (ids: number[]) => ids.map(photo))
     const ids = Array.from({ length: 1500 }, (_, i) => i + 1)

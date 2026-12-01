@@ -166,6 +166,16 @@ async fn place_cover_uses_hybrid_score_and_detail_paginates() {
     let list = list.json::<Value>();
     assert!(list["places"][0].get("representativeMediaId").is_none());
     assert_eq!(list["places"][0]["mediaCount"], 2);
+    assert_eq!(list["places"][0]["coverMediaId"], iconic_media);
+    let batch = server
+        .post("/api/v1/media/get-batch")
+        .add_header(AUTHORIZATION, authorization.clone())
+        .json(&json!({"ids":[iconic_media]}))
+        .await;
+    batch.assert_status_ok();
+    let version = batch.json::<Value>()["items"][0]["assetVersion"].clone();
+    assert!(version.is_string());
+    assert_eq!(list["places"][0]["coverAssetVersion"], version);
     let place_id = list["places"][0]["placeId"].as_str().expect("place ID");
 
     let initial_thumbnail = server
@@ -174,6 +184,13 @@ async fn place_cover_uses_hybrid_score_and_detail_paginates() {
         .await;
     initial_thumbnail.assert_status_ok();
     assert_eq!(initial_thumbnail.as_bytes().as_ref(), &[1, 2, 3]);
+
+    let canonical = server
+        .get(&format!("/api/v1/media/{iconic_media}/thumbnail"))
+        .add_header(AUTHORIZATION, authorization.clone())
+        .await;
+    canonical.assert_status_ok();
+    assert_eq!(canonical.as_bytes(), initial_thumbnail.as_bytes());
 
     let new_best_media = create_test_media(&pool, "new-best.jpg");
     set_place(&pool, new_best_media, "Paris", None, "France");
@@ -185,6 +202,14 @@ async fn place_cover_uses_hybrid_score_and_detail_paginates() {
         .add_header(AUTHORIZATION, authorization.clone())
         .await;
     updated_thumbnail.assert_status_ok();
+    let updated = server
+        .post("/api/v1/places/get")
+        .add_header(AUTHORIZATION, authorization.clone())
+        .json(&json!({"placeId":place_id, "limit":1}))
+        .await
+        .json::<Value>();
+    assert_eq!(updated["place"]["coverMediaId"], new_best_media);
+    assert_ne!(updated["place"]["coverAssetVersion"], version);
     assert_eq!(updated_thumbnail.as_bytes().as_ref(), &[7, 8, 9]);
 
     pool.get()
@@ -208,6 +233,7 @@ async fn place_cover_uses_hybrid_score_and_detail_paginates() {
         .await;
     first_page.assert_status_ok();
     let first_page = first_page.json::<Value>();
+    assert_eq!(first_page["place"], list["places"][0]);
     assert!(first_page["hasMore"].as_bool().expect("hasMore"));
     assert_eq!(first_page["media"].as_array().expect("media").len(), 1);
 

@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { post } = vi.hoisted(() => ({ post: vi.fn() }))
 
-vi.mock('../../../src/frontend/api/client', () => ({ apiClient: { post } }))
+vi.mock('../../../../src/frontend/api/client', () => ({ apiClient: { post } }))
 
-import { placesApi } from '../../../src/frontend/api/places'
+import { placesApi } from '../../../../src/frontend/api/places'
 
 describe('placesApi', () => {
   beforeEach(() => post.mockReset())
@@ -62,9 +62,7 @@ describe('placesApi', () => {
   })
 
   it('builds a freshly selected place binary thumbnail URL', async () => {
-    await expect(placesApi.getCover('paris-france')).resolves.toBe(
-      '/api/v1/places/paris-france/thumbnail'
-    )
+    expect(placesApi.getCover('paris-france')).toBe('/api/v1/places/paris-france/thumbnail')
     expect(post).not.toHaveBeenCalled()
   })
 })

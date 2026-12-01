@@ -1367,6 +1367,8 @@ fn build_place_summaries(
             let bytes = serde_json::to_vec(&identity).map_err(|error| error.to_string())?;
             let place_id = URL_SAFE_NO_PAD.encode(bytes);
             Ok(crate::models::PlaceSummary {
+                cover_media_id: row.cover_media_id,
+                cover_asset_version: row.cover_asset_version,
                 place_id,
                 city: identity.city,
                 state: identity.state,

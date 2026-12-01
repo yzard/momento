@@ -6,7 +6,7 @@ import Observation
     let api: APIClient
     var session: SavedSession?
     var capabilities: Capabilities?
-    var cacheUsage = CacheUsage(bytes: 0, mediaItems: 0, mapTiles: 0, budgetBytes: 512 * 1048576)
+    var cacheUsage = CacheUsage(bytes: 0, mediaItems: 0, mapTiles: 0, faceCrops:0, budgetBytes: 512 * 1048576)
     private var usageTask: Task<Void,Never>?
     var mapTiles: MapTileStore?
     var cache: MediaCache?
@@ -113,7 +113,7 @@ import Observation
             self.mapTiles?.close()
             self.mapTiles = nil
             self.cache = nil
-            self.cacheUsage = CacheUsage(bytes:0,mediaItems:0,mapTiles:0,budgetBytes:self.cacheMB * 1048576)
+            self.cacheUsage = CacheUsage(bytes:0,mediaItems:0,mapTiles:0, faceCrops:0,budgetBytes:self.cacheMB * 1048576)
             self.backup = nil
             self.trashedMedia = []; self.albumUpdates = [:]; self.deletedAlbums = []; self.albumRevision = 0
             try await previousCache?.clear()

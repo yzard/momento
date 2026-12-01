@@ -1,7 +1,9 @@
-import { apiClient } from './client'
-import type { Media } from './types'
+import { apiClient } from '../client'
+import type { Media } from '../types'
 
 export interface FaceGroup {
+  representativeFaceId?: number | null
+  representativeCropVersion?: string | null
   faceGroupId: number
   faceCount: number
   mediaCount: number
@@ -68,6 +70,7 @@ export const facesApi = {
 }
 
 export interface FaceDetection {
+  cropVersion?: string | null
   faceId: number
   mediaId: number
   inputSequence: number

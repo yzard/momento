@@ -296,7 +296,11 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
     priority: 1,
     rootMargin: '0px',
   })
-  const previewUrl = image.previewUrl ?? image.thumbnailUrl
+  const aspect =
+    currentMedia?.width && currentMedia.height && currentMedia.width > 0 && currentMedia.height > 0
+      ? currentMedia.width / currentMedia.height
+      : undefined
+  const previewUrl = image.previewUrl ?? (aspect ? image.thumbnailUrl : undefined)
 
   const handleVideoError = () => {
     videoResumeTimeRef.current = videoRef.current?.currentTime ?? 0
@@ -311,7 +315,11 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
   return {
     isVideo,
     displayedUrl: isVideo ? stream.streamURL : previewUrl,
-    isLoading: isVideo ? stream.isStreamLoading : !previewUrl && image.state !== 'error',
+    isLoading: isVideo
+      ? stream.isStreamLoading
+      : !previewUrl && !image.previewFailed && image.state !== 'error',
+    aspect,
+    showingThumbnail: !image.previewUrl,
     poster: image.thumbnailUrl ?? undefined,
     videoRef,
     handleVideoError,
@@ -360,6 +368,7 @@ function LightboxStage({ media, videoRef, onVideoPausedChange }: LightboxStagePr
     <button
       type="button"
       className="flex h-full w-full items-center justify-center overflow-hidden"
+      style={{ containerType: 'size' }}
       onDoubleClick={zoom.toggleZoom}
       onMouseDown={zoom.handleMouseDown}
       onMouseMove={zoom.handleMouseMove}
@@ -372,7 +381,12 @@ function LightboxStage({ media, videoRef, onVideoPausedChange }: LightboxStagePr
         src={displayed.displayedUrl}
         alt={media.originalFilename}
         className="max-h-full max-w-full select-none object-contain"
-        style={zoom.imageStyle}
+        style={{
+          ...zoom.imageStyle,
+          aspectRatio: displayed.aspect,
+          width: displayed.aspect ? 'min(100cqw, ' + 100 * displayed.aspect + 'cqh)' : undefined,
+          objectFit: displayed.showingThumbnail ? 'cover' : 'contain',
+        }}
         draggable={false}
       />
     </button>

@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type RefObject } from 'react'
+import FaceCropImage from '../../components/faces/FaceCropImage'
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Loader2, Merge, UsersRound, UserX } from 'lucide-react'
 import { useParams } from 'react-router-dom'
@@ -62,12 +63,14 @@ function FaceGroupsStatus({
 
 function FaceGroupCard({
   revision,
+  active,
   group,
   selected,
   selectable,
   onToggle,
 }: {
   revision: number
+  active: boolean
   group: FaceGroup
   selected: boolean
   selectable: boolean
@@ -75,8 +78,13 @@ function FaceGroupCard({
 }) {
   const [retryVersion, setRetryVersion] = useState(0)
   const [failedURL, setFailedURL] = useState<string | null>(null)
-  const thumbnailUrl = `${facesApi.getThumbnailURL({ faceGroupId: group.faceGroupId })}?revision=${revision}&retry=${retryVersion}`
-  const thumbnailFailed = failedURL === thumbnailUrl
+  const identity = JSON.stringify([
+    group.representativeFaceId,
+    group.representativeCropVersion ?? revision,
+    retryVersion,
+  ])
+  const thumbnailFailed = failedURL === identity
+  const onError = useCallback(() => setFailedURL(identity), [identity])
 
   return (
     <CollectionCard
@@ -88,9 +96,19 @@ function FaceGroupCard({
       title={null}
       subtitle={null}
       count={group.mediaCount}
-      coverUrl={thumbnailUrl}
+      coverUrl={null}
+      coverImage={
+        <FaceCropImage
+          source={group}
+          active={active}
+          revision={revision}
+          retry={retryVersion}
+          onError={onError}
+          className="h-full w-full object-cover"
+          alt=""
+        />
+      }
       coverFailed={thumbnailFailed}
-      onCoverError={() => setFailedURL(thumbnailUrl)}
       retryOverlay={
         thumbnailFailed ? (
           <button
@@ -112,11 +130,13 @@ function FaceGroupCard({
 
 function FaceGroupGrid({
   revisions,
+  active,
   groups,
   selectedGroupIds,
   selectable,
   onToggle,
 }: {
+  active: boolean
   revisions: ReadonlyMap<number, number>
   groups: FaceGroup[]
   selectedGroupIds: ReadonlySet<number>
@@ -131,6 +151,7 @@ function FaceGroupGrid({
         <FaceGroupCard
           key={group.faceGroupId}
           group={group}
+          active={active}
           revision={revisions.get(group.faceGroupId) ?? 0}
           selected={selectedGroupIds.has(group.faceGroupId)}
           selectable={selectable}
@@ -291,6 +312,7 @@ export default function FaceGroupList({
         />
         <FaceGroupGrid
           revisions={thumbnailRevisions}
+          active={active}
           groups={groups}
           selectedGroupIds={selectedGroupIds}
           selectable={user?.role === 'admin'}
@@ -315,22 +337,26 @@ export default function FaceGroupList({
             isProcessing={pending}
             leadingContent={
               <div className="hidden max-w-[160px] gap-1.5 overflow-x-auto sm:flex">
-                {Array.from(selectedGroupIds).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => toggleSelection(id)}
-                    aria-label={`Deselect face group ${id}`}
-                    className="shrink-0 cursor-pointer overflow-hidden rounded-tile"
-                  >
-                    <img
-                      className="h-8 w-8 max-w-none object-cover"
-                      src={facesApi.getThumbnailURL({ faceGroupId: id })}
-                      alt={`Face group ${id}`}
-                    />
-                  </button>
-                ))}
+                {groups
+                  .filter((group) => selectedGroupIds.has(group.faceGroupId))
+                  .map((group) => (
+                    <button
+                      key={group.faceGroupId}
+                      type="button"
+                      disabled={pending}
+                      onClick={() => toggleSelection(group.faceGroupId)}
+                      aria-label={`Deselect face group ${group.faceGroupId}`}
+                      className="shrink-0 cursor-pointer overflow-hidden rounded-tile"
+                    >
+                      <FaceCropImage
+                        className="h-8 w-8 max-w-none object-cover"
+                        source={group}
+                        active={active}
+                        revision={thumbnailRevisions.get(group.faceGroupId)}
+                        alt={`Face group ${group.faceGroupId}`}
+                      />
+                    </button>
+                  ))}
               </div>
             }
             actions={[

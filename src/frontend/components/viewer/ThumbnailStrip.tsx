@@ -17,7 +17,12 @@ interface ThumbnailStripProps {
 }
 
 function StripImage({ id, version }: { id: number; version?: string | null }) {
-  const url = useScheduledAsset(mediaApi.getThumbnailURL(id, 'tiny'), 3, id, version, 'tiny')
+  const url = useScheduledAsset(
+    mediaApi.getThumbnailURL(id, 'tiny'),
+    3,
+    { mediaId: id, assetVersion: version },
+    'tiny'
+  )
   return (
     <img
       src={url}

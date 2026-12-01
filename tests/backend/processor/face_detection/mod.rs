@@ -875,7 +875,7 @@ async fn manual_merge_during_build_restarts_and_preserves_the_target_group_ident
         .execute(queries::faces::INSERT_GROUPING_RUN, [])
         .expect("second run");
     assert!(advance_face_finalization_once(&connection, &config));
-    let outcome = face_detection::merge_groups(&connection, vec![1, 2], &config)
+    let outcome = face_detection::merge_groups(&connection, vec![1, 2], 1, &config)
         .expect("merge while finalization is building");
     assert!(matches!(
         outcome,

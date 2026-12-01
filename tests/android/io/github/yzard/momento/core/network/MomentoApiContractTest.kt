@@ -8,11 +8,12 @@ import io.github.yzard.momento.core.model.AlbumUpdateRequest
 import io.github.yzard.momento.core.model.MapClustersRequest
 import io.github.yzard.momento.core.model.EmptyRequest
 import io.github.yzard.momento.core.model.AiScheduleUpdateRequest
+import io.github.yzard.momento.feature.faces.coverRef
+import io.github.yzard.momento.feature.places.coverRef as placeCoverRef
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import retrofit2.http.GET
 import retrofit2.http.POST
 
 class MomentoApiContractTest {
@@ -74,24 +75,18 @@ class MomentoApiContractTest {
     }
 
     @Test fun collectionThumbnailsUseBinaryGetRoutes() {
-        val placeCover = LibraryApi::class.java.getMethod(
-            "placeCover",
-            String::class.java,
-            kotlin.coroutines.Continuation::class.java,
-        )
-        val faceThumbnail = LibraryApi::class.java.getMethod(
-            "faceThumbnail",
-            java.lang.Long.TYPE,
-            kotlin.coroutines.Continuation::class.java,
-        )
+        val place = io.github.yzard.momento.core.model.Place("city", "Paris", null, "France", 2, 17, "v")
+            .placeCoverRef("https://fixture.test")
+        val legacyPlace = io.github.yzard.momento.core.model.Place("city", "Paris", null, "France", 2)
+            .placeCoverRef("https://fixture.test")
+        val group = io.github.yzard.momento.core.model.FaceGroup(9, 1, 1, 7, "v")
+            .coverRef("https://fixture.test", 0)
+        val legacyGroup = io.github.yzard.momento.core.model.FaceGroup(9, 1, 1, 7, null)
+            .coverRef("https://fixture.test", 3)
 
-        assertEquals(
-            "api/v1/places/{placeId}/thumbnail",
-            requireNotNull(placeCover.getAnnotation(GET::class.java)).value,
-        )
-        assertEquals(
-            "api/v1/faces/groups/{faceGroupId}/thumbnail",
-            requireNotNull(faceThumbnail.getAnnotation(GET::class.java)).value,
-        )
+        assertEquals("https://fixture.test/api/v1/media/17/thumbnail", place.url)
+        assertEquals("https://fixture.test/api/v1/places/city/thumbnail", legacyPlace.url)
+        assertEquals("https://fixture.test/api/v1/faces/detections/7/thumbnail", group.url)
+        assertEquals("https://fixture.test/api/v1/faces/groups/9/thumbnail?revision=3", legacyGroup.url)
     }
 }

@@ -12,7 +12,7 @@ internal fun CacheUsage.formatted(): String {
             if (gib) mib / 1024 else mib, if (gib) "GiB" else "MiB")
     }
     val count = NumberFormat.getIntegerInstance()
-    val items = if (mediaItems + mapTiles == 0) "No cached items"
-        else "${count.format(mediaItems)} media · ${count.format(mapTiles)} map tiles"
+    val items = if (mediaItems + mapTiles + faceCrops == 0) "No cached items"
+        else "${count.format(mediaItems)} media · ${count.format(mapTiles)} map tiles" + if (faceCrops == 0) "" else " · ${count.format(faceCrops)} faces"
     return "${size(bytes,false)} / ${size(budgetBytes,true)}\n$items"
 }

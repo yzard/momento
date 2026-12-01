@@ -2,13 +2,13 @@ package io.github.yzard.momento.core.model
 
 import kotlinx.serialization.Serializable
 
-@Serializable data class Place(val placeId: String, val city: String, val state: String?, val country: String, val mediaCount: Long)
+@Serializable data class Place(val placeId: String, val city: String, val state: String?, val country: String, val mediaCount: Long, val coverMediaId: Long? = null, val coverAssetVersion: String? = null)
 @Serializable data class PageRequest(val cursor: String?, val limit: Int)
 @Serializable data class PlaceRequest(val placeId: String, val cursor: String?, val limit: Int)
 @Serializable data class PlacesResponse(val places: List<Place>, val nextCursor: String?, val hasMore: Boolean)
 @Serializable data class PlaceResponse(val place: Place, val media: List<Media>, val nextCursor: String?, val hasMore: Boolean)
 
-@Serializable data class FaceGroup(val faceGroupId: Long, val faceCount: Long, val mediaCount: Long)
+@Serializable data class FaceGroup(val faceGroupId: Long, val faceCount: Long, val mediaCount: Long, val representativeFaceId: Long? = null, val representativeCropVersion: String? = null)
 @Serializable data class FacesResponse(val groups: List<FaceGroup>, val nextCursor: String?, val hasMore: Boolean)
 @Serializable data class FaceGroupRequest(val faceGroupId: Long)
 @Serializable data class FaceGroupMediaResponse(val group: FaceGroup, val media: List<Media>, val faces: List<FaceDetection>)
@@ -43,6 +43,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class MapVersionResponse(val mapVersion: String)
 @Serializable data class MapMediaResponse(val items: List<Media>)
 
-@Serializable data class FaceDetection(val faceId: Long, val mediaId: Long, val inputSequence: Long, val x: Double, val y: Double, val width: Double, val height: Double)
+@Serializable data class FaceDetection(val faceId: Long, val mediaId: Long, val inputSequence: Long, val x: Double, val y: Double, val width: Double, val height: Double, val cropVersion: String? = null)
 @Serializable data class RejectFacesRequest(val requestId: String, val groupIds: List<Long>, val faceGroupId: Long?, val faceIds: List<Long>)
 @Serializable data class RejectFacesResponse(val rejectedCount: Int)

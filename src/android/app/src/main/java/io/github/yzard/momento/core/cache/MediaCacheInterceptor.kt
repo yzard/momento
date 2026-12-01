@@ -2,7 +2,6 @@ package io.github.yzard.momento.core.cache
 
 import kotlinx.coroutines.flow.update
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicLong
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
@@ -22,66 +21,56 @@ internal class MediaCacheInterceptor(
     private val now: () -> Long,
 ) : Interceptor {
     private val cache get() = openCache()
-    private val faceGeneration = AtomicLong()
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val unitHeader = chain.request().header(MediaAssetRef.HEADER)
         val request = chain.request().newBuilder().removeHeader(MediaAssetRef.HEADER).build()
         val scope = namespace() ?: return chain.proceed(request)
-        val match = if (request.method == "GET") UNIT_PATH.matchEntire(request.url.encodedPath) else null
-        if (match != null) {
-            val id = match.groupValues[1].toLongOrNull()
-            val fields = unitHeader?.split(';',limit = 2)
-            if (id == null || fields?.size != 2 || fields[0] != id.toString()) return chain.proceed(request)
-            val rep = when (match.groupValues[2]) {
-                "preview" -> MediaRep.preview
-                "thumbnail/tiny" -> MediaRep.tiny
-                else -> MediaRep.thumbnail
+        if (request.method == "GET" && unitHeader != null) {
+            val path = request.url.encodedPath
+            val face = FACE_CROP_PATH.matchEntire(path)
+            val match = face ?: UNIT_PATH.matchEntire(path)
+            val id = match?.groupValues?.get(1)?.toLongOrNull()
+            val fields = unitHeader.split(';',limit = 2)
+            val expected = if (face != null) "face:$id" else "$id"
+            if (id != null && match != null && fields.size == 2 && fields[0] == expected) {
+                val url = request.url.toString()
+                val ref = if (face != null) MediaAssetRef.faceCrop(url,id,fields[1])
+                    else {
+                        val rep = when (match.groupValues[2]) {
+                            "preview" -> MediaRep.preview
+                            "thumbnail/tiny" -> MediaRep.tiny
+                            else -> MediaRep.thumbnail
+                        }
+                        MediaAssetRef(url,id,fields[1],rep,CacheSubject.media)
+                    }
+                return unitResponse(chain,request,scope,ref)
             }
-            return unitResponse(chain,request,scope,MediaAssetRef(request.url.toString(),id,fields[1],rep))
         }
-        val asset = request.method == "GET" && AUX_IMAGE_PATH.matches(request.url.encodedPath)
         val metadata = (request.method == "POST" && request.url.encodedPath in OFFLINE_READ_PATHS) ||
             (request.method == "GET" && request.url.encodedPath == "/api/v1/client/capabilities")
-        if (!asset && !metadata) {
+        if (!metadata) {
             val response = chain.proceed(request)
             if (request.method != "GET" && !request.url.encodedPath.startsWith("/api/v1/media-load/") && request.url.pathSegments.last() !in READ_OPERATIONS && response.isSuccessful) {
                 mutationSequence.update { it + 1 }
-                faceGeneration.incrementAndGet()
-                try { cache.removePrefix("faces-") } catch (_: IOException) { /* Best-effort invalidation. */ }
+                try { cache.invalidateListings(FACE_LISTINGS) } catch (_: IOException) { /* Cache maintenance is best effort. */ }
             }
             return response
         }
-        val generation = faceGeneration.get()
+        val revision = mutationSequence.value
+        fun current() = namespace() == scope &&
+            (request.url.encodedPath !in FACE_LISTINGS || mutationSequence.value == revision)
         val body = Buffer().also { request.body?.writeTo(it) }
-        val digest = Buffer().writeUtf8(scope).writeUtf8("\n${request.method}\n${request.url}\n")
+        val key = Buffer().writeUtf8(scope).writeUtf8("\n${request.method}\n${request.url}\n")
             .apply { write(body, body.size) }.sha256().hex()
-        val key = if (request.url.encodedPath.startsWith("/api/v1/faces/")) "faces-" + digest else digest
         val cached = try { cache.snapshot(key, now()) } catch (_: IOException) { null }
-        if (cached != null && request.header("Momento-Tile-Upgrade") != null && cached.length > 8L * 1024 * 1024) {
-            cached.close()
-            throw IOException("Cached preview exceeds the tile allowance")
-        }
-        if (cached != null && (!online() || (asset && now() - cached.metadata.validatedAt in 0 until AUX_FRESH_MILLIS))) {
-            return cached.response(request)
-        }
-        // Cache complete representations, including when the video player asks for a range.
-        // Playback still streams; incomplete/cancelled transfers are never published.
-        val networkRequest = request.newBuilder().apply {
-            if (asset && (cached != null || request.header("Range") == "bytes=0-")) {
-                removeHeader("Range"); removeHeader("If-Range")
-            }
-            if (asset && cached != null) {
-                cached.metadata.etag?.let { header("If-None-Match", it) }
-                    ?: cached.metadata.lastModified?.let { header("If-Modified-Since", it) }
-            }
-        }.build()
-        val response = try { chain.proceed(networkRequest) } catch (error: IOException) {
-            if (cached != null && namespace() == scope) return cached.response(request)
+        if (cached != null && !online() && current()) return cached.response(request)
+        val response = try { chain.proceed(request) } catch (error: IOException) {
+            if (cached != null && current()) return cached.response(request)
             cached?.close()
             throw error
         }
-        if (namespace() != scope || (request.url.encodedPath.startsWith("/api/v1/faces/") && faceGeneration.get() != generation)) { cached?.close(); return response }
+        if (!current()) { cached?.close(); return response }
         if (response.code == 304 && cached != null) {
             response.close()
             try { cache.revalidated(cached, now()) } catch (_: IOException) { /* Keep the usable snapshot. */ }
@@ -99,12 +88,10 @@ internal class MediaCacheInterceptor(
         if (response.code != 200 || responseBody == null) return response
         val editor = try {
             cache.begin(key, responseBody.contentLength(), CachedMediaMetadata(
-                responseBody.contentType()?.toString(), response.header("ETag"), response.header("Last-Modified"), now(),
+                responseBody.contentType()?.toString(), response.header("ETag"), response.header("Last-Modified"), now(), request.url.encodedPath,
             ))
         } catch (_: IOException) { null } ?: return response
-        return tee(response, editor) {
-            namespace() == scope && (!request.url.encodedPath.startsWith("/api/v1/faces/") || faceGeneration.get() == generation)
-        }
+        return tee(response, editor, ::current)
     }
 
     private fun unitResponse(chain: Interceptor.Chain, request: Request, scope: String, ref: MediaAssetRef): Response {
@@ -117,7 +104,7 @@ internal class MediaCacheInterceptor(
             }
             return hit.response(request)
         }
-        val ticket = try { cache.prepare(key,ref.mediaId,requireNotNull(ref.assetVersion)) } catch (_: IOException) { return chain.proceed(request) }
+        val ticket = try { cache.prepare(key,ref.mediaId,requireNotNull(ref.assetVersion),ref.subject) } catch (_: IOException) { return chain.proceed(request) }
         try {
             // Unknown-length range probes keep Range. A complete 206 can fill the unit.
             val response = chain.proceed(request)
@@ -211,10 +198,10 @@ internal class MediaCacheInterceptor(
 
     internal companion object {
         val mutationSequence = kotlinx.coroutines.flow.MutableStateFlow(0L)
+        private val FACE_LISTINGS = setOf("/api/v1/faces/groups/get", "/api/v1/faces/groups/list")
         private val READ_OPERATIONS = setOf("clusters", "version", "get", "list", "status", "markers", "authenticate", "refresh")
-        const val AUX_FRESH_MILLIS = 5L * 60 * 1000
         private val UNIT_PATH = Regex("/api/v1/(?:media|trash)/([0-9]+)/(thumbnail(?:/tiny)?|preview)")
-        private val AUX_IMAGE_PATH = Regex("/api/v1/(faces/(groups|detections)/[^/]+/thumbnail|places/[^/]+/thumbnail)")
+        private val FACE_CROP_PATH = Regex("/api/v1/faces/detections/([0-9]+)/thumbnail")
         val OFFLINE_READ_PATHS = setOf(
             "/api/v1/user/get", "/api/v1/timeline/list", "/api/v1/album/list", "/api/v1/album/get",
             "/api/v1/places/list", "/api/v1/places/get", "/api/v1/faces/groups/list", "/api/v1/faces/groups/get",

@@ -1,3 +1,5 @@
+import 'fake-indexeddb/auto'
+import { activateNamespace } from '../../../src/frontend/lib/mediaLoading/cache/namespace'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -61,6 +63,8 @@ vi.mock('../../../src/frontend/components/viewer/Lightbox', () => ({
   },
 }))
 
+import { useAssetFixture } from '../lib/mediaLoading/browserFixture'
+import { scheduler } from '../../../src/frontend/lib/mediaLoading/loadScheduler'
 import Faces from '../../../src/frontend/pages/Faces'
 
 function renderFaces(path = '/faces') {
@@ -78,10 +82,12 @@ function renderFaces(path = '/faces') {
   )
 }
 
+useAssetFixture()
 describe('Faces page', () => {
   let intersectionCallback: IntersectionObserverCallback | undefined
 
   beforeEach(() => {
+    scheduler.reset()
     mocks.role = 'user'
     mocks.listGroups.mockReset()
     mocks.getGroup.mockReset()
@@ -90,7 +96,9 @@ describe('Faces page', () => {
     mocks.reject.mockReset()
     mocks.reject.mockResolvedValue({ rejectedCount: 1 })
     mocks.lightbox.mockReset()
-    mocks.getThumbnailURL.mockReturnValue('blob:face')
+    mocks.getThumbnailURL.mockImplementation(
+      ({ faceGroupId }) => '/api/v1/faces/groups/' + faceGroupId + '/thumbnail'
+    )
     mocks.listGroups.mockResolvedValue({
       groups: [
         { faceGroupId: 5, faceCount: 4, mediaCount: 3 },
@@ -103,11 +111,15 @@ describe('Faces page', () => {
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(callback: IntersectionObserverCallback) {
-          intersectionCallback = callback
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(node: Element) {
+          if (node instanceof HTMLImageElement) {
+            this.callback(
+              [{ isIntersecting: true } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver
+            )
+          } else intersectionCallback = this.callback
         }
-
-        observe() {}
         disconnect() {}
       }
     )
@@ -131,8 +143,7 @@ describe('Faces page', () => {
     const heading = screen.getByRole('heading', { name: 'Faces' })
     expect(heading.closest('[data-page-frame="true"]')).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Face group 5, 3 media' }).parentElement?.parentElement
-        ?.className
+      screen.getByRole('link', { name: 'Face group 5, 3 media' }).closest('.grid')?.className
     ).toContain('2xl:grid-cols-8')
   })
 
@@ -140,10 +151,10 @@ describe('Faces page', () => {
     renderFaces()
     const link = await screen.findByRole('link', { name: 'Face group 5, 3 media' })
     const image = link.querySelector('img')!
-    const originalURL = image.src
+    await waitFor(() => expect(image.src).toContain('blob:'))
     fireEvent.error(image)
     fireEvent.click(screen.getByRole('button', { name: 'Retry thumbnail for face group 5' }))
-    expect(image.src).not.toBe(originalURL)
+    await waitFor(() => expect(image.src).toContain('blob:'))
     expect(screen.queryByRole('button', { name: 'Retry thumbnail for face group 5' })).toBeNull()
     expect(mocks.getGroup).not.toHaveBeenCalled()
   })
@@ -175,6 +186,51 @@ describe('Faces page', () => {
     )
   })
 
+  it('shares the representative with detail and loads one new crop when merge changes it', async () => {
+    activateNamespace(1, true)
+    mocks.role = 'admin'
+    const group = {
+      faceGroupId: 5,
+      faceCount: 1,
+      mediaCount: 1,
+      representativeFaceId: 10,
+      representativeCropVersion: 'A',
+    }
+    const other = { ...group, faceGroupId: 8 }
+    mocks.listGroups.mockResolvedValue({ groups: [group, other], nextCursor: null, hasMore: false })
+    mocks.getGroup.mockResolvedValue({
+      group,
+      media: [{ id: 51 }, { id: 52 }],
+      faces: [{ faceId: 10, mediaId: 51, cropVersion: 'A' }],
+    })
+    mocks.mergeGroups.mockImplementation(async () => {
+      const merged = { ...group, representativeFaceId: 11, representativeCropVersion: 'B' }
+      mocks.listGroups.mockResolvedValue({ groups: [merged], nextCursor: null, hasMore: false })
+      return { group: merged }
+    })
+    renderFaces()
+    const link = await screen.findByRole('link', { name: 'Face group 5, 1 media' })
+    await waitFor(() => expect(link.querySelector('img')?.src).toContain('blob:'))
+    await userEvent.click(link)
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Select media 51' }))
+    await waitFor(() =>
+      expect((screen.getByAltText('Face 10 in media 51') as HTMLImageElement).src).toContain(
+        'blob:'
+      )
+    )
+    await userEvent.keyboard('{Backspace}')
+    await userEvent.click(screen.getByRole('button', { name: 'Select face group 5' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Select face group 8' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Merge groups' }))
+    await waitFor(() =>
+      expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+        '/api/v1/faces/detections/10/thumbnail',
+        '/api/v1/faces/detections/11/thumbnail',
+      ])
+    )
+  })
+
   it('loads the next face-group page when the scroll sentinel approaches', async () => {
     mocks.listGroups
       .mockResolvedValueOnce({
@@ -193,6 +249,7 @@ describe('Faces page', () => {
     const firstThumbnail = screen
       .getByRole('link', { name: 'Face group 5, 3 media' })
       .querySelector('img')!
+    await waitFor(() => expect(firstThumbnail.src).toContain('blob:'))
     const originalURL = firstThumbnail.src
     expect(firstThumbnail.getAttribute('loading')).toBe('lazy')
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000)
@@ -272,6 +329,7 @@ describe('Faces page', () => {
         .getByRole('link', { name: `Face group ${group.faceGroupId}, 1 media` })
         .querySelector('img')!
     )
+    await waitFor(() => expect(thumbnails.every((img) => img.src.startsWith('blob:'))).toBe(true))
     const urls = thumbnails.map((img) => img.src)
     const changes: MutationRecord[] = []
     const observer = new MutationObserver((records) => changes.push(...records))

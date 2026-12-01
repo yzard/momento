@@ -47,6 +47,8 @@ stored representatives at startup so configuration changes apply to existing gro
 representative is not visible to a requesting user, thumbnail lookup applies the same configured
 score to that user's accessible members.
 
+Listings identify the visible representative with `representativeFaceId` and `representativeCropVersion`. The latter equals that detection’s `cropVersion`. [Version formula](../faces_places_cache_design.md#32-face-crop-cropversion)
+
 The face-group list is sorted in the backend before `LIMIT`/`OFFSET`: distinct visible media count
 descending, then face-group ID ascending as the stable tie-breaker. Do not sort paginated face
 groups in the frontend, and do not use raw face count in place of distinct accessible media count.
@@ -92,6 +94,6 @@ A directly opened detail URL closes to its collection list.
 Faces selection bars show selected face thumbnails. Detail titles use `Face Group #<groupId>`.
 Only administrators see rejection controls. Selecting a media item with one group detection
 selects that detection; media with multiple detections requires explicit crop selection.
-Mutation success invalidates local Faces metadata and representative caches, including Android
-persisted snapshots and in-flight cache publication. Other clients refresh through their
+Mutation success invalidates Faces metadata, including Android offline listings and their pending writes.
+Clients use the new representative identity on the next read. Existing crop entries age out through the shared cache. Other clients refresh through their
 existing on-demand freshness checks; exclusion is authoritative in backend reads immediately.

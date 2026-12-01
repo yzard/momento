@@ -16,7 +16,8 @@ import PageState from '../components/ui/PageState'
 import ManagedLightbox from '../components/viewer/ManagedLightbox'
 import { useCollectionLightbox } from '../hooks/useCollectionLightbox'
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll'
-import { useEffect, useState } from 'react'
+import { useInViewport } from '../hooks/useInViewport'
+import { mediaApi } from '../api/media'
 import { queryKeys } from '../lib/queryKeys'
 
 const PAGE_LIMIT = 100
@@ -111,7 +112,7 @@ function PlaceList() {
         {places.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {places.map((place) => (
-              <PlaceCard key={place.placeId} place={place} />
+              <PlaceCard key={place.placeId} place={place} active={active} />
             ))}
           </div>
         ) : null}
@@ -128,29 +129,19 @@ function PlaceList() {
   )
 }
 
-function PlaceCard({ place }: { place: PlaceSummary }) {
-  const cardRef = useRef<HTMLAnchorElement>(null)
-  const [path, setPath] = useState<string | null>(null)
-  const thumbnailUrl = useScheduledAsset(path, 2, null, null, 'thumbnail')
-  useEffect(() => {
-    if (!cardRef.current) return
-    let active = true
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          void placesApi.getCover(place.placeId).then((url) => {
-            if (active) setPath(url)
-          })
-        } else setPath(null)
-      },
-      { rootMargin: '400px' }
-    )
-    observer.observe(cardRef.current)
-    return () => {
-      active = false
-      observer.disconnect()
-    }
-  }, [place.placeId])
+function PlaceCard({ place, active }: { place: PlaceSummary; active: boolean }) {
+  const { ref: cardRef, visible } = useInViewport<HTMLAnchorElement>()
+  const ref =
+    place.coverMediaId != null && place.coverAssetVersion != null
+      ? { mediaId: place.coverMediaId, assetVersion: place.coverAssetVersion }
+      : null
+  const path =
+    active && visible
+      ? ref
+        ? mediaApi.getThumbnailURL(ref.mediaId, 'normal')
+        : placesApi.getCover(place.placeId)
+      : null
+  const thumbnailUrl = useScheduledAsset(path, 2, ref, 'thumbnail')
   const region = [place.state, place.country].filter(Boolean).join(', ')
   const accessibleLocation = [place.city, place.state, place.country].filter(Boolean).join(', ')
 

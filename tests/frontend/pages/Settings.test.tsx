@@ -123,6 +123,9 @@ it('shows live cache usage, changes from another tab, and an immediate clear', a
   await other.deleteMapTilesExcept('session', 'v', undefined)
   await other.putMapTile('session', 'v', '10/0/0', [], Date.now())
   await screen.findByText('1 media · 1 map tiles')
+  const face = unitIdentity('session', { faceId: 1, cropVersion: 'v' })!
+  await other.commit((await other.begin(face, 'thumbnail'))!, new Blob(['crop']))
+  await screen.findByText('1 media · 1 map tiles · 1 faces')
   expect(screen.getByText('1.0 MiB / 512 MiB')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Clear media cache' }))
   await screen.findByText('No cached items')

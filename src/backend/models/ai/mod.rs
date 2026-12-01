@@ -79,6 +79,8 @@ pub struct FaceGroupsMergeRequest {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FaceGroupResponse {
+    pub representative_face_id: Option<i64>,
+    pub representative_crop_version: Option<String>,
     pub face_group_id: i64,
     pub face_count: i64,
     pub media_count: i64,
@@ -114,6 +116,7 @@ pub struct RejectFacesResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FaceDetectionResponse {
+    pub crop_version: Option<String>,
     pub face_id: i64,
     pub media_id: i64,
     pub input_sequence: i64,
@@ -121,4 +124,16 @@ pub struct FaceDetectionResponse {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+}
+
+const FACE_CROP_ARTIFACT_VERSION: u32 = 1;
+
+pub fn face_crop_version(id: i64, path: &str, hash: Option<&str>) -> Option<String> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    use sha2::{Digest, Sha256};
+    let input = format!(
+        "face-crop\n{FACE_CROP_ARTIFACT_VERSION}\n{id}\n{path}\n{}",
+        hash?
+    );
+    Some(URL_SAFE_NO_PAD.encode(Sha256::digest(input))[..22].to_owned())
 }

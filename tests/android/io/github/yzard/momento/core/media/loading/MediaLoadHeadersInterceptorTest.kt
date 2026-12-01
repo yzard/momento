@@ -31,6 +31,17 @@ class MediaLoadHeadersInterceptorTest {
             }
             assertEquals(1, server.requestCount)
             val sent = server.takeRequest()
+            val crop = request.newBuilder().url(server.url("/api/v1/faces/detections/7/thumbnail"))
+                .header("Momento-Cache-Unit", "face:7;hash.1").build()
+            for (version in listOf("A", "B")) {
+                server.enqueue(MockResponse().setBody(version))
+                val versioned = crop.newBuilder().header("Momento-Cache-Unit", "face:7;$version").build()
+                repeat(2) { client.newCall(versioned).execute().use { assertEquals(version,it.body!!.string()) } }
+                val miss = server.takeRequest()
+                assertNotNull(miss.getHeader("Momento-Load-Session"))
+                assertNull(miss.getHeader("If-None-Match"))
+            }
+            assertEquals(3,server.requestCount)
             assertNull(sent.getHeader("Momento-Cache-Unit"))
             assertEquals(MediaLoadSession.hint()!!.sessionId, sent.getHeader("Momento-Load-Session"))
             assertEquals(MediaLoadSession.hint()!!.generation.toString(), sent.getHeader("Momento-Load-Generation"))

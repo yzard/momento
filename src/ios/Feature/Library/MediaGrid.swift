@@ -2,8 +2,10 @@ import SwiftUI
 
 struct RemoteImage: View {
     @Environment(AppModel.self) private var model
-    let path: String
-    var ref: MediaAssetRef?
+    @Environment(\.pageActive) private var active
+    let ref: MediaAssetRef
+    var tracksScroll = false
+    @State private var visible = false
     var rep: MediaRep = .thumbnail
     @State private var image: UIImage?
     @State private var failed = false
@@ -12,12 +14,11 @@ struct RemoteImage: View {
             Rectangle().fill(.quaternary)
             if let image { Image(uiImage: image).resizable().scaledToFill() }
             else { Image(systemName: failed ? "photo.badge.exclamationmark" : "photo").foregroundStyle(.secondary) }
-        }.clipped().task(id: "\(path):\(ref?.assetVersion ?? ""):\(model.cache != nil)-\(MediaLoadDisplay.shared.revision)") {
+        }.clipped().onScrollVisibilityChange(threshold: 0.01) { visible = $0 }.onChange(of: ref) { image = nil; failed = false }.task(id: "\(ref.path):\(ref.assetVersion ?? ""):\(model.cache != nil)-\(active)-\(!tracksScroll || visible)-\(MediaLoadDisplay.shared.revision)") {
+            guard active, !tracksScroll || visible else { return }
             do {
                 if let cache = model.cache {
-                    let bytes: Data
-                    if let ref { bytes = try await cache.data(ref: ref,rep: rep,api: model.api,priority: 2) }
-                    else { bytes = try await cache.auxiliary(path: path,api: model.api) }
+                    let bytes = try await cache.data(ref: ref,rep: rep,api: model.api,priority: 2)
                     try Task.checkCancellation()
                     image = UIImage(data: bytes)
                 }

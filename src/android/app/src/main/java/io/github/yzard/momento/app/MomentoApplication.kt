@@ -70,6 +70,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import io.github.yzard.momento.core.ui.LocalMediaOrigin
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -220,13 +221,15 @@ fun MomentoApplication(
                 signedIn = { loadedUser -> user = loadedUser },
                 passwordChangeRequired = { loadedUser -> passwordChangeUser = loadedUser },
             )
-            else -> MainShell(repository, settingsStore, user) { loadedUser ->
-                if (loginRequirement(loadedUser) == LoginRequirement.CHANGE_PASSWORD) {
-                    repository.requirePasswordChange()
-                    user = null
-                    passwordChangeUser = loadedUser
-                } else {
-                    user = loadedUser
+            else -> CompositionLocalProvider(LocalMediaOrigin provides loadedSettings.origin) {
+                MainShell(repository, settingsStore, user) { loadedUser ->
+                    if (loginRequirement(loadedUser) == LoginRequirement.CHANGE_PASSWORD) {
+                        repository.requirePasswordChange()
+                        user = null
+                        passwordChangeUser = loadedUser
+                    } else {
+                        user = loadedUser
+                    }
                 }
             }
         }
@@ -649,6 +652,7 @@ private fun MainShell(
                         .background(MaterialTheme.colorScheme.background),
                 ) {
                     ShellDestination(
+                        active = shellState.viewer == null,
                         route = shellState.contentRoute,
                         timelinePeriod = shellState.timelinePeriod,
                         timelineSearchQuery = shellState.timelineSearchQuery,
@@ -967,6 +971,7 @@ private fun drawerIcon(destination: Destination) = when (destination) {
 
 @Composable
 private fun ShellDestination(
+    active: Boolean,
     route: MainRoute,
     timelinePeriod: TimelinePeriod,
     timelineSearchQuery: String,
@@ -1018,8 +1023,8 @@ private fun ShellDestination(
         )
         Destination.ALBUMS -> AlbumsScreen(repository, libraryChange, openAlbum)
         Destination.MAP -> NativeMapScreen(repository, libraryChange, openMedia)
-        Destination.PLACES -> PlacesScreen(repository, libraryChange, route is MainRoute.Collection, openPlace)
-        Destination.FACES -> FacesScreen(repository, user?.role == "admin", libraryChange, route is MainRoute.Collection, openFace)
+        Destination.PLACES -> PlacesScreen(repository, libraryChange, active && route is MainRoute.Collection, openPlace)
+        Destination.FACES -> FacesScreen(repository, user?.role == "admin", libraryChange, active && route is MainRoute.Collection, openFace)
         Destination.DEDUPLICATE -> DeduplicateScreen(repository, user?.role == "admin", libraryChange, openMedia)
         Destination.TRASH -> TrashScreen(repository)
         Destination.ADMIN_IMPORT -> AdminScreen(repository, settingsStore, AdminSection.IMPORT, user?.id)
@@ -1032,7 +1037,7 @@ private fun ShellDestination(
         PlaceDetailScreen(repository, route.place, closeDetail, libraryChange, openMedia)
     }
     if (route is MainRoute.FaceDetail) Surface(Modifier.fillMaxSize()) {
-        FaceGroupDetailScreen(repository, route.group, user?.role == "admin", closeDetail, libraryChange, openMedia)
+        FaceGroupDetailScreen(repository, route.group, user?.role == "admin", active, closeDetail, libraryChange, openMedia)
     }
 
 }

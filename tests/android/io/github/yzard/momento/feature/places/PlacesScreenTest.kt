@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlacesScreenTest {
+    @Test fun coverUsesTheTimelineRefAndLegacyRowsUseOnlyMemory() {
+        val place = Place("city", "Paris", null, "France", 2, 17, "v")
+        assertEquals(io.github.yzard.momento.core.cache.MediaAssetRef.thumbnail("https://fixture.test",17,"v"),place.coverRef("https://fixture.test"))
+        val old = place.copy(coverAssetVersion = null).coverRef("https://fixture.test")
+        assertEquals("https://fixture.test/api/v1/places/city/thumbnail",old.url)
+        assertEquals(null,old.assetVersion)
+    }
+
     @Test fun placeIdsAreOpaque() { assertTrue("city%2Fstate".isNotBlank()) }
 
     @Test

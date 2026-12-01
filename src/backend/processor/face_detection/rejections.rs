@@ -13,6 +13,11 @@ pub fn visible_faces(
         .prepare(sql::VISIBLE_FACES)?
         .query_map(params![group, user], |row| {
             Ok(FaceDetectionResponse {
+                crop_version: crate::models::face_crop_version(
+                    row.get(0)?,
+                    row.get_ref(7)?.as_str()?,
+                    row.get::<_, Option<String>>(8)?.as_deref(),
+                ),
                 face_id: row.get(0)?,
                 media_id: row.get(1)?,
                 input_sequence: row.get(2)?,

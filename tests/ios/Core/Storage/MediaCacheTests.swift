@@ -169,19 +169,53 @@ final class MediaCacheTests: XCTestCase {
         XCTAssertEqual(f.requests.count,1)
     }
 
-    func testAuxiliaryBudgetSurvivesMediaPressure() async throws {
-        let f = try CacheFixture(limit: 16384)
+    func testFaceAndPlaceHitsAndVersionChangesAcrossRestart() async throws {
+        let f = try CacheFixture()
         defer { f.cleanup() }
-        for id in 1...12 { _ = try await f.cache.auxiliary(path: "places/\(id)/thumbnail",api: f.api) }
-        let aux = f.root.appending(path: "aux")
-        let files = try FileManager.default.contentsOfDirectory(at: aux,includingPropertiesForKeys: [.fileSizeKey])
-        let size = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
-        XCTAssertGreaterThan(size,0)
-        XCTAssertLessThanOrEqual(size,2048)
-        for id: Int64 in 1...40 {
-            _ = try await f.cache.data(ref: MediaAssetRef(id,"v",.preview),rep: .preview,api: f.api,priority: 0)
+        let legacy = f.root.appending(path: "aux")
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        try Data([1]).write(to: legacy.appending(path: "thumbnail"))
+        let place = Place(coverMediaId: 1, coverAssetVersion: "A", placeId:"city",city:"city",country:"country",mediaCount:1)
+        let group = FaceGroup(representativeFaceId:1, representativeCropVersion:"A",faceGroupId:2,faceCount:1,mediaCount:1)
+        let canonical = MediaAssetRef(1,"A",.thumbnail)
+        XCTAssertEqual(place.coverRef.unitKey(namespace:"login"),canonical.unitKey(namespace:"login"))
+        await f.api.loads.configure(true)
+        for ref in [group.coverRef, place.coverRef] {
+            _ = try await f.cache.data(ref:ref,rep:.thumbnail,api:f.api,priority:2)
         }
-        XCTAssertEqual(Set(files),Set(try FileManager.default.contentsOfDirectory(at: aux,includingPropertiesForKeys: nil)))
+        let ns = SHA256Key.value(f.session.origin.absoluteString + "\n" + f.session.namespace)
+        let mediaKey = try XCTUnwrap(canonical.unitKey(namespace: ns))
+        let manifest = f.root.appending(path: "units/\(mediaKey)/unit.json")
+        var oldRecord = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String:Any])
+        oldRecord.removeValue(forKey: "subject")
+        try JSONSerialization.data(withJSONObject: oldRecord).write(to: manifest)
+        let disk = try MediaCache(root:f.root,origin:f.session.origin,login:f.session.namespace,limit:65536)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path))
+        XCTAssertEqual(f.requests.map { $0.url?.path }, ["/api/v1/faces/detections/1/thumbnail", "/api/v1/media/1/thumbnail"])
+        XCTAssertTrue(f.requests.allSatisfy { $0.value(forHTTPHeaderField:"Momento-Load-Session") != nil })
+        for ref in [MediaAssetRef(faceCrop:1,version:"A"),canonical] {
+            _ = try await disk.data(ref:ref,rep:.thumbnail,api:f.api,priority:2)
+        }
+        XCTAssertEqual(f.requests.count,2)
+        let usage = await disk.usage
+        XCTAssertEqual(usage.mediaItems,1)
+        XCTAssertEqual(usage.faceCrops,1)
+        let marker = Date(timeIntervalSince1970: 1000)
+        let updated = [MediaAssetRef(faceCrop: 1, version: "B"), MediaAssetRef(1, "B", .thumbnail)]
+        for (old, ref) in zip([group.coverRef, place.coverRef], updated) {
+            let key = try XCTUnwrap(old.unitKey(namespace: ns))
+            let oldManifest = f.root.appending(path: "units/\(key)/unit.json")
+            try FileManager.default.setAttributes([.modificationDate: marker], ofItemAtPath: oldManifest.path)
+            let expected = Data([UInt8(f.requests.count + 1)])
+            CacheProtocol.state.withLock { $0[f.session.origin.host!,default:.init()].data = expected }
+            for _ in 0..<2 {
+                let bytes = try await disk.data(ref:ref,rep:.thumbnail,api:f.api,priority:2)
+                XCTAssertEqual(bytes,expected)
+            }
+            let attributes = try FileManager.default.attributesOfItem(atPath: oldManifest.path)
+            XCTAssertEqual(attributes[.modificationDate] as? Date, marker)
+        }
+        XCTAssertEqual(f.requests.count,4)
     }
 }
 
@@ -223,6 +257,6 @@ extension MediaCacheTests {
         try await f.cache.setLimit(8192)
         try await f.cache.clear()
         for _ in 0..<100 where model.cacheUsage.bytes != 0 { try await Task.sleep(for:.milliseconds(5)) }
-        XCTAssertEqual(model.cacheUsage,CacheUsage(bytes:0,mediaItems:0,mapTiles:0,budgetBytes:8192))
+        XCTAssertEqual(model.cacheUsage,CacheUsage(bytes:0,mediaItems:0,mapTiles:0, faceCrops:0,budgetBytes:8192))
     }
 }

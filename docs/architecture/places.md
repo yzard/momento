@@ -10,6 +10,8 @@ visible media count descending, then city, state, and country ascending. Place i
 opaque encodings of the complete tuple. Manual GPS changes immediately recompute or clear the local
 reverse-geocoded fields so grouping cannot retain stale location names.
 
+Listings return `coverMediaId` and `coverAssetVersion` from the visible cover media. [Version formula](../faces_places_cache_design.md#31-place-cover-reuse-assetversion)
+
 Place covers reuse normal thumbnails; WebGUI and Android crop them to 3:2 at display time.
 `image_aesthetics` uses the canonical photo original or the shared full-resolution video frame.
 Cover ranking prefers completed

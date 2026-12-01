@@ -72,6 +72,8 @@ import io.github.yzard.momento.core.model.Album
 import io.github.yzard.momento.core.model.AlbumDetail
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.ui.MemoryCardOverlay
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.ui.LocalMediaOrigin
 import io.github.yzard.momento.core.ui.ScheduledThumbnail
 import io.github.yzard.momento.feature.media.MediaGrid
 import io.github.yzard.momento.feature.media.MomentoCollectionDetail
@@ -631,8 +633,7 @@ private fun AlbumThumbnailCollage(album: Album, repository: MomentoRepository) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
             thumbnailMediaIds.getOrNull(index)?.let { mediaId ->
                 ScheduledThumbnail(
-                    assetVersion = album.thumbnailAssetVersions.getOrNull(index) ?: album.coverAssetVersion.takeIf { album.coverMediaId == mediaId },
-                    mediaId = mediaId,
+                    ref = MediaAssetRef.thumbnail(LocalMediaOrigin.current, mediaId, album.thumbnailAssetVersions.getOrNull(index) ?: album.coverAssetVersion.takeIf { album.coverMediaId == mediaId }),
                     repository = repository,
                     modifier = Modifier.fillMaxSize(),
                 )

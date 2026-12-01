@@ -56,7 +56,7 @@ class MomentoAsyncImageInstrumentedTest {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val permitPreview = CountDownLatch(1)
         fun png(color: Int): ByteArray {
-            val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(if (color == Color.BLUE) 8 else 2, 2, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(color)
             return ByteArrayOutputStream().use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
@@ -76,18 +76,25 @@ class MomentoAsyncImageInstrumentedTest {
             override suspend fun trashThumbnailUrl(mediaId: Long) = error("Unexpected trash request")
             override fun authenticatedImageLoader(context: android.content.Context) = loader
         }
-        val media = Media(987654, "fixture.png", "fixture.png", "image", createdAt = "")
+        val media = Media(987654, "fixture.png", "fixture.png", "image", width = 8, height = 2, createdAt = "")
         composeRule.setContent {
             ProgressiveMomentoImage(media, repository, false, false, true, true,
-                androidx.compose.ui.layout.ContentScale.Crop, Modifier.size(80.dp).testTag("progressive"))
+                androidx.compose.ui.layout.ContentScale.Fit, Modifier.size(80.dp).testTag("progressive"))
         }
         fun center() = composeRule.onNodeWithTag("progressive").captureToImage().let {
             it.toPixelMap()[it.width / 2, it.height / 2]
         }
         try {
             composeRule.waitUntil(10000) { center().let { it.red > 0.95f && it.blue < 0.05f } }
+            fun outsideIsClear() = composeRule.onNodeWithTag("progressive").captureToImage().let { image ->
+                val pixel = image.toPixelMap()[image.width / 2, image.height / 8]
+                pixel.red < 0.95f || pixel.green > 0.05f
+            }
+            org.junit.Assert.assertTrue(outsideIsClear())
             permitPreview.countDown()
             composeRule.waitUntil(10000) { center().let { it.blue > 0.95f && it.red < 0.05f } }
+            org.junit.Assert.assertTrue(outsideIsClear())
+            composeRule.onNodeWithTag("viewerPlaceholder", useUnmergedTree = true).assertDoesNotExist()
         } finally { permitPreview.countDown(); loader.shutdown() }
     }
 

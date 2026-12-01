@@ -1,29 +1,43 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { scheduler, type Priority } from '../lib/mediaLoading/loadScheduler'
 import { loadMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
-import type { Rep } from '../lib/mediaLoading/cache/unitKey'
+import type { Rep, AssetRef } from '../lib/mediaLoading/cache/unitKey'
 import type { Asset } from '../lib/mediaLoading/objectUrlCache'
 
 // Marker and strip parents already restrict children to the visible window.
 export function useScheduledAsset(
   path: string | null,
   priority: Priority,
-  mediaId: number | null,
-  assetVersion: string | null | undefined,
-  rep: Rep
+  ref: AssetRef | null,
+  rep: Rep,
+  retry = 0,
+  onError?: () => void
 ) {
+  const face = ref != null && 'faceId' in ref
+  const id = face ? ref.faceId : ref?.mediaId
+  const version = face ? ref.cropVersion : ref?.assetVersion
   const generation = useSyncExternalStore(scheduler.subscribe, scheduler.snapshot)
   const [loaded, setLoaded] = useState<{
     path: string
     url: string
-    assetVersion?: string | null
+    version?: string | null
+    retry: number
+    generation: number
   } | null>(null)
   useEffect(() => {
-    if (!path) return
+    if (!path) {
+      setLoaded(null)
+      return
+    }
     const controller = new AbortController()
     let held: Asset | undefined
     void loadMediaAsset({
-      ref: mediaId == null ? null : { mediaId, assetVersion },
+      ref:
+        id == null
+          ? null
+          : face && version != null
+            ? { faceId: id, cropVersion: version }
+            : { mediaId: id, assetVersion: version },
       url: path,
       rep,
       priority,
@@ -32,15 +46,22 @@ export function useScheduledAsset(
       .then((asset) => {
         if (controller.signal.aborted) return asset.release()
         held = asset
-        setLoaded({ path, url: asset.url, assetVersion })
+        setLoaded({ path, url: asset.url, version, retry, generation })
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        if (!controller.signal.aborted) onError?.()
+      })
     return () => {
       controller.abort()
       held?.release()
     }
-  }, [path, priority, generation, mediaId, assetVersion, rep])
-  return loaded && loaded.path === path && loaded.assetVersion === assetVersion
+  }, [path, priority, generation, id, version, face, rep, retry, onError])
+  return loaded &&
+    loaded.path === path &&
+    loaded.version === version &&
+    loaded.retry === retry &&
+    loaded.generation === generation
     ? loaded.url
     : undefined
 }

@@ -1,7 +1,9 @@
-import { apiClient } from './client'
-import type { Media } from './types'
+import { apiClient } from '../client'
+import type { Media } from '../types'
 
 export interface PlaceSummary {
+  coverMediaId?: number | null
+  coverAssetVersion?: string | null
   placeId: string
   city: string
   state: string | null
@@ -44,6 +46,5 @@ export const placesApi = {
     return response.data
   },
 
-  getCover: async (placeId: string): Promise<string> =>
-    `/api/v1/places/${encodeURIComponent(placeId)}/thumbnail`,
+  getCover: (placeId: string): string => `/api/v1/places/${encodeURIComponent(placeId)}/thumbnail`,
 }

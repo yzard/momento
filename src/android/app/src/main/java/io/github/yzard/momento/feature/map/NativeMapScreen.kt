@@ -1,5 +1,6 @@
 package io.github.yzard.momento.feature.map
 
+import io.github.yzard.momento.core.cache.CacheSubject
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.core.cache.MediaRep
 import android.content.Context
@@ -520,7 +521,7 @@ private suspend fun loadClusterThumbnail(
     version: String?,
 ): Bitmap? {
     return try {
-        MediaPrefetcher.load(context, repository, MediaAssetRef(repository.thumbnailUrl(representativeId, tiny),representativeId,version,if (tiny) MediaRep.tiny else MediaRep.thumbnail), 2, CLUSTER_THUMBNAIL_REQUEST_PX)
+        MediaPrefetcher.load(context, repository, MediaAssetRef(repository.thumbnailUrl(representativeId, tiny),representativeId,version,if (tiny) MediaRep.tiny else MediaRep.thumbnail,CacheSubject.media), 2, CLUSTER_THUMBNAIL_REQUEST_PX)
     } catch (error: kotlinx.coroutines.CancellationException) {
         throw error
     } catch (_: Exception) { null }

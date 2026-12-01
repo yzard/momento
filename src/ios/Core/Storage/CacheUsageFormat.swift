@@ -4,6 +4,7 @@ struct CacheUsage: Sendable, Equatable {
     let bytes: Int
     let mediaItems: Int
     let mapTiles: Int
+    let faceCrops: Int
     let budgetBytes: Int
 
     static func size(_ bytes: Int, limit: Bool) -> String {
@@ -15,6 +16,6 @@ struct CacheUsage: Sendable, Equatable {
     }
     var primary: String { Self.size(bytes,limit:false) + " / " + Self.size(budgetBytes,limit:true) }
     var secondary: String {
-        mediaItems + mapTiles == 0 ? "No cached items" : "\(mediaItems.formatted()) media · \(mapTiles.formatted()) map tiles"
+        mediaItems + mapTiles + faceCrops == 0 ? "No cached items" : "\(mediaItems.formatted()) media · \(mapTiles.formatted()) map tiles" + (faceCrops > 0 ? " · \(faceCrops.formatted()) faces" : "")
     }
 }

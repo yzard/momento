@@ -1,5 +1,6 @@
 package io.github.yzard.momento.feature.viewer
 
+import io.github.yzard.momento.core.cache.CacheSubject
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.core.cache.MediaRep
 import io.github.yzard.momento.core.media.loading.*
@@ -369,7 +370,7 @@ fun ViewerScreen(
         val position=pagerState.settledPage
         val metered=UpgradePolicy.metered(context)
         suspend fun urls(idle:Boolean)=ViewerLoadPlan.create(items,position,idle,metered).map { load->
-            load to MediaAssetRef(if(load.preview) repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false),load.id,load.assetVersion,if(load.preview) MediaRep.preview else MediaRep.thumbnail)
+            load to MediaAssetRef(if(load.preview) repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false),load.id,load.assetVersion,if(load.preview) MediaRep.preview else MediaRep.thumbnail,CacheSubject.media)
         }
         val plan=urls(false)
         MediaLoadSession.begin(urls(true).map{it.second.loadKey(repository.cacheNamespace())}.toSet())
@@ -785,7 +786,7 @@ private fun VideoViewer(
     }
     val player = remember(currentUrl,media.assetVersion) {
         val dataSourceFactory = OkHttpDataSource.Factory(repository.authenticatedHttpClient())
-        MediaAssetRef(currentUrl,media.id,media.assetVersion,MediaRep.preview).unitHeader?.let {
+        MediaAssetRef(currentUrl,media.id,media.assetVersion,MediaRep.preview,CacheSubject.media).unitHeader?.let {
             dataSourceFactory.setDefaultRequestProperties(mapOf(MediaAssetRef.HEADER to it))
         }
         createViewerVideoPlayer(context, dataSourceFactory, viewerDurationHintMs(media.durationSeconds))

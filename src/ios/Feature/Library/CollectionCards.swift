@@ -1,19 +1,18 @@
 import SwiftUI
 
 struct CollectionCover: View {
-    let paths: [String]
     let title: String?
     let subtitle: String?
     let badge: String
     let aspect: CGFloat
-    var refs: [MediaAssetRef] = []
+    let refs: [MediaAssetRef]
     var progressiveId:Int64?
     var assetVersion: String?
     var imageMedia=false
     var body: some View {
         Color.clear.aspectRatio(aspect, contentMode: .fit)
             .overlay {
-                if paths.count > 1 {
+                if refs.count > 1 {
                     VStack(spacing: 1) {
                         HStack(spacing: 1) { thumbnail(0); thumbnail(1) }
                         HStack(spacing: 1) { thumbnail(2); thumbnail(3) }
@@ -37,8 +36,8 @@ struct CollectionCover: View {
     }
     @ViewBuilder private func thumbnail(_ index: Int) -> some View {
         if let progressiveId {
-            ProgressiveRemoteImage(mediaId:progressiveId,assetVersion:assetVersion,variant:paths.first?.hasPrefix("trash/")==true ? "trash":"media",upgrade:imageMedia)
-        } else if paths.indices.contains(index) { RemoteImage(path: paths[index],ref: refs.indices.contains(index) ? refs[index] : nil) }
+            ProgressiveRemoteImage(mediaId:progressiveId,assetVersion:assetVersion,variant:refs.first?.path.hasPrefix("trash/")==true ? "trash":"media",upgrade:imageMedia)
+        } else if refs.indices.contains(index) { RemoteImage(ref: refs[index], tracksScroll: true) }
         else { Rectangle().fill(.quaternary).overlay { Image(systemName: "photo") } }
     }
 }
@@ -53,7 +52,7 @@ struct DuplicateMediaCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button(action: open) { CollectionCover(paths: ["media/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: item.mediaType, aspect: 1,progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image") }.buttonStyle(.plain)
+            Button(action: open) { CollectionCover(title: nil, subtitle: nil, badge: item.mediaType, aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image") }.buttonStyle(.plain)
                 .overlay(alignment: .topLeading) {
                     Button { selected.toggle() } label: { SelectionMark(selected: selected).frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityLabel("Select \(item.originalFilename)")

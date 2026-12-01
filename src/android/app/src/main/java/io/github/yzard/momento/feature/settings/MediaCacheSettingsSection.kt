@@ -28,7 +28,7 @@ internal fun MediaCacheSettingsSection() {
     val context = LocalContext.current
     val store = remember(context) { MediaCacheStore.get(context) }
     val selected by store.limit.collectAsState()
-    val usage by store.usage.collectAsStateWithLifecycle(initialValue = CacheUsage(0,0,0,selected.bytes))
+    val usage by store.usage.collectAsStateWithLifecycle(initialValue = CacheUsage(0,0,0,0,selected.bytes))
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }

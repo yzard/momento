@@ -9,14 +9,22 @@ it.each([
 ])('formats %s MiB', (mib, text) => {
   expect(
     usageFormat(
-      { bytes: Number(mib) * 1048576, mediaItems: 0, mapTiles: 0, budgetBytes: 2 * 1024 ** 3 },
+      {
+        bytes: Number(mib) * 1048576,
+        mediaItems: 0,
+        faceCrops: 0,
+        mapTiles: 0,
+        budgetBytes: 2 * 1024 ** 3,
+      },
       2 * 1024 ** 3
     ).primary
   ).toBe(text + ' / 2 GiB')
 })
 it('labels the effective browser limit', () => {
   expect(
-    usageFormat({ bytes: 0, mediaItems: 0, mapTiles: 0, budgetBytes: 50 * 1048576 }, 512 * 1048576)
-      .primary
+    usageFormat(
+      { bytes: 0, mediaItems: 0, faceCrops: 0, mapTiles: 0, budgetBytes: 50 * 1048576 },
+      512 * 1048576
+    ).primary
   ).toBe('0 MiB / 50 MiB (browser limit)')
 })

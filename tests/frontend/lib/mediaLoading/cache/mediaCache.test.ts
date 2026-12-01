@@ -97,7 +97,7 @@ it('limits map entries to one quarter and leaves media intact', async () => {
   expect((await cache.read(unit.unitKey, 'tiny'))?.size).toBe(1)
 })
 
-it('recounts a version-one database with a bytes-only total on its first open', async () => {
+it('recounts a version-one database with totals from before face crops on its first open', async () => {
   const name = 'version-one-counts'
   const cache = new IdbUnitStore(() => 8192, name)
   const unit = unitIdentity('imported', { mediaId: 1, assetVersion: 'v' })!
@@ -108,7 +108,7 @@ it('recounts a version-one database with a bytes-only total on its first open', 
   })
   try {
     const tx = db.transaction('meta', 'readwrite')
-    tx.objectStore('meta').put({ bytes: 260 }, 'totals')
+    tx.objectStore('meta').put({ bytes: 260, units: 1, mapTiles: 0, tileBytes: 0 }, 'totals')
     await new Promise<void>((resolve) => {
       tx.oncomplete = () => resolve()
     })
@@ -119,9 +119,30 @@ it('recounts a version-one database with a bytes-only total on its first open', 
       await new Promise((resolve) => {
         totals.onsuccess = () => resolve(totals.result)
       })
-    ).toEqual({ bytes: 260, units: 1, mapTiles: 0, tileBytes: 0 })
+    ).toEqual({ bytes: 260, units: 1, faceCrops: 0, mapTiles: 0, tileBytes: 0 })
     expect(db.version).toBe(1)
   } finally {
     db.close()
   }
+})
+
+it('accounts for face crops in evictions and namespace clears', async () => {
+  const cache = new IdbUnitStore(() => 8192, 'face-counts')
+  for (const ns of ['loginA', 'loginB']) {
+    const face = unitIdentity(ns, { faceId: 1, cropVersion: 'A' })!
+    const writer = (await cache.begin(face, 'thumbnail'))!
+    await cache.commit(writer, new Blob(['face']) as globalThis.Blob)
+    expect((await cache.read(face.unitKey, 'thumbnail'))?.size).toBe(4)
+  }
+  const waitCount = (n: number) => vi.waitFor(() => expect(cache.usageSnapshot().faceCrops).toBe(n))
+  await waitCount(2)
+  const ticket = (await cache.begin(
+    unitIdentity('loginA', { faceId: 1, cropVersion: 'A' })!,
+    'thumbnail'
+  ))!
+  await cache.evict(ticket)
+  await waitCount(1)
+  await cache.clear('loginB')
+  await waitCount(0)
+  expect(await cache.usage()).toBe(0)
 })

@@ -1,3 +1,4 @@
+import FaceCropImage from '../../components/faces/FaceCropImage'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, ChevronLeft, UsersRound } from 'lucide-react'
@@ -162,9 +163,10 @@ export default function FaceGroupDetail({
                             key={face.faceId}
                             className="flex shrink-0 cursor-pointer flex-col items-center gap-1.5 text-caption glass-foreground"
                           >
-                            <img
+                            <FaceCropImage
                               className="h-16 w-16 rounded-tile object-cover"
-                              src={`/api/v1/faces/detections/${face.faceId}/thumbnail`}
+                              active={!lightbox.state}
+                              source={face}
                               alt={`Face ${face.faceId} in media ${face.mediaId}`}
                             />
                             <span className="flex items-center gap-1.5">

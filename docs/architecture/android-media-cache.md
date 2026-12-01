@@ -1,7 +1,7 @@
 # Android media cache
 
 Settings → Media cache offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
-The limit covers media units, map tiles, auxiliary entries, and reservations for active writes.
+The limit covers media units, map tiles, face crops, auxiliary entries, and reservations for active writes.
 
 ## Media units
 
@@ -32,13 +32,20 @@ Eviction removes all its files and reservations and invalidates its writers. A l
 Shrinking the limit trims the least recently used entries. Large previews can stream when they exceed the unit cap.
 Grid preview upgrades retain their 8 MiB limit and their session download allowance of one quarter of the budget.
 
+## Face crops
+
+A crop key hashes the namespace, the literal `face`, the detection ID, and its crop version, separated by newlines.
+Its manifest records `subject=faceCrop`. Older manifests describe media units.
+Group avatars use the representative detection. Place covers use the selected media thumbnail.
+A local hit skips the queue and the network. The first open clears old auxiliary images and snapshots and writes the `aux-images-v1` marker.
+
 ## Auxiliary entries
 
-The auxiliary pool under `media-cache-v2/aux` holds offline browsing snapshots and face and place thumbnails.
+The auxiliary pool under `media-cache-v2/aux` holds offline JSON snapshots.
 Its cap is one eighth of the budget. It evicts its own least-recently-used entries when it exceeds that cap.
-Media units and map tiles share the remaining space.
+Media units, face crops, and map tiles share the remaining space.
 
-Face and place thumbnails validate after five minutes. The auxiliary pool keeps offline snapshots for map/media.
+The auxiliary pool keeps offline snapshots for map/media.
 Other browsing snapshots use the complete request body as part of their key and prefer the server while online.
 Offline browsing can use previously fetched listings and their cached versions.
 Originals, APKs, uploads, authentication, and mutations bypass persistent media storage.
@@ -49,7 +56,10 @@ The [client media cache design](../client_media_cache_design.md) describes the s
 ## Map tiles and live usage
 
 Map clusters use versioned tile files in `media-cache-v2/tiles`. The first open removes the old auxiliary cluster snapshots.
-Tiles and media units share one recency list. When tiles exceed one quarter of the total budget, the cache evicts the oldest tiles first.
+Tiles, face crops, and media units share one recency list. When tiles exceed one quarter of the total budget, the cache evicts the oldest tiles first.
 Each tile costs its serialized cluster bytes plus 256 bytes. Marker thumbnails use the existing media units.
-Settings shows the accounted bytes, the selected limit, and the number of media units and tiles.
+Settings shows the accounted bytes, the selected limit, and `N media · M map tiles · K faces`. It omits the face count when zero.
 A cache clear updates the displayed usage immediately.
+
+The viewer fits both image layers to the media dimensions and applies zoom and pan to the shared box.
+The thumbnail fades out after the preview paints. With reduced motion, it disappears immediately.

@@ -33,7 +33,7 @@ class MediaCacheTest {
         if (version != null) header(MediaAssetRef.HEADER,"1;$version")
     }.build()).execute().use { it.body!!.string() }
     private fun put(cache: DiskMediaCache, key: String, content: String) {
-        val editor = cache.begin(key, content.length.toLong(), CachedMediaMetadata("image/jpeg", "tag", null, clock))!!
+        val editor = cache.begin(key, content.length.toLong(), CachedMediaMetadata("image/jpeg", "tag", null, clock,null))!!
         editor.append(Buffer().writeUtf8(content), 0, content.length.toLong())
         editor.complete()
     }
@@ -47,44 +47,56 @@ class MediaCacheTest {
         assertEquals("thumbnail", read(first))
         assertEquals(1, requests)
         online = false
-        clock += MediaCacheInterceptor.AUX_FRESH_MILLIS + 1
+        clock += 30L * 24 * 60 * 60 * 1000
         val reopened = client(DiskMediaCache(directory, 1024 * 1024)) { throw IOException("Offline") }
         assertEquals("thumbnail", read(reopened))
     }
 
-    @Test fun validatesExpiredAssetsAndReplacesChangedBytes() {
+    @Test fun faceAndPlaceHitsBypassNetworkAndVersionChangesRefetchOnlyOnce() {
+        val directory = temporary.newFolder()
+        val faceUrl = url.replace("/media/", "/faces/detections/")
         var requests = 0
-        val url = "https://momento.example/api/v1/places/city/thumbnail"
-        val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
-        val client = client(cache) {
-            requests++
-            if (requests == 1) response(it, "old", 200, "v1")
-            else {
-                assertEquals("v1", it.header("If-None-Match"))
-                if (requests == 2) response(it, "", 304, "v1") else response(it, "new", 200, "v2")
-            }
+        fun open(disk: DiskMediaCache) = client(disk) {
+            assertNull(it.header("If-None-Match"))
+            response(it,(++requests).toString(),200,"tag")
         }
-        assertEquals("old", read(client,url))
-        clock += MediaCacheInterceptor.AUX_FRESH_MILLIS + 1
-        assertEquals("old", read(client,url))
-        assertEquals("old", read(client,url))
-        assertEquals(2, requests)
-        clock += MediaCacheInterceptor.AUX_FRESH_MILLIS + 1
-        assertEquals("new", read(client,url))
-        online = false
-        assertEquals("new", read(client,url))
-    }
-
-    @Test fun fallsBackOnConnectionFailureButNotAccessRevocation() {
-        val url = "https://momento.example/api/v1/places/city/thumbnail"
-        val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
-        assertEquals("cached", read(client(cache) { response(it, "cached", 200, "v1") },url))
-        clock += MediaCacheInterceptor.AUX_FRESH_MILLIS + 1
-        assertEquals("cached", read(client(cache) { throw IOException("Disconnected") },url))
-        val revoked = client(cache) { response(it, "Forbidden", 403, "") }
-        revoked.newCall(Request.Builder().url(url).build()).execute().use { assertEquals(403, it.code) }
-        online = false
-        assertThrows(IOException::class.java) { read(client(cache) { throw IOException("Offline") },url) }
+        fun fetch(http: OkHttpClient, ref: MediaAssetRef): String {
+            val req = Request.Builder().url(ref.url)
+            ref.unitHeader?.let { req.header(MediaAssetRef.HEADER,it) }
+            return http.newCall(req.build()).execute().use { it.body!!.string() }
+        }
+        val face = MediaAssetRef.faceCrop(faceUrl,1,"A")
+        val media = MediaAssetRef(url,1,"A",MediaRep.thumbnail,CacheSubject.media)
+        val first = open(DiskMediaCache(directory,1048576))
+        assertEquals("1",fetch(first,face))
+        assertEquals("2",fetch(first,media))
+        clock += 30L * 24 * 60 * 60 * 1000
+        // Simulate a media manifest written before subject existed.
+        val manifest = File(directory, "units/${media.unitKey(namespace)}/unit.meta")
+        val oldProperties = java.util.Properties()
+        manifest.inputStream().use { oldProperties.load(it) }
+        oldProperties.remove("subject")
+        manifest.outputStream().use { oldProperties.store(it,null) }
+        val disk = DiskMediaCache(directory,1048576)
+        val http = open(disk)
+        http.newCall(Request.Builder().url(url.substringBefore("media/") + "faces/reject")
+            .post("{}".toRequestBody()).build()).execute().close()
+        assertEquals("1",fetch(http,face))
+        assertEquals("2",fetch(http,media))
+        assertEquals(1,disk.usage.value.mediaItems)
+        assertEquals(1,disk.usage.value.faceCrops)
+        for (oldRef in listOf(face, media)) {
+            val oldManifest = File(directory, "units/${oldRef.unitKey(namespace)}/unit.meta")
+            assertTrue(oldManifest.setLastModified(1000L))
+            val newRef = oldRef.copy(assetVersion = "B")
+            val next = (requests + 1).toString()
+            repeat(2) { assertEquals(next, fetch(http, newRef)) }
+            assertEquals(1000L, oldManifest.lastModified())
+        }
+        assertEquals(5,requests)
+        repeat(2) { read(http,faceUrl,null) }
+        assertEquals(7,requests)
+        assertEquals(2,disk.usage.value.faceCrops)
     }
 
     @Test fun doesNotShareCachedBytesAcrossAccountsOrServers() {
@@ -113,13 +125,28 @@ class MediaCacheTest {
         assertThrows(IOException::class.java) { offline.newCall(request("media/delete", "{}")).execute() }
     }
 
+    @Test fun successfulMutationInvalidatesOnlyFaceMetadataAcrossRestart() {
+        val directory = temporary.newFolder()
+        val disk = DiskMediaCache(directory,1048576)
+        val http = client(disk) { response(it, "rows",200,"tag") }
+        fun post(client: OkHttpClient, path: String) = client.newCall(Request.Builder()
+            .url("https://momento.example/api/v1/$path").post("{}".toRequestBody()).build()).execute().use { it.body!!.string() }
+        post(http,"faces/groups/list")
+        post(http,"places/list")
+        post(http,"faces/reject")
+        online = false
+        val reopened = client(DiskMediaCache(directory,1048576)) { throw IOException("Offline") }
+        assertThrows(IOException::class.java) { post(reopened,"faces/groups/list") }
+        assertEquals("rows",post(reopened,"places/list"))
+    }
+
     @Test fun shrinkingCacheEvictsLeastRecentlyUsedAndCancelsPendingWrites() {
         val directory = temporary.newFolder()
         val cache = DiskMediaCache(directory, 800_000)
         put(cache, "a", "a".repeat(20_000))
         put(cache, "b", "b".repeat(20_000))
         cache.snapshot("a", ++clock)!!.close()
-        val pending = cache.begin("c", 100, CachedMediaMetadata(null, null, null, clock))!!
+        val pending = cache.begin("c", 100, CachedMediaMetadata(null, null, null, clock,null))!!
         cache.resize(200_000)
         pending.append(Buffer().writeUtf8("c".repeat(100)), 0, 100)
         assertNull(cache.snapshot("b", clock))
@@ -131,11 +158,11 @@ class MediaCacheTest {
     @Test fun cancelledOrOversizedDownloadsDoNotPublishPartialEntries() {
         val directory = temporary.newFolder()
         val cache = DiskMediaCache(directory, 240_000)
-        val editor = cache.begin("partial", 5000, CachedMediaMetadata(null, null, null, clock))!!
+        val editor = cache.begin("partial", 5000, CachedMediaMetadata(null, null, null, clock,null))!!
         editor.append(Buffer().writeUtf8("partial"), 0, 7)
         editor.abort()
         assertNull(cache.snapshot("partial", clock))
-        assertNull(cache.begin("large", 40_000, CachedMediaMetadata(null, null, null, clock)))
+        assertNull(cache.begin("large", 40_000, CachedMediaMetadata(null, null, null, clock,null)))
         assertFalse(directory.listFiles()!!.any { it.extension == "part" })
     }
 
@@ -189,13 +216,13 @@ class MediaCacheTest {
         val cache = DiskMediaCache(directory, 800_000)
         put(cache, "first", "cached media")
         put(cache, "second", "metadata")
-        val pending = cache.begin("pending", 20, CachedMediaMetadata(null, null, null, clock))!!
+        val pending = cache.begin("pending", 20, CachedMediaMetadata(null, null, null, clock,null))!!
         pending.append(Buffer().writeUtf8("part"), 0, 4)
         cache.clear()
         pending.complete()
         assertNull(cache.snapshot("first", clock)); assertNull(cache.snapshot("second", clock)); assertNull(cache.snapshot("pending", clock))
-        assertTrue(directory.walkTopDown().filter { it.isFile }.all { it.name == "map-tiles-v1" })
-        assertNull(cache.begin("above-limit", 200_000, CachedMediaMetadata(null, null, null, clock)))
+        assertTrue(directory.walkTopDown().filter { it.isFile }.all { it.name in setOf("map-tiles-v1","aux-images-v1") })
+        assertNull(cache.begin("above-limit", 200_000, CachedMediaMetadata(null, null, null, clock,null)))
         put(cache, "fresh", "new media")
         cache.snapshot("fresh", clock)!!.use { assertEquals("new media", it.input.bufferedReader().readText()) }
     }
@@ -205,7 +232,7 @@ class MediaCacheTest {
         val cache = DiskMediaCache(directory, 800_000)
         put(cache,"page","x".repeat(10_000))
         fun store(key: String, rep: MediaRep, length: Int) {
-            val ticket = cache.prepare(key,1,"v")
+            val ticket = cache.prepare(key,1,"v",CacheSubject.media)
             val editor = cache.beginRep(ticket,rep,length.toLong(),"image/jpeg")!!
             editor.append(Buffer().write(ByteArray(length)),0,length.toLong())
             editor.complete()
@@ -214,7 +241,7 @@ class MediaCacheTest {
             store("unit-$id",MediaRep.thumbnail,20_000)
             store("unit-$id",MediaRep.preview,20_000)
         }
-        val victim = cache.prepare("unit-2",1,"v")
+        val victim = cache.prepare("unit-2",1,"v",CacheSubject.media)
         val late = cache.beginRep(victim,MediaRep.tiny,100,"image/jpeg")!!
         for (id in listOf(1) + (3..10)) cache.readUnit("unit-$id",MediaRep.thumbnail,++clock)!!.close()
         cache.resize(400_000)
@@ -224,7 +251,7 @@ class MediaCacheTest {
         assertNull(cache.beginRep(victim,MediaRep.preview,10,null))
         cache.readUnit("unit-1",MediaRep.preview,clock)!!.close()
         cache.snapshot("page",clock)!!.close()
-        assertNull(cache.begin("large-aux",50_001,CachedMediaMetadata(null,null,null,clock)))
+        assertNull(cache.begin("large-aux",50_001,CachedMediaMetadata(null,null,null,clock,null)))
     }
     @Test fun versionChangesMissAndNullVersionsNeverPersist() {
         val cache = DiskMediaCache(temporary.newFolder(),1024*1024)
@@ -236,7 +263,7 @@ class MediaCacheTest {
             response(it,(++requests).toString(),200,"tag")
         }
         assertEquals("1",read(http))
-        clock += MediaCacheInterceptor.AUX_FRESH_MILLIS + 1
+        clock += 30L * 24 * 60 * 60 * 1000
         assertEquals("1",read(http,url.replace("/media/","/trash/")))
         assertEquals("2",read(http,url,"new"))
         assertEquals("3",read(http,url,null))
@@ -254,7 +281,7 @@ class MediaCacheTest {
         File(legacy,"old.data").writeText("old")
         val cache = MediaCacheStore.openDisk(parent,1024*1024)
         assertFalse(legacy.exists())
-        val ticket = cache.prepare("short",1,"v")
+        val ticket = cache.prepare("short",1,"v",CacheSubject.media)
         val editor = cache.beginRep(ticket,MediaRep.thumbnail,10,null)!!
         editor.append(Buffer().writeUtf8("x"),0,1)
         editor.complete()
@@ -270,11 +297,11 @@ class MediaCacheTest {
     @Test fun invalidationPreventsAnOlderInFlightDownloadFromRepublishingTheEntry() {
         val cache = DiskMediaCache(temporary.newFolder(), 800_000)
         put(cache, "asset", "old")
-        val pending = cache.begin("asset", 3, CachedMediaMetadata(null, "new", null, clock))!!
+        val pending = cache.begin("asset", 3, CachedMediaMetadata(null, "new", null, clock,null))!!
         cache.remove("asset")
         pending.append(Buffer().writeUtf8("new"), 0, 3)
         assertNull(cache.snapshot("asset", clock))
-        assertNull(cache.begin("overflow", Long.MAX_VALUE, CachedMediaMetadata(null, null, null, clock)))
+        assertNull(cache.begin("overflow", Long.MAX_VALUE, CachedMediaMetadata(null, null, null, clock,null)))
     }
     @Test fun clusterReadsAlwaysProceedWithoutAuxEntriesOrMutationSignals() {
         val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
@@ -292,17 +319,20 @@ class MediaCacheTest {
         assertTrue(MediaCacheInterceptor.mutationSequence.value > sequence)
     }
 
-    @Test fun firstOpenRemovesLegacyClusterSnapshotsAndKeepsOtherAuxiliaryData() {
+    @Test fun auxImageUpgradeClearsLegacyEntriesOnce() {
         val directory = temporary.newFolder()
         val aux = AuxDiskCache(File(directory,"aux"),131072)
         for (key in listOf("map-old","mapMediaSnapshot")) {
-            val writer = aux.begin(key,1,CachedMediaMetadata(null,null,null,clock))!!
+            val writer = aux.begin(key,1,CachedMediaMetadata(null,null,null,clock,null))!!
             writer.append(Buffer().writeUtf8("a"),0,1)
             writer.complete()
         }
         val cache = DiskMediaCache(directory,1048576)
         assertNull(cache.snapshot("map-old",clock))
-        assertNotNull(cache.snapshot("mapMediaSnapshot",clock)?.use { it.length })
+        assertNull(cache.snapshot("mapMediaSnapshot",clock))
+        put(cache,"snapshot","json")
+        val reopened = DiskMediaCache(directory,1048576)
+        assertNotNull(reopened.snapshot("snapshot",clock)?.use { it.length })
         assertEquals(0,cache.usage.value.mapTiles)
         assertTrue(cache.usage.value.bytes > 0)
     }
@@ -314,7 +344,7 @@ class MediaCacheTest {
             cache.deleteMapTilesExcept("ns","v",null)
             cache.putMapTile("ns","v","tile",emptyList(),clock)
             for (id in 1L..12L) {
-                val ticket = cache.prepare(id.toString(),id,"v")
+                val ticket = cache.prepare(id.toString(),id,"v",CacheSubject.media)
                 val writer = cache.beginRep(ticket,MediaRep.tiny,1024,null)!!
                 writer.append(Buffer().write(ByteArray(1024)),0,1024)
                 writer.complete()

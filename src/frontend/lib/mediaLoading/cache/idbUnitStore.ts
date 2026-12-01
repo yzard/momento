@@ -2,8 +2,8 @@ import type { Cluster } from '../../../api/map'
 import type { CacheUsage } from './usageFormat'
 import { digest, randomId, type Rep, type UnitIdentity } from './unitKey'
 
-interface Unit extends UnitIdentity {
-  kind?: 'unit'
+interface Unit extends Omit<UnitIdentity, 'kind'> {
+  kind?: 'unit' | 'faceCrop'
   incarnation: string
   accessedAt: number
   bytes: number
@@ -28,6 +28,7 @@ export interface MapTile {
 type Entry = Unit | MapTile
 interface Totals {
   bytes: number
+  faceCrops: number
   units: number
   mapTiles: number
   tileBytes: number
@@ -65,7 +66,7 @@ export class IdbUnitStore {
     private readonly budget: () => number,
     private readonly name = 'momento-media-cache'
   ) {
-    this.snapshot = { bytes: 0, mediaItems: 0, mapTiles: 0, budgetBytes: budget() }
+    this.snapshot = { bytes: 0, mediaItems: 0, faceCrops: 0, mapTiles: 0, budgetBytes: budget() }
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel('momento.mediaCache')
       this.channel.onmessage = (event) => {
@@ -94,6 +95,7 @@ export class IdbUnitStore {
       bytes: totals.bytes,
       mediaItems: totals.units,
       mapTiles: totals.mapTiles,
+      faceCrops: totals.faceCrops,
       budgetBytes: this.budget(),
     }
     for (const listener of this.listeners) listener()
@@ -104,8 +106,8 @@ export class IdbUnitStore {
   }
   private async readTotals(tx: IDBTransaction): Promise<Totals> {
     const saved = await result(tx.objectStore('meta').get('totals'))
-    if (saved?.units !== undefined) return saved
-    const totals: Totals = { bytes: 0, units: 0, mapTiles: 0, tileBytes: 0 }
+    if (saved?.faceCrops !== undefined) return saved
+    const totals: Totals = { bytes: 0, units: 0, faceCrops: 0, mapTiles: 0, tileBytes: 0 }
     if (!saved) return totals
     let cursor = await result(tx.objectStore('units').openCursor())
     while (cursor) {
@@ -114,7 +116,8 @@ export class IdbUnitStore {
       if (entry.kind === 'mapTile') {
         totals.mapTiles++
         totals.tileBytes += entry.bytes
-      } else totals.units++
+      } else if (entry.kind === 'faceCrop') totals.faceCrops++
+      else totals.units++
       const request = cursor.request as IDBRequest<IDBCursorWithValue | null>
       cursor.continue()
       cursor = await result(request)
@@ -143,7 +146,7 @@ export class IdbUnitStore {
         const meta = rebuild.objectStore('meta')
         const lookup = meta.get('totals')
         lookup.onsuccess = () => {
-          if (lookup.result && lookup.result.units === undefined) {
+          if (lookup.result && lookup.result.faceCrops === undefined) {
             void this.readTotals(rebuild)
               .then((totals) => meta.put(totals, 'totals'))
               .catch(() => rebuild.abort())
@@ -246,7 +249,8 @@ export class IdbUnitStore {
       totals.mapTiles--
       totals.tileBytes -= entry.bytes
     } else {
-      totals.units--
+      if (entry.kind === 'faceCrop') totals.faceCrops--
+      else totals.units--
       for (const rep of reps) tx.objectStore('reps').delete([entry.unitKey, rep])
     }
     this.memoryTiles.delete(entry.unitKey)
@@ -412,7 +416,8 @@ export class IdbUnitStore {
         units.put(unit)
         if (!existing) {
           const totals = this.totals.get(tx)!
-          totals.units++
+          if (unit.kind === 'faceCrop') totals.faceCrops++
+          else totals.units++
           totals.bytes += overhead
         }
         await this.trim(tx)
@@ -473,6 +478,16 @@ export class IdbUnitStore {
   }
   commit(writer: Writer, blob: Blob) {
     return this.update(writer, blob.size, blob)
+  }
+  evict(writer: Writer) {
+    return this.transaction(
+      'readwrite',
+      async (tx) => {
+        const unit: Unit | undefined = await result(tx.objectStore('units').get(writer.unitKey))
+        if (unit?.incarnation === writer.incarnation) this.remove(tx, unit)
+      },
+      undefined
+    )
   }
   abort(writer: Writer) {
     return this.update(writer, -1)

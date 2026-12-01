@@ -36,6 +36,7 @@ struct CollectionsView: View {
     private var duplicateRunning: Bool { ["queued", "running", "cancelling"].contains(duplicateStatus) }
     var body: some View {
         libraryContent
+        .environment(\.pageActive, active && target == nil && viewer == nil)
         .sheet(item: $target) { target in
             CollectionDetail(target: target, updatedAlbum: { album in
                 if let i = albums.firstIndex(where: { $0.id == album.id }) { albums[i] = album }
@@ -147,7 +148,7 @@ struct CollectionsView: View {
             ForEach(albums) { album in
                 Button {
                     target = CollectionTarget(destination: .albums, numericId: album.id, stringId: "", title: album.name)
-                } label: { CollectionCover(paths: album.thumbnailMediaIds.prefix(4).map { "media/\($0)/thumbnail" }, title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1,
+                } label: { CollectionCover(title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1,
                     refs: album.thumbnailMediaIds.prefix(4).enumerated().map { index,id in
                         let versions = album.thumbnailAssetVersions ?? []
                         return MediaAssetRef(id, versions.indices.contains(index) ? versions[index] : (id == album.coverMediaId ? album.coverAssetVersion : nil),.thumbnail)
@@ -168,8 +169,8 @@ struct CollectionsView: View {
             ForEach(places) { place in
                 Button {
                     target = CollectionTarget(destination: .places, numericId: 0, stringId: place.placeId, title: place.city)
-                } label: { CollectionCover(paths: ["places/\(place.placeId)/thumbnail"], title: place.city,
-                    subtitle: "\(place.state.map { $0 + ", " } ?? "")\(place.country)", badge: "\(place.mediaCount)", aspect: 1.5) }.buttonStyle(.plain)
+                } label: { CollectionCover(title: place.city,
+                    subtitle: "\(place.state.map { $0 + ", " } ?? "")\(place.country)", badge: "\(place.mediaCount)", aspect: 1.5, refs: [place.coverRef]) }.buttonStyle(.plain)
             }
             }
         }
@@ -181,7 +182,7 @@ struct CollectionsView: View {
             ForEach(faces) { face in
                 Button {
                     target = CollectionTarget(destination: .faces, numericId: face.id, stringId: "", title: "Person \(face.id)")
-                } label: { CollectionCover(paths: ["faces/groups/\(face.id)/thumbnail"], title: nil, subtitle: nil, badge: "\(face.mediaCount)", aspect: 1) }
+                } label: { CollectionCover(title: nil, subtitle: nil, badge: "\(face.mediaCount)", aspect: 1, refs: [face.coverRef]) }
                 .buttonStyle(.plain).accessibilityLabel("Person \(face.id), \(face.mediaCount) photos")
                 .overlay(alignment: .topLeading) {
                     Button { if !selection.insert(face.id).inserted { selection.remove(face.id) } } label: {
@@ -227,7 +228,7 @@ struct CollectionsView: View {
                     trashSelecting = true
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                 } label: {
-                    CollectionCover(paths: ["trash/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: retention(item), aspect: 1,progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image")
+                    CollectionCover(title: nil, subtitle: nil, badge: retention(item), aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail,trash:true)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image")
                         .overlay(alignment: .topLeading) {
                             if trashSelecting { SelectionMark(selected: selection.contains(item.id)).padding(6) }
                         }

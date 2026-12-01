@@ -16,6 +16,7 @@ internal data class CachedMediaMetadata(
     val etag: String?,
     val lastModified: String?,
     val validatedAt: Long,
+    val listingPath: String?,
 )
 
 internal class CachedMediaSnapshot(
@@ -51,7 +52,7 @@ internal class AuxDiskCache(private val directory: File, private var maxBytes: L
                 if (!data.isFile || data.length() != length) throw IOException("Incomplete cached file")
                 entries[file.nameWithoutExtension] = Entry(data, CachedMediaMetadata(
                     properties.getProperty("type"), properties.getProperty("etag"), properties.getProperty("modified"),
-                    properties.getProperty("validated")?.toLongOrNull() ?: 0,
+                    properties.getProperty("validated")?.toLongOrNull() ?: 0, properties.getProperty("listingPath"),
                 ), data.length() + file.length())
             } catch (_: IOException) {
                 file.delete()
@@ -102,6 +103,12 @@ internal class AuxDiskCache(private val directory: File, private var maxBytes: L
         }
     }
 
+    @Synchronized fun invalidateListings(paths: Set<String>) {
+        initialize()
+        editors.filter { it.listingPath in paths }.forEach { it.abort() }
+        entries.filterValues { it.metadata.listingPath in paths }.keys.forEach(::remove)
+    }
+
     @Synchronized fun removePrefix(prefix: String) {
         initialize()
         (entries.keys + editors.map { it.key }).filter { it.startsWith(prefix) }.toSet().forEach { remove(it) }
@@ -142,6 +149,7 @@ internal class AuxDiskCache(private val directory: File, private var maxBytes: L
             val properties = Properties().apply {
                 setProperty("file", data.name); setProperty("length", data.length().toString())
                 setProperty("validated", metadata.validatedAt.toString())
+                metadata.listingPath?.let { setProperty("listingPath", it) }
                 metadata.contentType?.let { setProperty("type", it) }
                 metadata.etag?.let { setProperty("etag", it) }
                 metadata.lastModified?.let { setProperty("modified", it) }
@@ -163,6 +171,7 @@ internal class AuxDiskCache(private val directory: File, private var maxBytes: L
         val reservation: Long,
         private val metadata: CachedMediaMetadata,
     ) : CacheEditor {
+        val listingPath get() = metadata.listingPath
         private var written = 0L
         private var finished = false
 

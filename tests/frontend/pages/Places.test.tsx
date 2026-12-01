@@ -1,3 +1,8 @@
+import 'fake-indexeddb/auto'
+import { activateNamespace } from '../../../src/frontend/lib/mediaLoading/cache/namespace'
+import { mediaCache } from '../../../src/frontend/lib/mediaLoading/cache/mediaCache'
+import { loadMediaAsset } from '../../../src/frontend/lib/mediaLoading/cache/loadMediaAsset'
+import { scheduler } from '../../../src/frontend/lib/mediaLoading/loadScheduler'
 import { useAssetFixture } from '../lib/mediaLoading/browserFixture'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -76,7 +81,7 @@ describe('Places page', () => {
     mocks.list.mockReset()
     mocks.list.mockResolvedValue({ places: [], nextCursor: null, hasMore: false })
     mocks.get.mockReset()
-    mocks.loadThumbnail.mockReset().mockResolvedValue('place-cover')
+    mocks.loadThumbnail.mockReset().mockReturnValue('place-cover')
     mocks.photoGrid.mockReset()
     mocks.lightbox.mockReset()
     vi.stubGlobal(
@@ -103,6 +108,8 @@ describe('Places page', () => {
   })
 
   it('shows responsive place cards with lazy representative thumbnails and accessible labels', async () => {
+    await mediaCache.clear()
+    activateNamespace(1, true)
     mocks.list.mockResolvedValue({
       places: [
         {
@@ -150,11 +157,101 @@ describe('Places page', () => {
     })
 
     await waitFor(() => expect(mocks.loadThumbnail).toHaveBeenCalledWith('paris-france'))
+    expect(await mediaCache.usage()).toBe(0)
     expect(parisCard.className).toContain('aspect-[3/2]')
     await waitFor(() => expect(parisCard.querySelector('img')?.className).toContain('object-cover'))
     await waitFor(() =>
       expect(parisCard.querySelector('img')?.getAttribute('loading')).toBe('lazy')
     )
+  })
+
+  it('reuses the same media unit after a card leaves the viewport and on the timeline', async () => {
+    activateNamespace(1, true)
+    mocks.list.mockResolvedValue({
+      places: [
+        {
+          placeId: 'city',
+          city: 'Paris',
+          country: 'France',
+          mediaCount: 1,
+          coverMediaId: 71,
+          coverAssetVersion: 'A',
+        },
+      ],
+    })
+    renderPlaces()
+    const card = await screen.findByRole('link', { name: 'Paris, France, 1 media' })
+    const observer = observedElements.find(({ target }) => target === card)!
+    const show = (visible: boolean) =>
+      act(() =>
+        observer.callback(
+          [{ isIntersecting: visible } as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        )
+      )
+    show(true)
+    await waitFor(() => expect(card.querySelector('img')?.src).toContain('blob:'))
+    show(false)
+    scheduler.clearMemory()
+    show(true)
+    await waitFor(() => expect(card.querySelector('img')?.src).toContain('blob:'))
+    const url = '/api/v1/media/71/thumbnail'
+    ;(
+      await loadMediaAsset({
+        url,
+        ref: { mediaId: 71, assetVersion: 'A' },
+        rep: 'thumbnail',
+        priority: 2,
+        signal: new AbortController().signal,
+      })
+    ).release()
+    expect(vi.mocked(fetch).mock.calls.map(([path]) => path)).toEqual([url])
+    expect(mocks.loadThumbnail).not.toHaveBeenCalled()
+    await waitFor(() => expect(mediaCache.usageSnapshot().mediaItems).toBe(1))
+  })
+
+  it('aborts an unfinished cover when the card scrolls away', async () => {
+    await mediaCache.clear()
+    activateNamespace(1, true)
+    mocks.list.mockResolvedValue({
+      places: [
+        {
+          placeId: 'city',
+          city: 'Paris',
+          country: 'France',
+          mediaCount: 1,
+          coverMediaId: 72,
+          coverAssetVersion: 'A',
+        },
+      ],
+    })
+    let signal: AbortSignal | undefined
+    vi.mocked(fetch).mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          signal = init?.signal ?? undefined
+          signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true }
+          )
+        })
+    )
+    renderPlaces()
+    const card = await screen.findByRole('link', { name: 'Paris, France, 1 media' })
+    const observer = observedElements.find(({ target }) => target === card)!
+    const show = (visible: boolean) =>
+      act(() =>
+        observer.callback(
+          [{ isIntersecting: visible } as IntersectionObserverEntry],
+          {} as IntersectionObserver
+        )
+      )
+    show(true)
+    await waitFor(() => expect(signal).toBeDefined())
+    show(false)
+    await waitFor(() => expect(signal?.aborted).toBe(true))
+    await waitFor(async () => expect(await mediaCache.usage()).toBe(0))
   })
 
   it('loads subsequent place pages when the sentinel approaches', async () => {

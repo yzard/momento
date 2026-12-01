@@ -12,15 +12,17 @@ Each media unit groups thumbnails, tiny map thumbnails, and image previews by me
 A local hit skips the load queue and sends zero network requests. The first miss opens the load session through its request headers.
 Trash and library views share the same unit. Items without a version stay in memory for the session.
 A read or write refreshes the whole unit. Eviction also invalidates its pending writes.
-A unit can use up to one eighth of the selected limit. Face and place thumbnails share a separate one-eighth pool with five-minute validation.
+A unit can use up to one eighth of the selected limit. Place covers reuse media units. Group avatars reuse versioned detection crops. Opening the cache removes the old auxiliary directory.
 Settings offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
 Video playback streams the original through the authenticated asset loader.
 
 MapKit reads cached cluster tiles for the current map version and requests gaps after a 250 ms camera delay.
 A tile covers eight by eight server cells at one precision. A version change removes older tiles from the login cache.
-Map tiles and media units share a recency list. The tile guard limits tiles to one quarter of the cache budget.
-The Local Cache Limit row shows live usage in MiB or GiB, with media and map tile counts.
-The byte total includes auxiliary files and active reservations. Clearing the cache immediately publishes zero usage.
+Map tiles, face crops, and media units share a recency list. The tile guard limits tiles to one quarter of the cache budget.
+The Local Cache Limit row shows live usage in MiB or GiB, with `N media · M map tiles · K faces`. It omits the face count when zero.
+The byte total includes the manifests and active reservations. Clearing the cache immediately publishes zero usage.
+
+The face and place cache XCTest cases await a macOS/Xcode run.
 
 ## Build and run
 
@@ -81,6 +83,9 @@ Use `device` afterward to install the normal application build.
 | Settings | System/light/dark theme, account, bounded offline media cache, backup diagnostics/history |
 | Backup | PhotoKit originals, SHA-256, protocol 2 chunks, durable records, resume, cancellation, server confirmation, background scheduling |
 | Check for Updates | Deliberately omitted on iOS |
+
+The viewer fits its thumbnail and preview to the same media dimensions before it applies zoom.
+The preview replaces the thumbnail with a short crossfade. Reduced motion skips the fade.
 
 The viewer uses a Photos-style black canvas: back on the upper left, a two-line
 place/date capsule in the center, and a more menu on the right. Its filmstrip sits

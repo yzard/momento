@@ -664,6 +664,8 @@ pub struct PlaceMediaQuery {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlaceRecord {
+    pub cover_media_id: Option<i64>,
+    pub cover_asset_version: Option<String>,
     pub city: String,
     pub state: Option<String>,
     pub country: String,
@@ -919,6 +921,7 @@ struct TrashDeletionRow {
 
 #[derive(Debug)]
 pub struct FaceGroupsPageQuery {
+    pub config: crate::config::FaceGroupConfig,
     pub user_id: i64,
     pub limit: i64,
     pub offset: i64,
@@ -926,6 +929,7 @@ pub struct FaceGroupsPageQuery {
 
 #[derive(Debug)]
 pub struct FaceGroupQuery {
+    pub config: crate::config::FaceGroupConfig,
     pub user_id: i64,
     pub face_group_id: i64,
 }
@@ -1544,6 +1548,8 @@ pub(crate) fn load_place_media_page(
 
 fn map_place_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<PlaceRecord> {
     Ok(PlaceRecord {
+        cover_media_id: row.get(4)?,
+        cover_asset_version: row.get(5)?,
         city: row.get(0)?,
         state: row.get(1)?,
         country: row.get(2)?,
@@ -1553,6 +1559,7 @@ fn map_place_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<PlaceRecord> {
 
 fn add_place_record_bytes(current: usize, place: &PlaceRecord) -> rusqlite::Result<usize> {
     let mapped = [
+        place.cover_asset_version.as_deref(),
         Some(place.city.as_str()),
         place.state.as_deref(),
         Some(place.country.as_str()),
@@ -3873,6 +3880,32 @@ pub(crate) fn abandon_backup_chunk(
     Ok(())
 }
 
+fn map_face_group(
+    row: &rusqlite::Row<'_>,
+    connection: &Connection,
+    user_id: i64,
+    config: &crate::config::FaceGroupConfig,
+) -> rusqlite::Result<FaceGroupResponse> {
+    use crate::processor::face_detection::{
+        fallback_representative_crop, group_response, RepresentativeCrop,
+    };
+    let face_group_id = row.get(0)?;
+    let representative = match row.get(3)? {
+        Some(id) => Some(RepresentativeCrop {
+            id,
+            path: row.get(4)?,
+            hash: row.get(5)?,
+        }),
+        None => fallback_representative_crop(connection, face_group_id, user_id, config)?,
+    };
+    Ok(group_response(
+        face_group_id,
+        row.get(1)?,
+        row.get(2)?,
+        representative,
+    ))
+}
+
 pub(crate) fn load_face_groups_page(
     connection: &Connection,
     request: FaceGroupsPageQuery,
@@ -3881,13 +3914,7 @@ pub(crate) fn load_face_groups_page(
     let groups = statement
         .query_map(
             params![request.user_id, request.limit, request.offset],
-            |row| {
-                Ok(FaceGroupResponse {
-                    face_group_id: row.get(0)?,
-                    face_count: row.get(1)?,
-                    media_count: row.get(2)?,
-                })
-            },
+            |row| map_face_group(row, connection, request.user_id, &request.config),
         )?
         .collect::<Result<Vec<_>, _>>()?;
     let total = connection.query_row(
@@ -3913,14 +3940,8 @@ pub(crate) fn load_face_group(
     let group = connection
         .query_row(
             queries::faces::SELECT_GROUP,
-            params![request.face_group_id, request.user_id],
-            |row| {
-                Ok(FaceGroupResponse {
-                    face_group_id: row.get(0)?,
-                    face_count: row.get(1)?,
-                    media_count: row.get(2)?,
-                })
-            },
+            params![request.user_id, request.face_group_id],
+            |row| map_face_group(row, connection, request.user_id, &request.config),
         )
         .optional()?;
     let Some(group) = group else {
