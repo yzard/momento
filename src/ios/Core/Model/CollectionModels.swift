@@ -1,6 +1,9 @@
 import Foundation
 
 struct Place: Codable, Sendable {
+    var coverMediaId: Int64?
+    var coverAssetVersion: String?
+
     var placeId: String
     var city: String
     var state: String?
@@ -33,6 +36,9 @@ struct PlaceResponse: Codable, Sendable {
 }
 
 struct FaceGroup: Codable, Sendable {
+    var representativeFaceId: Int64?
+    var representativeCropVersion: String?
+
     var faceGroupId: Int64
     var faceCount: Int64
     var mediaCount: Int64
@@ -139,6 +145,8 @@ struct MapMediaResponse: Codable, Sendable {
 }
 
 struct FaceDetection: Codable, Sendable {
+    var cropVersion: String?
+
     var faceId: Int64
     var mediaId: Int64
     var inputSequence: Int64
@@ -157,4 +165,20 @@ struct RejectFacesRequest: Codable, Sendable {
 
 struct RejectFacesResponse: Codable, Sendable {
     var rejectedCount: Int
+}
+
+extension Place {
+    var coverRef: MediaAssetRef {
+        if let coverMediaId, let coverAssetVersion { return MediaAssetRef(coverMediaId, coverAssetVersion, .thumbnail) }
+        return MediaAssetRef(legacyPath: "places/\(placeId)/thumbnail")
+    }
+}
+
+extension FaceGroup {
+    var coverRef: MediaAssetRef {
+        if let representativeFaceId, let representativeCropVersion {
+            return MediaAssetRef(faceCrop: representativeFaceId, version: representativeCropVersion)
+        }
+        return MediaAssetRef(legacyPath: "faces/groups/\(faceGroupId)/thumbnail")
+    }
 }

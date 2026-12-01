@@ -157,7 +157,7 @@ struct MediaViewer: View {
                     LazyHStack(spacing: 4) {
                         ForEach(remaining) { item in
                             Button { selected = item.id } label: {
-                                RemoteImage(path: "media/\(item.id)/thumbnail/tiny",ref: MediaAssetRef(item.id,item.assetVersion,.tiny),rep: .tiny)
+                                RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.tiny),rep: .tiny)
                                     .frame(width: selected == item.id ? 40 : 28, height: 44)
                                     .clipShape(.rect(cornerRadius: 4))
                                     .overlay { RoundedRectangle(cornerRadius: 4).stroke(selected == item.id ? .white : .clear, lineWidth: 1.5) }
@@ -230,6 +230,11 @@ private struct MediaPage: View {
     @State private var image: UIImage?
     @State private var error: String?
     @State private var zoom: CGFloat = 1
+    private var mediaAspect: CGFloat? {
+        if let w = item.width, let h = item.height, w > 0, h > 0 { return CGFloat(w) / CGFloat(h) }
+        if let size = image?.size, size.height > 0 { return size.width / size.height }
+        return nil
+    }
     @GestureState private var magnification: CGFloat = 1
     var body: some View {
         GeometryReader { viewport in
@@ -237,12 +242,23 @@ private struct MediaPage: View {
                 if item.mediaType == "video" {
                     if active && playback.mediaID == item.id {
                         VideoPlaybackView(playback: playback, controls: controls, toggleControls: toggleControls)
-                    } else { RemoteImage(path: "media/\(item.id)/thumbnail",ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail)) }
-                } else if let image = image ?? thumbnail {
+                    } else { RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail)) }
+                } else if let aspect = mediaAspect, image != nil || thumbnail != nil {
+                    let fitWidth = min(viewport.size.width, viewport.size.height * aspect)
+                    let width = fitWidth * zoom * magnification
+                    let height = width / aspect
                     ScrollView([.horizontal, .vertical]) {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .frame(width: viewport.size.width, height: viewport.size.height)
-                            .scaleEffect(zoom * magnification)
+                        Color.clear.frame(width: width, height: height)
+                            .overlay {
+                                ZStack {
+                                    if let image {
+                                        Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
+                                    } else if let thumbnail {
+                                        Image(uiImage: thumbnail).resizable().scaledToFill().transition(.opacity)
+                                    }
+                                }
+                            }.clipped()
+                            .frame(width: max(width, viewport.size.width), height: max(height, viewport.size.height))
                             .accessibilityLabel("Media preview").accessibilityIdentifier("viewerImage")
                             .gesture(MagnifyGesture().updating($magnification) { value, state, _ in state = value.magnification }.onEnded { zoom = min(5, max(1, zoom * $0.magnification)) })
                             .onTapGesture(count: 2) {
@@ -263,7 +279,8 @@ private struct MediaPage: View {
                 if let cache = model.cache {
                     let data = try await cache.data(ref: MediaAssetRef(item.id,item.assetVersion,.preview),rep: .preview, api: model.api,priority:0)
                     guard let decoded = UIImage(data: data) else { throw ClientError.message("This image could not be decoded.") }
-                    image = decoded
+                    try Task.checkCancellation()
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { image = decoded }
                 }
             } catch is CancellationError { }
             catch { self.error = error.localizedDescription }

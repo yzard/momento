@@ -276,6 +276,7 @@ pub(crate) enum SqliteOperation {
         config: FaceGroupConfig,
     },
     MergeFaceGroups {
+        user_id: i64,
         group_ids: Vec<i64>,
         config: FaceGroupConfig,
     },
@@ -2766,6 +2767,7 @@ impl SqliteExecutorHandle {
     pub async fn merge_face_groups_request(
         &self,
         group_ids: Vec<i64>,
+        user_id: i64,
         config: FaceGroupConfig,
     ) -> Result<MergeFaceGroupsOutcome, ExecutorError> {
         if !(2..=500).contains(&group_ids.len()) {
@@ -2777,7 +2779,11 @@ impl SqliteExecutorHandle {
         }
         match self
             .submit(
-                SqliteOperation::MergeFaceGroups { group_ids, config },
+                SqliteOperation::MergeFaceGroups {
+                    group_ids,
+                    user_id,
+                    config,
+                },
                 SubmissionMode::Request,
             )
             .await?
@@ -6544,7 +6550,7 @@ fn execute_with_connection(
             user_id,
             &config,
         )
-        .map(SqliteOutput::VisibleFaceRepresentative)
+        .map(|crop| SqliteOutput::VisibleFaceRepresentative(crop.map(|crop| crop.path)))
         .map_err(|error| map_sqlite_error(operation_name, error)),
         SqliteOperation::RejectFaces {
             user_id,
@@ -6564,8 +6570,12 @@ fn execute_with_connection(
             .optional()
             .map(SqliteOutput::VisibleFaceRepresentative)
             .map_err(|error| map_sqlite_error(operation_name, error)),
-        SqliteOperation::MergeFaceGroups { group_ids, config } => {
-            crate::processor::face_detection::merge_groups(connection, group_ids, &config)
+        SqliteOperation::MergeFaceGroups {
+            group_ids,
+            user_id,
+            config,
+        } => {
+            crate::processor::face_detection::merge_groups(connection, group_ids, user_id, &config)
                 .map(SqliteOutput::FaceGroupsMerged)
                 .map_err(|error| map_sqlite_error(operation_name, error))
         }

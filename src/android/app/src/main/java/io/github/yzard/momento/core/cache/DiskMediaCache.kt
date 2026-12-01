@@ -35,14 +35,15 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
     private val entries = LinkedHashMap<String, CacheEntry>(16, 0.75f, true)
     private var tileBytes = 0L
     private var unitBytes = 0L
+    private var faceCount = 0
     private var tileCount = 0
     private var lastAccess = 0L
-    private val state = MutableStateFlow(CacheUsage(0,0,0,budget))
+    private val state = MutableStateFlow(CacheUsage(0,0,0,0,budget))
     val usage = state.asStateFlow()
     private var editingEntries = false
     private fun emitUsage() {
         if (editingEntries) return
-        state.value = CacheUsage(unitBytes + tileBytes + aux.usedBytes(), entries.size - tileCount, tileCount, budget)
+        state.value = CacheUsage(unitBytes + tileBytes + aux.usedBytes(), entries.size - tileCount - faceCount, tileCount, faceCount, budget)
     }
     private fun account(unit: UnitRecord) {
         unitBytes += unit.cost - unit.accounted
@@ -52,7 +53,7 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         lastAccess = maxOf(lastAccess + 1, now)
         entry.manifest.setLastModified(lastAccess)
     }
-    private class UnitRecord(val dir: File, val id: Long, val version: String, val incarnation: String) : CacheEntry {
+    private class UnitRecord(val dir: File, val id: Long, val version: String, val subject: CacheSubject, val incarnation: String) : CacheEntry {
         var accounted = 0L
         val reps = mutableMapOf<MediaRep, RepFile>()
         val blocked = mutableSetOf<MediaRep>()
@@ -71,13 +72,14 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         entries.clear()
         unitBytes = 0
         tileBytes = 0
+        faceCount = 0
         tileCount = 0
         if (!root.isDirectory && !root.mkdirs()) throw IOException("Could not open media units")
         root.listFiles().orEmpty().sortedBy { File(it,"unit.meta").lastModified() }.forEach { dir ->
             try {
                 val meta = File(dir,"unit.meta")
                 val properties = Properties().apply { meta.inputStream().use { load(it) } }
-                val unit = UnitRecord(dir,requireNotNull(properties.getProperty("mediaId")?.toLongOrNull()),requireNotNull(properties.getProperty("version")),UUID.randomUUID().toString())
+                val unit = UnitRecord(dir,requireNotNull(properties.getProperty("mediaId")?.toLongOrNull()),requireNotNull(properties.getProperty("version")), CacheSubject.valueOf(properties.getProperty("subject", "media")), UUID.randomUUID().toString())
                 MediaRep.entries.forEach { rep ->
                     if (properties.getProperty("$rep.blocked") == "true") unit.blocked.add(rep)
                     val name = properties.getProperty("$rep.file")
@@ -90,7 +92,12 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
                 val retained = unit.reps.values.map { it.file }.toSet() + meta
                 dir.listFiles().orEmpty().filter { it !in retained }.forEach { it.delete() }
                 if (unit.reps.isEmpty() && unit.blocked.isEmpty()) dir.deleteRecursively()
-                else { unit.metadataBytes = meta.length(); entries[dir.name] = unit; account(unit) }
+                else {
+                    unit.metadataBytes = meta.length()
+                    entries[dir.name] = unit
+                    if (unit.subject == CacheSubject.faceCrop) faceCount++
+                    account(unit)
+                }
             } catch (_: IOException) { dir.deleteRecursively() }
             catch (_: IllegalArgumentException) { dir.deleteRecursively() }
         }
@@ -128,6 +135,11 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
             aux.removePrefix("map-")
             upgraded.createNewFile()
         }
+        val imagesUpgrade = File(directory, "aux-images-v1")
+        if (!imagesUpgrade.exists()) {
+            aux.clear()
+            imagesUpgrade.createNewFile()
+        }
         initialized = true
         trimOversizedUnits()
         trim()
@@ -136,6 +148,7 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
     private fun publish(unit: UnitRecord) {
         if (!unit.dir.isDirectory && !unit.dir.mkdirs()) throw IOException("Could not create media unit")
         val properties = Properties().apply {
+            setProperty("subject", unit.subject.name)
             setProperty("mediaId",unit.id.toString())
             setProperty("version",unit.version)
             setProperty("incarnation",unit.incarnation)
@@ -156,9 +169,12 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         } finally { part.delete() }
     }
 
-    @Synchronized fun prepare(key: String, id: Long, version: String): Ticket {
+    @Synchronized fun prepare(key: String, id: Long, version: String, subject: CacheSubject): Ticket {
         initialize()
-        val unit = unit(key) ?: UnitRecord(File(root,key),id,version,UUID.randomUUID().toString()).also { entries[key] = it }
+        val unit = unit(key) ?: UnitRecord(File(root,key),id,version,subject,UUID.randomUUID().toString()).also {
+            entries[key] = it
+            if (subject == CacheSubject.faceCrop) faceCount++
+        }
         unit.pending++
         emitUsage()
         return Ticket(key,unit.incarnation)
@@ -171,7 +187,7 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         return try {
             val input = FileInputStream(data.file)
             touch(unit,now)
-            CachedMediaSnapshot(key,data.file.name,data.bytes,CachedMediaMetadata(data.type,null,null,now),input,data.file)
+            CachedMediaSnapshot(key,data.file.name,data.bytes,CachedMediaMetadata(data.type,null,null,now,null),input,data.file)
         } catch (_: IOException) { evictUnit(key); null }
     }
 
@@ -198,7 +214,10 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         initialize()
         editors.filter { it.ticket.key == key }.forEach { it.abort() }
         val removed = unit(key)
-        if (removed != null) entries.remove(key)
+        if (removed != null) {
+            entries.remove(key)
+            if (removed.subject == CacheSubject.faceCrop) faceCount--
+        }
         if (removed != null) { unitBytes -= removed.accounted; removed.dir.deleteRecursively() }
         emitUsage()
     }
@@ -260,7 +279,7 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
         editEntries {
             val keys = entries.filter { (key,entry) ->
                 when (entry) {
-                    is UnitRecord -> mediaUnitKey(namespace,entry.id,entry.version) == key
+                    is UnitRecord -> mediaUnitKey(namespace,entry.id,entry.version,entry.subject) == key
                     is MapTile -> entry.namespace == namespace
                 }
             }.keys
@@ -340,7 +359,7 @@ internal class DiskMediaCache(private val directory: File, private var budget: L
     }
     @Synchronized fun revalidated(snapshot: CachedMediaSnapshot, now: Long) { aux.revalidated(snapshot,now); trim() }
     @Synchronized fun remove(key: String) { aux.remove(key); emitUsage() }
-    @Synchronized fun removePrefix(prefix: String) { aux.removePrefix(prefix); emitUsage() }
+    @Synchronized fun invalidateListings(paths: Set<String>) { initialize(); aux.invalidateListings(paths); emitUsage() }
 
     private inner class RepEditor(val ticket: Ticket, val rep: MediaRep, val part: File, val output: BufferedSink,
         val expected: Long, val type: String?, var reservation: Long) : CacheEditor {

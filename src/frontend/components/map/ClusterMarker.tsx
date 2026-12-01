@@ -28,15 +28,17 @@ export default function ClusterMarker({
   const tiny = useScheduledAsset(
     thumbnailUrl,
     2,
-    representativeId,
-    representativeAssetVersion,
+    representativeId == null
+      ? null
+      : { mediaId: representativeId, assetVersion: representativeAssetVersion },
     'tiny'
   )
   const normal = useScheduledAsset(
     selected && representativeId ? mediaApi.getThumbnailURL(representativeId, 'normal') : null,
     2,
-    representativeId,
-    representativeAssetVersion,
+    representativeId == null
+      ? null
+      : { mediaId: representativeId, assetVersion: representativeAssetVersion },
     'thumbnail'
   )
   const element = useMemo(() => createClusterIconElement(null, 1), [])

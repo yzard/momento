@@ -53,7 +53,7 @@ struct LibraryMapView: View {
                 Annotation("Media group", coordinate: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng)) {
                     Button { selectedMarker=cluster.representativeId; Task { await open(cluster) } } label: {
                         MapClusterMarker(count: cluster.count) {
-                            RemoteImage(path: "media/\(cluster.representativeId)/thumbnail" + (selectedMarker==cluster.representativeId ? "" : "/tiny"),ref: MediaAssetRef(cluster.representativeId,cluster.representativeAssetVersion,selectedMarker == cluster.representativeId ? .thumbnail : .tiny),rep: selectedMarker == cluster.representativeId ? .thumbnail : .tiny)
+                            RemoteImage(ref: MediaAssetRef(cluster.representativeId,cluster.representativeAssetVersion,selectedMarker == cluster.representativeId ? .thumbnail : .tiny),rep: selectedMarker == cluster.representativeId ? .thumbnail : .tiny)
                         }
                     }.buttonStyle(.plain).accessibilityLabel("\(cluster.count) media")
                         .accessibilityIdentifier("mapCluster.\(cluster.id)")

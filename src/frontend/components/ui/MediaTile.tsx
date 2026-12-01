@@ -148,8 +148,7 @@ export default function MediaTile({
   const gifPreview = useScheduledAsset(
     previewVisible && isGif && !isVideo ? mediaApi.getPreviewURL(media.id) : null,
     5,
-    media.id,
-    media.assetVersion,
+    { mediaId: media.id, assetVersion: media.assetVersion },
     'preview'
   )
   const hoverUrl = isVideo ? preview.previewUrl : gifPreview

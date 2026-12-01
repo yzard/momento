@@ -26,6 +26,7 @@ export function useProgressiveImage<E extends HTMLElement>({
     mediaId: number | string
     assetVersion?: string | null
     thumbnailUrl?: string
+    previewFailed?: boolean
     previewUrl?: string
     state: string
   }>({ mediaId, assetVersion, state: 'pending' })
@@ -95,7 +96,11 @@ export function useProgressiveImage<E extends HTMLElement>({
       if (!controller.signal.aborted && ++failed === expected)
         setImages((prev) => ({ ...prev, state: 'error' }))
     }
-    if (focused && preview) void load(preview, 0, true).catch(failure)
+    if (focused && preview)
+      void load(preview, 0, true).catch(() => {
+        if (!controller.signal.aborted) setImages((prev) => ({ ...prev, previewFailed: true }))
+        failure()
+      })
     if (thumbnail)
       void load(thumbnail, priority, false)
         .then(() => {
@@ -115,6 +120,8 @@ export function useProgressiveImage<E extends HTMLElement>({
   }, [mediaId, assetVersion, thumbnail, preview, priority, visible, focused, generation])
   return {
     targetRef,
+    previewFailed:
+      images.mediaId === mediaId && images.assetVersion === assetVersion && images.previewFailed,
     thumbnailUrl:
       images.mediaId === mediaId && images.assetVersion === assetVersion
         ? images.thumbnailUrl

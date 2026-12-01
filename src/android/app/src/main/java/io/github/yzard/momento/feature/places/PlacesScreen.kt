@@ -20,16 +20,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,7 +34,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,7 +47,11 @@ import io.github.yzard.momento.core.data.userMessage
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.model.Place
 import io.github.yzard.momento.core.ui.MemoryCardOverlay
-import io.github.yzard.momento.core.ui.MomentoAsyncImage
+import io.github.yzard.momento.core.ui.LocalMediaOrigin
+import io.github.yzard.momento.core.ui.ScheduledThumbnail
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaRep
+import io.github.yzard.momento.core.cache.CacheSubject
 import io.github.yzard.momento.feature.media.EmptyState
 import io.github.yzard.momento.feature.media.ErrorState
 import io.github.yzard.momento.feature.media.LoadingState
@@ -140,6 +139,7 @@ fun PlacesScreen(
             )
             else -> PlaceTiles(
                 places = pagingState.entries,
+                active = active,
                 repository = repository,
                 hasMore = active && pagingState.hasMore,
                 loading = pagingState.loading,
@@ -151,9 +151,15 @@ fun PlacesScreen(
     }
 }
 
+internal fun Place.coverRef(origin: String): MediaAssetRef {
+    if (coverMediaId != null && coverAssetVersion != null) return MediaAssetRef.thumbnail(origin, coverMediaId, coverAssetVersion)
+    return MediaAssetRef("$origin/api/v1/places/$placeId/thumbnail", 0, null, MediaRep.thumbnail, CacheSubject.media)
+}
+
 @Composable
 private fun PlaceTiles(
     places: List<Place>,
+    active: Boolean,
     repository: MomentoRepository,
     hasMore: Boolean,
     loading: Boolean,
@@ -183,7 +189,7 @@ private fun PlaceTiles(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(places, key = { it.placeId }) { place ->
-                PlaceTile(place, repository) { select(place) }
+                PlaceTile(place, repository, active) { select(place) }
             }
             if (hasMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -202,13 +208,7 @@ private fun PlaceTiles(
 }
 
 @Composable
-private fun PlaceTile(place: Place, repository: MomentoRepository, select: () -> Unit) {
-    val thumbnail by produceState<ByteArray?>(null, place.placeId) {
-        value = when (val requestResult = runRequest { repository.placeCover(place.placeId) }) {
-            is RequestResult.Success -> requestResult.response
-            is RequestResult.Failure -> null
-        }
-    }
+private fun PlaceTile(place: Place, repository: MomentoRepository, active: Boolean, select: () -> Unit) {
     MomentoCollectionCard(
         aspectRatio = 3f / 2f,
         accessibilityLabel = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media",
@@ -216,22 +216,7 @@ private fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->
         selected = false,
         onClick = select,
     ) {
-        if (thumbnail != null) {
-            MomentoAsyncImage(
-                model = thumbnail,
-                repository = repository,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Default.LocationOn,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
+        if (active) ScheduledThumbnail(place.coverRef(LocalMediaOrigin.current), repository, Modifier.fillMaxSize())
         PlaceCardOverlay(place)
     }
 }

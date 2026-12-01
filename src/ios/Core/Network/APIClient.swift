@@ -160,8 +160,8 @@ actor APIClient {
             switch payload {
             case .data: (data, response) = try await transport.data(for: request)
             case .asset(let priority):
-                if path.hasPrefix("media/") || path.hasPrefix("trash/"){
-                    for (key,value) in await loads.headers(){request.setValue(value,forHTTPHeaderField:key)}
+                for (key, value) in await loads.headers() {
+                    request.setValue(value, forHTTPHeaderField: key)
                 }
                 if priority == 5 {
                     request.allowsExpensiveNetworkAccess = false

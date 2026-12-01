@@ -64,7 +64,7 @@ fn inaccessible_representative_uses_weighted_visible_face_score() {
     .expect("visible representative query")
     .expect("visible representative crop");
 
-    assert_eq!(crop_path, "faces/frontal.jpg");
+    assert_eq!(crop_path.path, "faces/frontal.jpg");
 }
 
 #[tokio::test]
@@ -158,6 +158,11 @@ async fn face_groups_are_filtered_to_media_access_and_admin_can_merge() {
     for (index, media_id) in [visible_media_id, hidden_media_id].into_iter().enumerate() {
         let face_x = if index == 0 { 0.0 } else { 0.4 };
         let crop_path = format!("faces/route-{index}.jpg");
+        let file = crate::test_utils::test_data_directory(&pool)
+            .join("previews")
+            .join(&crop_path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, [index as u8]).unwrap();
         connection.execute("INSERT INTO media_faces (media_id, input_sequence, face_index, x, y, width, height, confidence, face_size_score, frontality_score, visibility_score, feature_clarity_score, embedding, crop_path) VALUES (?, 0, 0, ?, 0.4, 0.2, 0.2, 1, 1, 1, 1, 1, ?, ?)", rusqlite::params![media_id, face_x, base64::engine::general_purpose::STANDARD.decode(&embedding).expect("embedding"), crop_path]).expect("face");
         let face_id = connection.last_insert_rowid();
         face_ids.push(face_id);
@@ -236,14 +241,62 @@ async fn face_groups_are_filtered_to_media_access_and_admin_can_merge() {
     )
     .expect("administrator representative query")
     .expect("administrator crop");
-    assert_eq!(viewer_crop, "faces/route-0.jpg");
-    assert_eq!(administrator_crop, "faces/route-1.jpg");
+    assert_eq!(viewer_crop.path, "faces/route-0.jpg");
+    assert_eq!(administrator_crop.path, "faces/route-1.jpg");
     let source_count: i64 = connection
         .query_row("SELECT COUNT(*) FROM face_groups WHERE id = 2", [], |row| {
             row.get(0)
         })
         .expect("source group count");
     assert_eq!(source_count, 0);
+    drop(connection);
+    for (index, (id, role)) in [(viewer_id, "user"), (administrator_id, "admin")]
+        .into_iter()
+        .enumerate()
+    {
+        let auth = format!("Bearer {}", token(id, role));
+        let face_id = face_ids[index];
+        let detail = server
+            .post("/api/v1/faces/groups/get")
+            .add_header(AUTHORIZATION, auth.clone())
+            .json(&json!({"faceGroupId":1}))
+            .await
+            .json::<serde_json::Value>();
+        let groups = server
+            .post("/api/v1/faces/groups/list")
+            .add_header(AUTHORIZATION, auth.clone())
+            .json(&json!({"limit":10}))
+            .await
+            .json::<serde_json::Value>();
+        assert_eq!(detail["group"], groups["groups"][0]);
+        assert_eq!(detail["group"]["representativeFaceId"], face_id);
+        let face = detail["faces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|face| face["faceId"] == face_id)
+            .unwrap();
+        let version = face["cropVersion"].as_str().unwrap();
+        assert_eq!(version.len(), 22);
+        assert_eq!(detail["group"]["representativeCropVersion"], version);
+        if index == 1 {
+            assert_eq!(merge.json::<serde_json::Value>()["group"], detail["group"]);
+            assert_ne!(list_body["groups"][0]["representativeCropVersion"], version);
+        } else {
+            assert_eq!(list_body["groups"][0]["representativeCropVersion"], version);
+        }
+        for path in [
+            format!("/api/v1/faces/detections/{face_id}/thumbnail"),
+            "/api/v1/faces/groups/1/thumbnail".to_string(),
+        ] {
+            let image = server
+                .get(&path)
+                .add_header(AUTHORIZATION, auth.clone())
+                .await;
+            image.assert_status_ok();
+            assert_eq!(image.as_bytes().as_ref(), &[index as u8]);
+        }
+    }
 }
 
 #[tokio::test]
@@ -285,6 +338,13 @@ async fn rejecting_a_detection_is_admin_only_global_precise_and_survives_redetec
     }
     drop(c);
     let server = TestServer::new(app).unwrap();
+    let before = server
+        .post("/api/v1/faces/groups/get")
+        .add_header(AUTHORIZATION, format!("Bearer {}", token(viewer, "user")))
+        .json(&json!({"faceGroupId":group}))
+        .await
+        .json::<serde_json::Value>();
+    assert_eq!(before["group"]["representativeFaceId"], false_face);
     let body = json!({"requestId":uuid::Uuid::new_v4().to_string(),"groupIds":[],"faceGroupId":group,"faceIds":[false_face]});
     server
         .post("/api/v1/faces/reject")
@@ -310,6 +370,15 @@ async fn rejecting_a_detection_is_admin_only_global_precise_and_survives_redetec
     let data = response.json::<serde_json::Value>();
     assert_eq!(data["faces"].as_array().unwrap().len(), 1);
     assert_eq!(data["faces"][0]["faceId"], true_face);
+    assert_eq!(data["group"]["representativeFaceId"], true_face);
+    assert_eq!(
+        data["group"]["representativeCropVersion"],
+        data["faces"][0]["cropVersion"]
+    );
+    assert_ne!(
+        before["group"]["representativeCropVersion"],
+        data["group"]["representativeCropVersion"]
+    );
     let c = pool.get().unwrap();
     assert_eq!(
         c.query_row(
@@ -443,4 +512,24 @@ async fn rejection_does_not_accept_hidden_faces_or_widen_a_changed_selection() {
         1,
         "group operation preserves inaccessible media detections"
     );
+}
+
+#[test]
+fn crop_version_tracks_detection_identity_and_source() {
+    use momento_api::models::face_crop_version;
+    let version = face_crop_version(17, "faces/a.jpg", Some("original"));
+    assert_eq!(version.as_deref(), Some("yPXWbynR4feqSNIYMjp5lh"));
+    assert_ne!(
+        version,
+        face_crop_version(18, "faces/a.jpg", Some("original"))
+    );
+    assert_ne!(
+        version,
+        face_crop_version(17, "faces/b.jpg", Some("original"))
+    );
+    assert_ne!(
+        version,
+        face_crop_version(17, "faces/a.jpg", Some("replacement"))
+    );
+    assert_eq!(face_crop_version(17, "faces/a.jpg", None), None);
 }

@@ -30,5 +30,5 @@ class MediaLoadHeadersInterceptor(private val budget: () -> Long): Interceptor {
         }
         return response
     }
-    private companion object {val asset=Regex("/api/v1/(media|trash)/[0-9]+/(thumbnail(/tiny)?|preview)")}
+    private companion object {val asset=Regex("/api/v1/(?:(?:media|trash)/[0-9]+/(?:thumbnail(?:/tiny)?|preview)|faces/(?:groups|detections)/[0-9]+/thumbnail|places/[^/]+/thumbnail)")}
 }

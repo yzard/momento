@@ -1,6 +1,7 @@
 export interface CacheUsage {
   bytes: number
   mediaItems: number
+  faceCrops: number
   mapTiles: number
   budgetBytes: number
 }
@@ -17,8 +18,9 @@ export function usageFormat(usage: CacheUsage, selectedBytes: number) {
       size(usage.budgetBytes, true) +
       (usage.budgetBytes < selectedBytes ? ' (browser limit)' : ''),
     secondary:
-      usage.mediaItems || usage.mapTiles
-        ? `${usage.mediaItems.toLocaleString()} media · ${usage.mapTiles.toLocaleString()} map tiles`
+      usage.mediaItems || usage.mapTiles || usage.faceCrops
+        ? `${usage.mediaItems.toLocaleString()} media · ${usage.mapTiles.toLocaleString()} map tiles` +
+          (usage.faceCrops ? ' · ' + usage.faceCrops.toLocaleString() + ' faces' : '')
         : 'No cached items',
   }
 }

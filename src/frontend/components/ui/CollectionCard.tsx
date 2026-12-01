@@ -12,11 +12,11 @@ export interface CollectionCardProps {
   subtitle: string | null
   count: number | null
   countText?: string | null
+  coverImage?: ReactNode
   coverUrl: string | null
   coverRefs?: Array<{ mediaId: number; assetVersion?: string | null }>
   coverUrls?: Array<string | null>
   coverFailed?: boolean
-  onCoverError?: () => void
   retryOverlay?: ReactNode | null
   fallbackIcon?: ReactNode
   aspect: CollectionCardAspect
@@ -81,10 +81,10 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
     count,
     countText = null,
     coverUrl,
+    coverImage,
     coverUrls,
     coverRefs,
     coverFailed = false,
-    onCoverError,
     retryOverlay = null,
     fallbackIcon,
     aspect,
@@ -104,47 +104,48 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
 ) {
   const Heading = headingLevel
   const hasCollage = Array.isArray(coverUrls) && coverUrls.length > 0
-  const hasCover = hasCollage || (Boolean(coverUrl) && !coverFailed)
+  const hasCover = hasCollage || (Boolean(coverUrl || coverImage) && !coverFailed)
   const displayedCount = countText ?? (count !== null ? String(count) : null)
   const hasFooterText = Boolean(title || subtitle || displayedCount)
   const isSelected = selected === true
 
-  const mediaElement = hasCollage ? (
-    <div
-      className={cn('grid h-full w-full gap-px bg-black/20', collageGridClass(coverUrls.length))}
-    >
-      {coverUrls.map((url, index) => (
-        <div
-          key={`${index}-${url ?? 'empty'}`}
-          className={cn(
-            'min-h-0 min-w-0 overflow-hidden bg-muted',
-            collageCellClass(index, coverUrls.length)
-          )}
-        >
-          {url ? <CoverThumbnail path={url} mediaRef={coverRefs?.[index]} /> : null}
-        </div>
-      ))}
-    </div>
-  ) : coverUrl ? (
-    <img
-      src={coverUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onError={onCoverError}
-      className={cn('h-full w-full object-cover', coverFailed && 'invisible')}
-    />
-  ) : (
-    <div className="flex h-full w-full items-center justify-center bg-muted">
-      {fallbackIcon ?? (
-        <Folder
-          className="h-10 w-10 text-muted-foreground/50"
-          aria-hidden="true"
-          strokeWidth={1.25}
-        />
-      )}
-    </div>
-  )
+  const mediaElement =
+    coverImage ??
+    (hasCollage ? (
+      <div
+        className={cn('grid h-full w-full gap-px bg-black/20', collageGridClass(coverUrls.length))}
+      >
+        {coverUrls.map((url, index) => (
+          <div
+            key={`${index}-${url ?? 'empty'}`}
+            className={cn(
+              'min-h-0 min-w-0 overflow-hidden bg-muted',
+              collageCellClass(index, coverUrls.length)
+            )}
+          >
+            {url ? <CoverThumbnail path={url} mediaRef={coverRefs?.[index]} /> : null}
+          </div>
+        ))}
+      </div>
+    ) : coverUrl ? (
+      <img
+        src={coverUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className={cn('h-full w-full object-cover', coverFailed && 'invisible')}
+      />
+    ) : (
+      <div className="flex h-full w-full items-center justify-center bg-muted">
+        {fallbackIcon ?? (
+          <Folder
+            className="h-10 w-10 text-muted-foreground/50"
+            aria-hidden="true"
+            strokeWidth={1.25}
+          />
+        )}
+      </div>
+    ))
 
   const overlayElement = hasFooterText ? (
     hasCover ? (
@@ -184,7 +185,7 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
     )
   ) : null
 
-  const needsWrapper = Boolean(trailingAction || selected !== null || retryOverlay || onCoverError)
+  const needsWrapper = Boolean(trailingAction || selected !== null || retryOverlay || coverImage)
 
   const cardSurfaceClasses = cn(
     'press relative block w-full overflow-hidden rounded-md bg-muted text-left hairline transition-[transform,opacity] duration-quick ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none',

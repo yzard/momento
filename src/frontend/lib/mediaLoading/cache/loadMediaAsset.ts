@@ -2,10 +2,10 @@ import { scheduler, type Priority } from '../loadScheduler'
 import { previewLimit } from '../upgradePolicy'
 import { mediaCache } from './mediaCache'
 import { currentNamespace } from './namespace'
-import { unitIdentity, type MediaRef, type Rep } from './unitKey'
+import { unitIdentity, type AssetRef, type Rep } from './unitKey'
 
 export interface AssetRequest {
-  ref: MediaRef | null
+  ref: AssetRef | null
   rep: Rep
   url: string
   priority: Priority

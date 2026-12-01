@@ -5,9 +5,7 @@ use crate::database::operations::{FaceGroupQuery, FaceGroupsPageQuery};
 use crate::error::{AppError, AppResult};
 use crate::executor::FaceGroupMergeResponse;
 use crate::io::file::{NormalizedStoragePath, StorageRootId};
-use crate::models::{
-    FaceGroupRequest, FaceGroupResponse, FaceGroupsListRequest, FaceGroupsMergeRequest,
-};
+use crate::models::{FaceGroupRequest, FaceGroupsListRequest, FaceGroupsMergeRequest};
 use crate::processor::face_detection::MergeFaceGroupsOutcome;
 use crate::routes::{
     file_stream::{serve_file, ContentDisposition, FileResponseOptions},
@@ -53,6 +51,7 @@ async fn list_groups(
         .executors
         .sqlite
         .load_face_groups_page_request(FaceGroupsPageQuery {
+            config: state.config.current().face_group.clone(),
             user_id: current_user.id,
             limit,
             offset,
@@ -70,6 +69,7 @@ async fn get_group(
         .executors
         .sqlite
         .load_face_group_request(FaceGroupQuery {
+            config: state.config.current().face_group.clone(),
             user_id: current_user.id,
             face_group_id: request.face_group_id,
         })
@@ -118,7 +118,7 @@ async fn get_thumbnail(
 
 async fn merge_groups(
     State(state): State<AppState>,
-    RequireAdmin(_): RequireAdmin,
+    RequireAdmin(user): RequireAdmin,
     CpuJson(request): CpuJson<FaceGroupsMergeRequest>,
 ) -> AppResult<Response> {
     let config = state.config.current();
@@ -133,22 +133,12 @@ async fn merge_groups(
     let MergeFaceGroupsOutcome::Merged(group) = state
         .executors
         .sqlite
-        .merge_face_groups_request(ordered_ids, config.face_group.clone())
+        .merge_face_groups_request(ordered_ids, user.id, config.face_group.clone())
         .await?
     else {
         return Err(AppError::NotFound("Face group not found".to_string()));
     };
-    render_json(
-        &state,
-        FaceGroupMergeResponse {
-            group: FaceGroupResponse {
-                face_group_id: group.face_group_id,
-                face_count: group.face_count,
-                media_count: group.media_count,
-            },
-        },
-    )
-    .await
+    render_json(&state, FaceGroupMergeResponse { group }).await
 }
 
 async fn reject_faces(

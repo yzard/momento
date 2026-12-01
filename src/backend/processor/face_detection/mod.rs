@@ -58,16 +58,9 @@ pub struct FaceRepresentativeCandidate {
 }
 
 #[derive(Debug)]
-pub struct MergedFaceGroup {
-    pub face_group_id: i64,
-    pub face_count: i64,
-    pub media_count: i64,
-}
-
-#[derive(Debug)]
 pub enum MergeFaceGroupsOutcome {
     NotFound,
-    Merged(MergedFaceGroup),
+    Merged(crate::models::FaceGroupResponse),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1771,11 +1764,19 @@ fn select_representative<'a>(
     candidates: &'a [FaceRepresentativeCandidate],
     config: &FaceGroupConfig,
 ) -> Option<&'a FaceRepresentativeCandidate> {
-    candidates.iter().max_by(|left, right| {
-        representative_score(left, config)
-            .total_cmp(&representative_score(right, config))
-            .then_with(|| right.id.cmp(&left.id))
-    })
+    candidates
+        .iter()
+        .max_by(|left, right| representative_order(left, right, config))
+}
+
+fn representative_order(
+    left: &FaceRepresentativeCandidate,
+    right: &FaceRepresentativeCandidate,
+    config: &FaceGroupConfig,
+) -> std::cmp::Ordering {
+    representative_score(left, config)
+        .total_cmp(&representative_score(right, config))
+        .then_with(|| right.id.cmp(&left.id))
 }
 
 pub fn update_group_representative(
@@ -1797,10 +1798,7 @@ pub fn update_group_representative(
         after_id = last.id;
         if let Some(candidate) = select_representative(&candidates, config) {
             let replace = best.as_ref().map_or(true, |current| {
-                representative_score(candidate, config)
-                    .total_cmp(&representative_score(current, config))
-                    .then_with(|| current.id.cmp(&candidate.id))
-                    .is_gt()
+                representative_order(candidate, current, config).is_gt()
             });
             if replace {
                 best = Some(candidate.clone());
@@ -1815,35 +1813,85 @@ pub fn update_group_representative(
     Ok(())
 }
 
+#[derive(Debug)]
+pub struct RepresentativeCrop {
+    pub id: i64,
+    pub path: String,
+    pub hash: Option<String>,
+}
+
+pub(crate) fn group_response(
+    face_group_id: i64,
+    face_count: i64,
+    media_count: i64,
+    representative: Option<RepresentativeCrop>,
+) -> crate::models::FaceGroupResponse {
+    crate::models::FaceGroupResponse {
+        face_group_id,
+        face_count,
+        media_count,
+        representative_face_id: representative.as_ref().map(|crop| crop.id),
+        representative_crop_version: representative.and_then(|crop| {
+            crate::models::face_crop_version(crop.id, &crop.path, crop.hash.as_deref())
+        }),
+    }
+}
+
 pub fn visible_representative_crop(
     connection: &Connection,
     group_id: i64,
     user_id: i64,
     config: &FaceGroupConfig,
-) -> rusqlite::Result<Option<String>> {
+) -> rusqlite::Result<Option<RepresentativeCrop>> {
     let stored_crop = connection
         .query_row(
             queries::faces::SELECT_VISIBLE_STORED_REPRESENTATIVE_CROP,
-            rusqlite::params![group_id, user_id],
-            |row| row.get::<_, String>(0),
+            rusqlite::params![user_id, group_id],
+            |row| {
+                Ok(RepresentativeCrop {
+                    id: row.get(0)?,
+                    path: row.get(1)?,
+                    hash: row.get(2)?,
+                })
+            },
         )
         .optional()?;
     if stored_crop.is_some() {
         return Ok(stored_crop);
     }
-    let candidates = connection
-        .prepare(queries::faces::SELECT_VISIBLE_GROUP_REPRESENTATIVE_CANDIDATES)?
-        .query_map(
-            rusqlite::params![group_id, user_id],
-            map_representative_candidate,
-        )?
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(select_representative(&candidates, config).map(|face| face.crop_path.clone()))
+    fallback_representative_crop(connection, group_id, user_id, config)
+}
+
+pub(crate) fn fallback_representative_crop(
+    connection: &Connection,
+    group_id: i64,
+    user_id: i64,
+    config: &FaceGroupConfig,
+) -> rusqlite::Result<Option<RepresentativeCrop>> {
+    let mut statement =
+        connection.prepare(queries::faces::SELECT_VISIBLE_GROUP_REPRESENTATIVE_CANDIDATES)?;
+    let mut rows = statement.query(rusqlite::params![group_id, user_id])?;
+    let mut best: Option<(FaceRepresentativeCandidate, Option<String>)> = None;
+    while let Some(row) = rows.next()? {
+        let face = map_representative_candidate(row)?;
+        if best
+            .as_ref()
+            .is_none_or(|(current, _)| representative_order(&face, current, config).is_gt())
+        {
+            best = Some((face, row.get(11)?));
+        }
+    }
+    Ok(best.map(|(face, hash)| RepresentativeCrop {
+        id: face.id,
+        path: face.crop_path,
+        hash,
+    }))
 }
 
 pub fn merge_groups(
     connection: &Connection,
     ordered_group_ids: Vec<i64>,
+    user_id: i64,
     config: &FaceGroupConfig,
 ) -> rusqlite::Result<MergeFaceGroupsOutcome> {
     let parameters = ordered_group_ids
@@ -1894,12 +1942,10 @@ pub fn merge_groups(
         transaction.query_row(queries::faces::COUNT_GROUP_MEDIA, [target_id], |row| {
             row.get(0)
         })?;
+    let representative = visible_representative_crop(&transaction, target_id, user_id, config)?;
+    let group = group_response(target_id, face_count, media_count, representative);
     transaction.commit()?;
-    Ok(MergeFaceGroupsOutcome::Merged(MergedFaceGroup {
-        face_group_id: target_id,
-        face_count,
-        media_count,
-    }))
+    Ok(MergeFaceGroupsOutcome::Merged(group))
 }
 
 pub fn cancel(connection: &Connection) -> AppResult<bool> {

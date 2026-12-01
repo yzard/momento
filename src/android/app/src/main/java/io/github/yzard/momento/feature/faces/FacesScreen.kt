@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.RequestResult
@@ -58,7 +56,9 @@ import io.github.yzard.momento.core.data.runRequest
 import io.github.yzard.momento.core.data.userMessage
 import io.github.yzard.momento.core.model.FaceGroup
 import io.github.yzard.momento.core.model.Media
-import io.github.yzard.momento.core.ui.MomentoAsyncImage
+import io.github.yzard.momento.core.ui.LocalMediaOrigin
+import io.github.yzard.momento.core.ui.ScheduledThumbnail
+import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
@@ -205,6 +205,7 @@ fun FacesScreen(
                 items(pagingState.entries, key = { it.faceGroupId }) { group ->
                     FaceCard(
                         revision = faceRevision,
+                        active = active,
                         group = group,
                         repository = repository,
                         selected = group.faceGroupId in selectedIds,
@@ -313,10 +314,12 @@ internal fun FaceGroupDetailScreen(
     repository: MomentoRepository,
     group: FaceGroup,
     isAdmin: Boolean,
+    active: Boolean,
     close: () -> Unit,
     libraryChange: LibraryChange?,
     openMedia: (List<Media>, Int) -> Unit,
 ) {
+    val revision by repository.faceRevision.collectAsState()
     var detections by remember(group.faceGroupId) { mutableStateOf<List<FaceDetection>>(emptyList()) }
     var selectedMedia by remember(group.faceGroupId) { mutableStateOf<Set<Long>>(emptySet()) }
     var selectedFaces by remember(group.faceGroupId) { mutableStateOf<Set<Long>>(emptySet()) }
@@ -365,7 +368,9 @@ internal fun FaceGroupDetailScreen(
                     Text("Choose exact faces. Other faces in the media are kept.")
                     LazyRow { items(detections.filter { it.mediaId in selectedMedia }, key = { it.faceId }) { face ->
                         Column(Modifier.clickable(enabled = !working) { selectedFaces = if (face.faceId in selectedFaces) selectedFaces - face.faceId else selectedFaces + face.faceId }) {
-                            SmallFaceThumbnail(repository, face.faceId, false, Modifier.size(64.dp))
+                            Box(Modifier.size(64.dp)) {
+                                if (active) ScheduledThumbnail(face.cropRef(LocalMediaOrigin.current, revision), repository, Modifier.fillMaxSize())
+                            }
                             Text("${if (face.faceId in selectedFaces) "✓ " else ""}Face #${face.faceId}")
                         }
                     } }
@@ -423,6 +428,7 @@ internal fun FaceGroupDetailScreen(
 @Composable
 private fun FaceCard(
     revision: Int,
+    active: Boolean,
     group: FaceGroup,
     repository: MomentoRepository,
     selected: Boolean,
@@ -430,13 +436,6 @@ private fun FaceCard(
     open: () -> Unit,
     toggleSelection: () -> Unit,
 ) {
-    var image by remember(group.faceGroupId) { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(repository, group.faceGroupId, revision) {
-        image = when (val requestResult = runRequest { repository.faceThumbnail(group.faceGroupId) }) {
-            is RequestResult.Success -> requestResult.response
-            is RequestResult.Failure -> null
-        }
-    }
     MomentoCollectionCard(
         aspectRatio = 1f,
         accessibilityLabel = "Person ${group.faceGroupId}, ${group.mediaCount} media",
@@ -445,22 +444,7 @@ private fun FaceCard(
         onClick = open,
         modifier = Modifier.padding(6.dp),
     ) {
-        if (image == null) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Face, "No face thumbnail") }
-        } else {
-            MomentoAsyncImage(
-                model = image,
-                repository = repository,
-                contentDescription = "Person ${group.faceGroupId}",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        if (active) ScheduledThumbnail(group.coverRef(LocalMediaOrigin.current, revision), repository, Modifier.fillMaxSize())
         if (selectable) {
             IconButton(onClick = toggleSelection, modifier = Modifier.align(Alignment.TopStart)) {
                 MomentoSelectionMark(
@@ -487,17 +471,16 @@ private fun FaceCard(
     }
 }
 
-@Composable
-private fun SmallFaceThumbnail(repository: MomentoRepository, id: Long, group: Boolean, modifier: Modifier) {
-    val revision by repository.faceRevision.collectAsState()
-    var bytes by remember(id, group) { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(repository, id, group, revision) {
-        bytes = when(val result = runRequest { if (group) repository.faceThumbnail(id) else repository.faceCrop(id) }) {
-            is RequestResult.Success -> result.response
-            is RequestResult.Failure -> null
-        }
+internal fun FaceGroup.coverRef(origin: String, revision: Int): MediaAssetRef {
+    if (representativeFaceId != null && representativeCropVersion != null) {
+        return MediaAssetRef.faceCrop("$origin/api/v1/faces/detections/$representativeFaceId/thumbnail", representativeFaceId, representativeCropVersion)
     }
-    MomentoAsyncImage(model = bytes, repository = repository, contentDescription = "Face $id", contentScale = ContentScale.Crop, modifier = modifier)
+    return MediaAssetRef.faceCrop("$origin/api/v1/faces/groups/$faceGroupId/thumbnail?revision=$revision", faceGroupId, null)
+}
+
+internal fun FaceDetection.cropRef(origin: String, revision: Int): MediaAssetRef {
+    val path = "$origin/api/v1/faces/detections/$faceId/thumbnail"
+    return MediaAssetRef.faceCrop(if (cropVersion == null) "$path?revision=$revision" else path, faceId, cropVersion)
 }
 
 internal fun toggleMediaFaceSelection(selected: Set<Long>, candidates: List<FaceDetection>, adding: Boolean): Set<Long> {

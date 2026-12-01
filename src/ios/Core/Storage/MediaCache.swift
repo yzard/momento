@@ -7,11 +7,30 @@ actor MediaCache {
         let contentType: String?
     }
     private struct UnitRecord: Codable {
+        let subject: MediaAssetRef.Subject
+        var isFace: Bool { subject == .faceCrop }
         let mediaId: Int64
         let version: String
         let incarnation: UUID
         var reps: [String: StoredRep] = [:]
         var uncacheable: Set<MediaRep> = []
+
+        init(subject: MediaAssetRef.Subject, mediaId: Int64, version: String, incarnation: UUID) {
+            self.subject = subject
+            self.mediaId = mediaId
+            self.version = version
+            self.incarnation = incarnation
+        }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            subject = try fields.decodeIfPresent(MediaAssetRef.Subject.self, forKey: .subject) ?? .media
+            mediaId = try fields.decode(Int64.self, forKey: .mediaId)
+            version = try fields.decode(String.self, forKey: .version)
+            incarnation = try fields.decode(UUID.self, forKey: .incarnation)
+            reps = try fields.decode([String: StoredRep].self, forKey: .reps)
+            uncacheable = try fields.decode(Set<MediaRep>.self, forKey: .uncacheable)
+        }
     }
     private struct Entry {
         var manifest: UnitRecord
@@ -19,12 +38,6 @@ actor MediaCache {
         var writers = 0
         // Each outstanding writer reserves space for its incarnation and representation record.
         var cost: Int { manifest.reps.values.reduce(metadataBytes + writers * 64) { $0 + $1.size } }
-    }
-    private struct AuxEntry: Codable {
-        let data: Data
-        var validated: Date
-        let etag: String?
-        let modified: String?
     }
     private struct TileMetadata: Codable {
         let version: String
@@ -54,24 +67,24 @@ actor MediaCache {
     private subscript(media key: String) -> Entry? {
         get { index[key]?.media }
         set {
+            if index[key]?.media?.manifest.isFace == true { faceCount -= 1 }
+            if newValue?.manifest.isFace == true { faceCount += 1 }
             unitBytes += (newValue?.cost ?? 0) - (index[key]?.media?.cost ?? 0)
             index[key] = newValue.map(CacheEntry.media)
         }
     }
     private var unitBytes = 0
     private var tileBytes = 0
-    private var auxBytes = 0
+    private var faceCount = 0
     private var listeners: [UUID: AsyncStream<CacheUsage>.Continuation] = [:]
     private var usageTask: Task<Void,Never>?
     private(set) var currentMapVersion: String?
     private let units: URL
-    private let aux: URL
     private let namespace: String
     private let login: String
     private var limit: Int
     private var index: [String: CacheEntry] = [:]
     private let recency = NSMutableOrderedSet()
-    private var auxIndex: [URL: (cost: Int, accessed: Date)] = [:]
     private let memo = NSCache<NSString, NSData>()
     private var epoch = UUID()
     private static let protection: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -81,13 +94,14 @@ actor MediaCache {
         versionFile = root.appending(path: "map-version")
         currentMapVersion = try? String(contentsOf: versionFile,encoding: .utf8)
         units = root.appending(path: "units")
-        aux = root.appending(path: "aux")
+        let legacyAux = root.appending(path: "aux")
         self.login = login
         namespace = SHA256Key.value(origin.absoluteString + "\n" + login)
         self.limit = limit
         memo.totalCostLimit = min(limit, 48 * 1024 * 1024)
         let fm = FileManager.default
-        for directory in [units, aux, tiles] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
+        for directory in [units, tiles] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
+        if fm.fileExists(atPath: legacyAux.path) { try fm.removeItem(at: legacyAux) }
         var access: [String:Date] = [:]
         for directory in try fm.contentsOfDirectory(at: units, includingPropertiesForKeys: nil) {
             let file = directory.appending(path: "unit.json")
@@ -107,6 +121,7 @@ actor MediaCache {
             let date = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast
             let unit = Entry(manifest: record, metadataBytes: bytes.count)
             index[directory.lastPathComponent] = .media(unit)
+            if record.isFace { faceCount += 1 }
             unitBytes += unit.cost
             access[directory.lastPathComponent] = date
         }
@@ -121,15 +136,10 @@ actor MediaCache {
             access[key] = try file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate ?? .distantPast
         }
         for (key,_) in access.sorted(by: { $0.value < $1.value }) { recency.add(key) }
-        for file in try fm.contentsOfDirectory(at: aux, includingPropertiesForKeys: [.fileSizeKey,.contentModificationDateKey]) {
-            let info = try file.resourceValues(forKeys: [.fileSizeKey,.contentModificationDateKey])
-            auxBytes += info.fileSize ?? 0
-            auxIndex[file] = (info.fileSize ?? 0,info.contentModificationDate ?? .distantPast)
-        }
     }
 
     var usage: CacheUsage {
-        CacheUsage(bytes: unitBytes + tileBytes + auxBytes, mediaItems: index.count - tileCount, mapTiles: tileCount, budgetBytes: limit)
+        CacheUsage(bytes: unitBytes + tileBytes, mediaItems: index.count - tileCount - faceCount, mapTiles: tileCount, faceCrops: faceCount, budgetBytes: limit)
     }
     func usageUpdates() -> AsyncStream<CacheUsage> {
         let id = UUID()
@@ -205,11 +215,6 @@ actor MediaCache {
     }
     private func trim(incoming: Int = 0) throws {
         defer { changed() }
-        for (file, entry) in auxIndex.sorted(by: { $0.value.accessed < $1.value.accessed }) where auxBytes > limit / 8 {
-            try FileManager.default.removeItem(at: file)
-            auxIndex.removeValue(forKey: file)
-            auxBytes -= entry.cost
-        }
         while tileBytes > limit / 4, let key = recency.array.lazy.compactMap({ $0 as? String }).first(where: { self.index[$0]?.tile != nil }) {
             try evict(unitKey: key)
         }
@@ -248,7 +253,7 @@ actor MediaCache {
         guard let version = ref.assetVersion, let key = ref.unitKey(namespace: namespace) else { return nil }
         if self[media:key]?.manifest.uncacheable.contains(rep) == true || (self[media:key]?.cost ?? 0) + 64 > limit / 8 { return nil }
         if self[media:key] == nil {
-            self[media:key] = Entry(manifest: UnitRecord(mediaId: ref.mediaId, version: version, incarnation: UUID()), metadataBytes: 0)
+            self[media:key] = Entry(manifest: UnitRecord(subject: ref.subject, mediaId: ref.mediaId, version: version, incarnation: UUID()), metadataBytes: 0)
         }
         self[media:key]?.writers += 1
         touch(key)
@@ -329,52 +334,10 @@ actor MediaCache {
         }
     }
 
-    func auxiliary(path: String, api: APIClient) async throws -> Data {
-        guard await api.currentSession()?.namespace == login else { throw CancellationError() }
-        let parts = path.split(separator: "/")
-        let place = parts.count == 3 && parts.first == "places"
-        let face = parts.count == 4 && parts.first == "faces" && ["detections","groups"].contains(String(parts[1]))
-        guard (place || face) && parts.last == "thumbnail" else { throw ClientError.message("Unknown auxiliary thumbnail.") }
-        let file = aux.appending(path: SHA256Key.value(path))
-        let generation = epoch
-        let item = (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(AuxEntry.self,from: $0) }
-        if let hit = item, Date().timeIntervalSince(hit.validated) < 300 {
-            auxIndex[file]?.accessed = Date()
-            try? FileManager.default.setAttributes([.modificationDate:Date()],ofItemAtPath:file.path)
-            return hit.data
-        }
-        return try await api.loads.load(path: path,priority: 2) {
-            try await self.refreshAuxiliary(path: path,file: file,previous: item,generation: generation,api: api)
-        }
-    }
-
-    private func refreshAuxiliary(path: String,file: URL,previous: AuxEntry?,generation: UUID,api: APIClient) async throws -> Data {
-        guard await api.currentSession()?.namespace == login else { throw CancellationError() }
-        var item = previous
-        var headers: [String:String] = [:]
-        if let etag = item?.etag { headers["If-None-Match"] = etag }
-        else if let modified = item?.modified { headers["If-Modified-Since"] = modified }
-        let (bytes,http) = try await api.assetResponse(path: path,priority: 2,headers: headers)
-        try Task.checkCancellation()
-        if http.statusCode == 304 { item?.validated = Date() }
-        else { item = AuxEntry(data: bytes,validated: Date(),etag: http.value(forHTTPHeaderField: "ETag"),modified: http.value(forHTTPHeaderField: "Last-Modified")) }
-        guard let item else { throw ClientError.message("Missing cached thumbnail.") }
-        if epoch == generation, let encoded = try? PropertyListEncoder().encode(item), encoded.count <= limit / 8 {
-            try encoded.write(to: file,options: Self.protection)
-            auxBytes += encoded.count - (auxIndex[file]?.cost ?? 0)
-            auxIndex[file] = (encoded.count,Date())
-            try trim()
-        }
-        return item.data
-    }
-
     func clear() throws {
         epoch = UUID()
         memo.removeAllObjects()
         for key in Array(index.keys) { try evict(unitKey:key) }
-        for file in auxIndex.keys { try FileManager.default.removeItem(at:file) }
-        auxIndex.removeAll()
-        auxBytes = 0
         usageTask?.cancel()
         publishUsage()
     }

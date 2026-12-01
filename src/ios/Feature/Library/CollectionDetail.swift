@@ -29,7 +29,7 @@ struct CollectionDetail: View {
                             HStack {
                                 ForEach(detections) { face in
                                     Button { if !selectedFaces.insert(face.id).inserted { selectedFaces.remove(face.id) } } label: {
-                                        RemoteImage(path: "faces/detections/\(face.id)/thumbnail").frame(width: 72, height: 72)
+                                        RemoteImage(ref: MediaAssetRef(faceCrop: face.id, version: face.cropVersion), tracksScroll: true).frame(width: 72, height: 72)
                                             .overlay(alignment: .topLeading) { SelectionMark(selected: selectedFaces.contains(face.id)).padding(4) }
                                     }
                                 }
@@ -44,6 +44,7 @@ struct CollectionDetail: View {
                     if loaded && media.isEmpty { ContentUnavailableView("No media", systemImage: "photo") }
                 }.padding(6)
             }
+            .environment(\.pageActive, viewer == nil)
             .scrollEdgeEffectHidden(true, for: .top)
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationTitle(album?.name ?? target.title)

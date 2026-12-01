@@ -183,7 +183,8 @@ export class LoadScheduler {
     }
     const response = await fetch(j.url, {
       credentials: 'same-origin',
-      cache: j.target || /^\/api\/v1\/(media|trash)\//.test(j.url) ? 'no-store' : 'default',
+      cache:
+        j.target || /^\/api\/v1\/(media|trash|faces|places)\//.test(j.url) ? 'no-store' : 'default',
       headers: session.headers(),
       signal: j.controller.signal,
     })
@@ -209,7 +210,11 @@ export class LoadScheduler {
       }, delay * 1000)
       return
     }
-    if (!response.ok) throw Error('Media request failed (' + response.status + ')')
+    if (!response.ok) {
+      if (j.writer && [401, 403, 404, 410].includes(response.status))
+        await mediaCache.evict(j.writer)
+      throw Error('Media request failed (' + response.status + ')')
+    }
     const length = response.headers.get('Content-Length')
     if (
       j.priority === 5 &&

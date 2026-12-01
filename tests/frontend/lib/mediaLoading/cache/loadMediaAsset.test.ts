@@ -10,7 +10,11 @@ import {
   currentNamespace,
 } from '../../../../../src/frontend/lib/mediaLoading/cache/namespace'
 import { loadMediaAsset } from '../../../../../src/frontend/lib/mediaLoading/cache/loadMediaAsset'
-import { unitIdentity, type Rep } from '../../../../../src/frontend/lib/mediaLoading/cache/unitKey'
+import {
+  unitIdentity,
+  type AssetRef,
+  type Rep,
+} from '../../../../../src/frontend/lib/mediaLoading/cache/unitKey'
 const fetcher = vi.fn(async () => ({
   ok: true,
   status: 200,
@@ -144,3 +148,41 @@ it('loads a marker tiny thumbnail from the representative unit without a second 
   expect(fetcher).not.toHaveBeenCalled()
   expect(await mediaCache.usage()).toBe(bytes)
 })
+
+it.each(['face', 'place'])(
+  'shares a %s thumbnail and reads only the listed version on revisit',
+  async (kind) => {
+    const ref = (version: string): AssetRef =>
+      kind === 'face'
+        ? { faceId: 71, cropVersion: version }
+        : { mediaId: 71, assetVersion: version }
+    const url =
+      kind === 'face' ? '/api/v1/faces/detections/71/thumbnail' : '/api/v1/media/71/thumbnail'
+    const fetchRef = async (version: string) => {
+      ;(
+        await loadMediaAsset({
+          ref: ref(version),
+          url,
+          priority: 2,
+          rep: 'thumbnail',
+          signal: new AbortController().signal,
+        })
+      ).release()
+    }
+    await fetchRef('A')
+    scheduler.clearMemory()
+    const queue = vi.spyOn(scheduler, 'load')
+    await fetchRef('A')
+    expect(queue).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const reads = vi.spyOn(mediaCache, 'read')
+    await fetchRef('B')
+    scheduler.clearMemory()
+    await fetchRef('B')
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(queue).toHaveBeenCalledTimes(1)
+    expect(reads.mock.calls.map(([key]) => key)).toEqual(
+      Array(2).fill(unitIdentity(currentNamespace()!, ref('B'))!.unitKey)
+    )
+  }
+)

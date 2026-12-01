@@ -1,9 +1,13 @@
 package io.github.yzard.momento.core.ui
 
-import io.github.yzard.momento.core.cache.MediaAssetRef
-import io.github.yzard.momento.core.cache.MediaRep
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -11,25 +15,33 @@ import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import android.graphics.Bitmap
 import androidx.compose.runtime.*
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
-import coil.compose.AsyncImage
-import io.github.yzard.momento.core.media.loading.*
-import io.github.yzard.momento.core.model.Media
-import kotlinx.coroutines.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
+import io.github.yzard.momento.core.cache.CacheSubject
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaRep
 import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
+import io.github.yzard.momento.core.media.loading.*
+import io.github.yzard.momento.core.model.Media
+import kotlinx.coroutines.*
+
+internal val LocalMediaOrigin = staticCompositionLocalOf<String> { error("Missing media server origin") }
 
 @Composable
 fun MomentoAsyncImage(
@@ -89,22 +101,20 @@ private fun MomentoImagePlaceholder(loading: Boolean) {
 
 @Composable
 fun ScheduledThumbnail(
-    mediaId: Long,
-    assetVersion: String?,
+    ref: MediaAssetRef,
     repository: AuthenticatedMediaRepository,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val generation by MediaLoadSession.generation.collectAsState()
     var pixels by remember { mutableIntStateOf(0) }
-    var bitmap by remember(repository, mediaId, assetVersion) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(repository, mediaId, assetVersion) { mutableStateOf(false) }
-    LaunchedEffect(repository, mediaId, assetVersion, pixels, generation) {
+    var bitmap by remember(repository, ref) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(repository, ref) { mutableStateOf(false) }
+    LaunchedEffect(repository, ref, pixels, generation) {
         if (pixels == 0 || bitmap != null) return@LaunchedEffect
         failed = false
         try {
-            val url = repository.thumbnailUrl(mediaId, false)
-            bitmap = MediaPrefetcher.load(context, repository, MediaAssetRef(url,mediaId,assetVersion,MediaRep.thumbnail), 2, pixels)
+            bitmap = MediaPrefetcher.load(context, repository, ref, 2, pixels)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -139,15 +149,23 @@ fun ProgressiveMomentoImage(
     var thumbnail by remember(media.assetVersion, media.id, repository, trashed, tiny) { mutableStateOf<Bitmap?>(null) }
     var preview by remember(media.assetVersion, media.id, repository, trashed) { mutableStateOf<Bitmap?>(null) }
     var failed by remember(media.assetVersion, media.id) { mutableStateOf(false) }
+    var previewFailed by remember(media.assetVersion, media.id, repository, trashed) { mutableStateOf(false) }
     suspend fun thumbnailPath() = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
-    suspend fun previewRef() = MediaAssetRef(thumbnailPath().substringBeforeLast("/thumbnail") + "/preview",media.id,media.assetVersion,MediaRep.preview)
-    suspend fun thumbnailRef() = MediaAssetRef(thumbnailPath(),media.id,media.assetVersion,if (tiny && !trashed) MediaRep.tiny else MediaRep.thumbnail)
+    suspend fun previewRef() = MediaAssetRef(thumbnailPath().substringBeforeLast("/thumbnail") + "/preview",media.id,media.assetVersion,MediaRep.preview,CacheSubject.media)
+    suspend fun thumbnailRef() = MediaAssetRef(thumbnailPath(),media.id,media.assetVersion,if (tiny && !trashed) MediaRep.tiny else MediaRep.thumbnail,CacheSubject.media)
 
     LaunchedEffect(media.assetVersion, media.id, trashed, tiny, generation, pixels, visible, focused) {
         if (!visible || pixels == 0) return@LaunchedEffect
         failed = false
         if (focused && media.mediaType == "image") launch {
-            try { preview = MediaPrefetcher.load(context, repository, previewRef(), 0, 0) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* The thumbnail remains available. */ }
+            previewFailed = false
+            try {
+                preview = MediaPrefetcher.load(context, repository, previewRef(), 0, 0)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                previewFailed = true
+            }
         }
         try {
             val priority = if (focused) 1 else if (viewer) 3 else 2
@@ -164,14 +182,71 @@ fun ProgressiveMomentoImage(
         pixels = maxOf(it.size.width, it.size.height)
         bounds = it.boundsInWindow()
     }) {
-        if (thumbnail == null && preview == null) MomentoImagePlaceholder(!failed)
-        thumbnail?.let {
-            SubcomposeAsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
-                contentScale = contentScale, modifier = Modifier.fillMaxSize())
+        if (viewer && contentScale == ContentScale.Fit) {
+            ViewerImageLayers(media, thumbnail, preview, failed, previewFailed)
+        } else {
+            if (thumbnail == null && preview == null) MomentoImagePlaceholder(!failed)
+            thumbnail?.let {
+                SubcomposeAsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
+                    contentScale = contentScale, modifier = Modifier.fillMaxSize())
+            }
+            preview?.let {
+                AsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
+                    contentScale = contentScale, modifier = Modifier.fillMaxSize())
+            }
         }
-        preview?.let {
-            AsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
-                contentScale = contentScale, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun ViewerImageLayers(
+    media: Media,
+    thumbnail: Bitmap?,
+    preview: Bitmap?,
+    thumbnailFailed: Boolean,
+    previewFailed: Boolean,
+) {
+    val width = media.width
+    val height = media.height
+    val metadataAspect = if (width != null && width > 0 && height != null && height > 0) {
+        width.toFloat() / height
+    } else null
+    val aspect = metadataAspect ?: preview?.let { it.width.toFloat() / it.height }
+    if (aspect == null || (thumbnail == null && preview == null)) {
+        MomentoImagePlaceholder(loading = !(previewFailed && (aspect == null || thumbnailFailed)))
+        return
+    }
+    // Keep only the thumbnail that was already visible when this preview arrived.
+    val previous = remember(preview) { thumbnail.takeIf { metadataAspect != null } }
+    val placeholder = if (preview == null) thumbnail else previous
+    var painted by remember(preview) { mutableStateOf(false) }
+    val opacity = remember(preview) { Animatable(1f) }
+    val reduceMotion = !ValueAnimator.areAnimatorsEnabled()
+    LaunchedEffect(painted, reduceMotion) {
+        if (painted && !reduceMotion) opacity.animateTo(0f, tween(150))
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.aspectRatio(aspect).clipToBounds()) {
+            if (preview != null) {
+                Image(
+                    bitmap = preview.asImageBitmap(),
+                    contentDescription = media.originalFilename,
+                    modifier = Modifier.fillMaxSize().drawWithContent {
+                        drawContent()
+                        if (!painted) painted = true
+                    },
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            if (placeholder != null && opacity.value > 0f && !(reduceMotion && preview != null)) {
+                Image(
+                    bitmap = placeholder.asImageBitmap(),
+                    contentDescription = if (preview == null) media.originalFilename else null,
+                    modifier = Modifier.fillMaxSize().testTag("viewerPlaceholder"),
+                    contentScale = ContentScale.Crop,
+                    alpha = opacity.value,
+                )
+            }
         }
     }
 }

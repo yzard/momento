@@ -153,32 +153,25 @@ persistent store.
 
 One disk budget has two pools:
 
-- **Aux pool** contains the offline JSON snapshots (timeline, album, map/media, and capabilities) and the
-  non-unit images (§4.5). It is hard-capped at `budget / 8`. LRU within the pool trims it when
-  it exceeds the cap. The aux pool is never trimmed to make room for media.
-- **Unit pool** gets everything else. When the total exceeds the budget, the cache evicts LRU
-  **media units or map tiles**.
+- The auxiliary pool holds offline JSON snapshots only. It can use up to one eighth of the budget.
+- Media units, face crops, and map tiles share the remaining space. They use one recency list.
 
-As a result, snapshots can never hold more than 1/8 of the budget, and media can never squeeze
-snapshots below their actual usage up to that cap. Neither pool can starve the other without
-limit. iOS uses the same split for its aux files. The web has no aux pool.
+Web and iOS use no auxiliary pool.
 
-### 4.5 Justified exceptions
+### 4.5 Face crops and place covers
 
-- **Face crops** (`/faces/groups|detections/:id/thumbnail`) and **place covers**
-  (`/places/:id/thumbnail`) are derived from groupings that change without any media version.
-  They stay in the aux pool with the current Android freshness (5 min, then conditional
-  request) and the current iOS/web behavior. They are not media thumbnails under R1.
+Superseded by [faces/places cache](faces_places_cache_design.md). Place covers are media units.
+Face crops are versioned face-crop entries in the same LRU. Neither uses aux.
+
 - **Tiny map thumbnails** are a rep (`tiny`) of the same unit. They are not an exception.
 
-**4.6 Map tiles (see `docs/map_cache_design.md`).** The cache is one LRU over two entry
-kinds: media units and map tiles. A map tile is keyed by
+**4.6 Map tiles (see `docs/map_cache_design.md`).** The cache is one LRU over media units, face crops, and map tiles. A map tile is keyed by
 `(namespace, mapVersion, precisionBits, x, y)`, holds only cluster data, and costs its
 serialized size plus 256 bytes. Map tiles never hold thumbnail bytes. Markers use the `tiny`
 and `thumbnail` reps of the representative's unit. `map/clusters` is no longer an aux or
 offline-snapshot path on Android. The aux `budget / 8` cap is unchanged for the remaining aux
 content. Total map-tile bytes are guarded at `budget / 4`. Settings show
-`used / limit` (IEC units) and `N media · M map tiles`, live, on every client.
+`used / limit` (IEC units) and `N media · M map tiles · K faces` on every client. Settings omits the face count when it is zero.
 
 ## 5. Web
 
@@ -262,7 +255,7 @@ update.
   - `units/<unitKey>/<uuid>.data`
   - `aux/<key>.meta|.data` (today's format)
 - The cache is a process-wide `@Synchronized` owner, as today. The in-memory
-  `LinkedHashMap(accessOrder = true)` holds units, and a second one holds aux entries.
+  `LinkedHashMap(accessOrder = true)` holds media units, face crops, and map tiles. A second map holds offline JSON snapshots.
   Persistent recency comes from the `unit.meta` mtime (today's technique). Startup rebuilds
   both maps, drops `.part` files and orphaned data, and drops reps whose length does not match.
 - New API:
@@ -271,7 +264,7 @@ update.
     added to the unit cost, and the per-unit cap is enforced.
   - `evictUnit(unitKey)`. It aborts the unit's editors, releases their reservations, bumps the
     incarnation, and deletes the directory.
-  - `resize`, `clear`, and `removePrefix` (aux only) remain.
+  - `resize` and `clear` apply to both pools.
 - Editors keep today's immutable-file + atomic-meta publication. A `complete()` with a stale
   incarnation aborts.
 - `MediaCacheStore` deletes the legacy `media-cache-v1/` directory once, on `Dispatchers.IO` at
@@ -293,13 +286,12 @@ update.
   - **Offline + miss:** fail as today. There is no stale fallback because there is nothing to
     fall back to.
 - A media asset **without** the header (unversioned, §3.3) goes to the network and is never
-  stored. The old per-URL media entries and `FRESH_MILLIS` for media are deleted. Faces/places
-  thumbnails and JSON snapshots keep the current aux logic.
+  stored. The old per-URL media entries and `FRESH_MILLIS` for media are deleted. JSON snapshots use the auxiliary pool. Place covers and face crops follow §4.5.
 - The originals/APK/upload/auth/mutation policy is unchanged.
 
 ### 6.3 Hit path bypasses the queue
 
-`MediaPrefetcher.load` takes `MediaAssetRef(url, mediaId, assetVersion?, rep)`. The order is:
+`MediaPrefetcher.load` takes `MediaAssetRef(url, mediaId, assetVersion?, rep, subject)`. The order is:
 
 1. The neighbor bitmap LRU, now keyed by `unitKey#rep`.
 2. `withContext(Dispatchers.IO) { cache.readUnit(...) }`. On a hit, decode with Coil using
@@ -316,7 +308,7 @@ The viewer video `OkHttpDataSource.Factory` sets `Momento-Cache-Unit` via
 ### 7.1 `MediaCache` actor (rewritten in place)
 
 - The new root is `Application Support/media-v2/<session.namespace>/`, which contains `units/`
-  and `aux/`. `AppModel.prepareSession` deletes the legacy `media/` tree once.
+  and `tiles/`. Opening the cache removes the obsolete `aux/` directory. `AppModel.prepareSession` deletes the legacy `media/` tree once.
 - The actor keeps an in-memory index: `[unitKey: Unit]` plus an access-ordered key list. It is
   rebuilt at init from `units/*/unit.json`, with recency from the manifest modification date.
   Files are written with `.atomic` and
@@ -325,7 +317,7 @@ The viewer video `OkHttpDataSource.Factory` sets `Momento-Cache-Unit` via
   - `cached(_ ref: MediaAssetRef, rep:) -> Data?` (pure local)
   - `store(_ ref:, rep:, data:, incarnation:)`
   - `evict(unitKey:)`, `setLimit`, `clear`
-  - The aux API keeps today's path-keyed behavior and has the 1/8 cap.
+  - Unversioned thumbnails use session memory.
 
 ### 7.2 Hit path
 

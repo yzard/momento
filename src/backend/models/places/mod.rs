@@ -20,6 +20,8 @@ pub struct PlaceGetRequest {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaceSummary {
+    pub cover_media_id: Option<i64>,
+    pub cover_asset_version: Option<String>,
     pub place_id: String,
     pub city: String,
     pub state: Option<String>,
