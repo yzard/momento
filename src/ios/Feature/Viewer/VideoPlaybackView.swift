@@ -48,7 +48,7 @@ struct VideoPlaybackView: View {
                     Button {
                         if playback.playing { playback.pause() } else { playback.play() }
                     } label: {
-                        Image(systemName: playback.playing ? "pause.fill" : "play.fill").frame(width: 40, height: 44).contentShape(.rect)
+                        Image(systemName: playback.playing ? "pause.fill" : "play.fill").frame(width: FloatingGlass.height(.large), height: FloatingGlass.height(.large)).contentShape(.rect)
                     }.accessibilityLabel(playback.playing ? "Pause video" : "Play video")
                     VStack(spacing: 0) {
                         Slider(value: Binding(get: { playback.displayedPosition }, set: { playback.previewSeek(to: $0) }),
@@ -58,13 +58,13 @@ struct VideoPlaybackView: View {
                             Text(VideoPlayback.timeLabel(playback.displayedPosition)).accessibilityIdentifier("videoElapsedTime")
                             Spacer()
                             Text(VideoPlayback.timeLabel(playback.duration)).accessibilityIdentifier("videoDuration")
-                        }.font(.caption2.monospacedDigit())
+                        }.font(.caption.monospacedDigit())
                     }
                     Button { playback.toggleMute() } label: {
-                        Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: 40, height: 44).contentShape(.rect)
+                        Image(systemName: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").frame(width: FloatingGlass.height(.large), height: FloatingGlass.height(.large)).contentShape(.rect)
                     }.accessibilityLabel(playback.muted ? "Unmute video" : "Mute video")
-                }.buttonStyle(.plain).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 6)
-                    .glassEffect(.regular, in: .capsule).padding(.horizontal, 12).padding(.bottom, 8)
+                }.buttonStyle(.plain)
+                    .floatingGlassGroup(size: .large).padding(.horizontal, 12).padding(.bottom, 8)
             }
             if let error = playback.error { Text(error).font(.callout).foregroundStyle(.white).padding().background(.black.opacity(0.8)).frame(maxHeight: .infinity) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)

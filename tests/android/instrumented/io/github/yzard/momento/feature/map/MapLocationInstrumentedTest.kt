@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +33,7 @@ class MapLocationInstrumentedTest {
                     NativeMapScreen(repository,null) { _,_ -> }
                 }
             }
-            compose.onNodeWithText("Locate me").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Locate me").assertIsDisplayed()
             compose.onNodeWithContentDescription("Zoom in").assertDoesNotExist()
             compose.onNodeWithContentDescription("Zoom out").assertDoesNotExist()
         } finally { location.edit().putBoolean("requested",requested).commit() }

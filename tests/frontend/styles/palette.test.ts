@@ -60,6 +60,26 @@ describe.each([':root', '.dark'])('%s interface palette', (selector) => {
     [...block.matchAll(/--([\w-]+-alpha):\s*([\d.]+)\s*;/g)].map((m) => [m[1], Number(m[2])])
   )
 
+  it('keeps the floating material constant and legible over photos and pages', () => {
+    if (selector === '.dark') {
+      expect(block).not.toMatch(/--(?:viewer|floating)-/)
+      return
+    }
+    const fill = tokens['floating-glass-fill']![2]
+    const alpha = alphas['floating-glass-fill-alpha']!
+    const white = tokens['floating-foreground']![2]
+    expect(Math.abs(compositeLightness(fill, alpha, 0) * 2.55 - 33)).toBeLessThan(3)
+    const surface = compositeLightness(fill, alpha, 100)
+    expect(contrastRatio(white, surface)).toBeGreaterThanOrEqual(7)
+    expect(
+      contrastRatio(
+        compositeLightness(white, alphas['floating-secondary-foreground-alpha']!, surface),
+        surface
+      )
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(tokens['floating-glass-solid']).toEqual([0, 0, 13])
+  })
+
   it('keeps interface colors achromatic and the canvas black or white', () => {
     for (const name of neutral) {
       expect(tokens[name], name).toBeDefined()

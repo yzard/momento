@@ -61,7 +61,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -274,10 +273,9 @@ private fun DrawScope.drawGlassHighlight(
 }
 
 @Composable
-fun ProvideMomentoGlassContent(content: @Composable () -> Unit) {
-    val colors = momentoFloatingControlColors()
+fun ProvideMomentoGlassContent(foreground: Color, secondary: Color, content: @Composable () -> Unit) {
     val baseScheme = MaterialTheme.colorScheme
-    val glassScheme = remember(baseScheme, colors) {
+    val glassScheme = remember(baseScheme, foreground, secondary) {
         baseScheme.copy(
             surface = Color.Transparent,
             surfaceVariant = Color.Transparent,
@@ -286,14 +284,14 @@ fun ProvideMomentoGlassContent(content: @Composable () -> Unit) {
             surfaceContainer = Color.Transparent,
             surfaceContainerHigh = Color.Transparent,
             surfaceContainerHighest = Color.Transparent,
-            onSurface = colors.content,
-            onBackground = colors.content,
-            onSurfaceVariant = colors.secondaryContent,
+            onSurface = foreground,
+            onBackground = foreground,
+            onSurfaceVariant = secondary,
         )
     }
     MaterialTheme(colorScheme = glassScheme) {
         CompositionLocalProvider(
-            LocalContentColor provides colors.content,
+            LocalContentColor provides foreground,
             LocalMomentoGlassNesting provides true,
             content = content,
         )
@@ -310,14 +308,14 @@ fun MomentoGlassSurface(
     backdrop: MomentoBackdrop?,
     content: @Composable () -> Unit,
 ) {
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     if (LocalMomentoGlassNesting.current) {
         val nestedModifier = modifier
             .clip(shape)
             .then(if (fillOverride != null) Modifier.background(fillOverride, shape) else Modifier)
             .border(1.dp, colors.outline, shape)
         Box(modifier = nestedModifier, propagateMinConstraints = true) {
-            ProvideMomentoGlassContent(content)
+            ProvideMomentoGlassContent(colors.content, colors.secondaryContent, content)
         }
         return
     }
@@ -349,14 +347,14 @@ fun MomentoGlassSurface(
             if (effectiveMode != MomentoGlassMode.SOLID) {
                 Box(Modifier.matchParentSize().drawBehind { drawGlassHighlight(shape, colors.highlight) })
             }
-            ProvideMomentoGlassContent(content)
+            ProvideMomentoGlassContent(colors.content, colors.secondaryContent, content)
         }
     }
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable
-private fun BlurredGlassBackdrop(
+internal fun BlurredGlassBackdrop(
     backdrop: MomentoBackdrop,
     material: MomentoGlassMaterial,
     fill: Color,
@@ -405,7 +403,7 @@ private fun momentoHeaderGradient(top: Color): Brush =
 
 @Composable
 internal fun MomentoHeaderBackdrop(modifier: Modifier) {
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val backdrop = LocalMomentoBackdrop.current
     val mode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null, Build.VERSION.SDK_INT)
     val chrome = MomentoGlassMaterial.CHROME
@@ -437,22 +435,8 @@ fun MomentoGlassBar(
     Box(modifier.fillMaxWidth()) {
         MomentoHeaderBackdrop(Modifier.matchParentSize())
         Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
-            ProvideMomentoGlassContent(content)
+            val colors = momentoGlassPanelColors()
+            ProvideMomentoGlassContent(colors.content, colors.secondaryContent, content)
         }
     }
-}
-
-@Composable
-fun MomentoBottomScrim(
-    height: Dp,
-    color: Color,
-    modifier: Modifier,
-) {
-    if (LocalMomentoGlassState.current.mode != MomentoGlassMode.TINT) return
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .background(Brush.verticalGradient(listOf(Color.Transparent, color))),
-    )
 }

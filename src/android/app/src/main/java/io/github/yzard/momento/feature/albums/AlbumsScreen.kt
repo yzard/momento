@@ -1,12 +1,18 @@
 package io.github.yzard.momento.feature.albums
 
+import io.github.yzard.momento.app.designsystem.MomentoFloatingIconButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingTextButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroup
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroupTextSlot
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroupIconSlot
+import io.github.yzard.momento.app.designsystem.momentoFloatingInset
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,8 +30,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -35,10 +38,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,22 +51,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoActionChip
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
-import io.github.yzard.momento.app.designsystem.MomentoFloatingDock
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
-import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.model.Album
@@ -75,7 +69,6 @@ import io.github.yzard.momento.core.ui.MemoryCardOverlay
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.core.ui.LocalMediaOrigin
 import io.github.yzard.momento.core.ui.ScheduledThumbnail
-import io.github.yzard.momento.feature.media.MediaGrid
 import io.github.yzard.momento.feature.media.MomentoCollectionDetail
 import io.github.yzard.momento.feature.media.PageState
 import io.github.yzard.momento.feature.media.toggleMediaSelection
@@ -129,8 +122,8 @@ fun AlbumsScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = {
-            MomentoActionChip(
-                label = "Create album",
+            MomentoFloatingTextButton(
+                size = MomentoFloatingSize.REGULAR, label = "Create album",
                 icon = Icons.Default.Add,
                 enabled = !working,
                 onClick = { creating = true },
@@ -527,25 +520,12 @@ internal fun AlbumPrimaryActionDock(
     delete: () -> Unit,
     modifier: Modifier,
 ) {
-    val floatingColors = momentoFloatingControlColors()
-    MomentoFloatingDock(
-        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp),
+    MomentoFloatingGroup(MomentoFloatingSize.LARGE,
+        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = momentoFloatingInset),
     ) {
-        TextButton(
-            onClick = select,
-            enabled = enabled,
-            colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
-        ) { Text("Select") }
-        TextButton(
-            onClick = edit,
-            enabled = enabled,
-            colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
-        ) { Text("Edit") }
-        TextButton(
-            onClick = delete,
-            enabled = enabled,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) { Text("Delete") }
+        MomentoFloatingGroupTextSlot("Select", select, MomentoFloatingSize.LARGE, enabled)
+        MomentoFloatingGroupTextSlot("Edit", edit, MomentoFloatingSize.LARGE, enabled)
+        MomentoFloatingGroupTextSlot("Delete", delete, MomentoFloatingSize.LARGE, enabled)
     }
 }
 
@@ -559,27 +539,18 @@ private fun AlbumSelectionActionDock(
     finish: () -> Unit,
     modifier: Modifier,
 ) {
-    val floatingColors = momentoFloatingControlColors()
-    MomentoFloatingDock(
-        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp),
+    MomentoFloatingGroup(MomentoFloatingSize.LARGE,
+        modifier = modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = momentoFloatingInset),
     ) {
         Text(
             text = "$selectedCount selected",
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 10.dp),
         )
-        IconButton(onClick = remove, enabled = !working && selectedCount > 0) {
-            Icon(Icons.Default.RemoveCircleOutline, "Remove selected media from album")
-        }
-        IconButton(onClick = moveEarlier, enabled = !working && selectedCount == 1) {
-            Icon(Icons.Default.ArrowUpward, "Move selected media earlier")
-        }
-        IconButton(onClick = moveLater, enabled = !working && selectedCount == 1) {
-            Icon(Icons.Default.ArrowDownward, "Move selected media later")
-        }
-        IconButton(onClick = finish, enabled = !working) {
-            Icon(Icons.Default.Done, "Finish selecting media", tint = floatingColors.content)
-        }
+        MomentoFloatingGroupIconSlot(Icons.Default.RemoveCircleOutline, "Remove selected media from album", remove, !working && selectedCount > 0)
+        MomentoFloatingGroupIconSlot(Icons.Default.ArrowUpward, "Move selected media earlier", moveEarlier, !working && selectedCount == 1)
+        MomentoFloatingGroupIconSlot(Icons.Default.ArrowDownward, "Move selected media later", moveLater, !working && selectedCount == 1)
+        MomentoFloatingGroupIconSlot(Icons.Default.Done, "Finish selecting media", finish, !working)
     }
 }
 
@@ -605,22 +576,8 @@ private fun AlbumTile(
             badge = albumMemoryCountLabel(album.mediaCount),
             subtitleMaxLines = 1,
         )
-        IconButton(
-            onClick = delete,
-            enabled = enabled,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(momentoMediaScrim),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "Delete ${album.name}",
-                tint = Color.White,
-            )
-        }
+        MomentoFloatingIconButton(MomentoFloatingSize.COMPACT, Icons.Outlined.Delete, "Delete ${album.name}", delete,
+            Modifier.align(Alignment.TopEnd).padding(8.dp), enabled)
     }
 }
 

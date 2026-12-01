@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MomentoChromeTest {
-    private val colors = FloatingControlColors(
+    private val colors = GlassPanelColors(
         container = Color(0xF01C1C1E),
         glassContainer = Color(0xFF1C1C1E).copy(alpha = 0.70f),
         glassThickContainer = Color(0xFF1C1C1E).copy(alpha = 0.84f),

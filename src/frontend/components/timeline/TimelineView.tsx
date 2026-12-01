@@ -19,7 +19,7 @@ import { useActiveTimelineMarker, useTimelinePaging } from '../../hooks/useTimel
 import { useTimelineMarkers, useTimelineWindow } from '../../hooks/useTimeline'
 import { timelinePresentation } from '../../lib/timelinePresentation'
 import { PageFrame } from '../layout/PageLayout'
-import GlassSurface from '../ui/GlassSurface'
+import { FloatingStatus } from '../ui/FloatingGlass'
 import PageState from '../ui/PageState'
 import DateHeader from './DateHeader'
 import PhotoGrid, { type PhotoGridSelection } from './PhotoGrid'
@@ -87,12 +87,9 @@ function TimelineActivityIndicators({
   return (
     <>
       {isFetching && (
-        <GlassSurface
-          material="chrome"
-          className="absolute right-4 top-4 z-chrome flex items-center gap-2 rounded-full px-3 py-1.5 text-caption font-medium glass-foreground shadow-float"
-        >
+        <FloatingStatus className="absolute right-4 top-4 z-chrome">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Updating timeline
-        </GlassSurface>
+        </FloatingStatus>
       )}
       {isLoadingNewer && (
         <div className="pointer-events-none absolute left-1/2 top-4 z-chrome -translate-x-1/2">

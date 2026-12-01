@@ -63,6 +63,22 @@ describe('Lightbox', () => {
     )
   }
 
+  it('shows place and capture time in the dark viewer with Close first', async () => {
+    mocks.getBatch.mockResolvedValue([
+      { ...photo(71), locationCity: 'Boston', createdAt: '2026-01-10T12:00:00Z' },
+    ])
+    render(viewer([71], 0))
+    const title = await screen.findByText('Boston')
+    expect(title.closest('.dark')).toBeTruthy()
+    expect(title.parentElement?.textContent).toContain('Jan 10, 2026')
+    expect(title.parentElement?.textContent).not.toContain('71.jpg')
+    const close = screen.getByRole('button', { name: 'Close viewer' })
+    expect(
+      close.compareDocumentPosition(screen.getByRole('button', { name: 'Toggle details' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it('fits the upright preview after replacing a square thumbnail with landscape metadata', async () => {
     mocks.getBatch.mockResolvedValue([{ ...photo(6701), width: 800, height: 200 }])
     let finish!: () => void

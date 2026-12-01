@@ -4,6 +4,20 @@
 
 @layer base {
   :root {
+    --viewer-canvas: 0 0% 0%;
+    --floating-glass-fill: 0 0% 16%;
+    --floating-glass-fill-alpha: 0.8;
+    --floating-glass-solid: 0 0% 13%;
+    --floating-glass-highlight-alpha: 0.16;
+    --floating-foreground: 0 0% 100%;
+    --floating-secondary-foreground-alpha: 0.85;
+    --floating-hover-alpha: 0.08;
+    --floating-pressed-alpha: 0.14;
+    --floating-selected-alpha: 0.22;
+    --floating-disabled-content-alpha: 0.4;
+    --viewer-edge-inset: 24px;
+    --viewer-thumb-height: 30px;
+
     color-scheme: light;
     --background: 0 0% 100%;
     --foreground: 0 0% 7%;
@@ -153,6 +167,101 @@
       background: Canvas;
       -webkit-mask-image: none;
       mask-image: none;
+    }
+  }
+
+  .floating-glass,
+  .leaflet-container .leaflet-control-zoom.leaflet-bar {
+    background-color: hsl(var(--floating-glass-solid));
+    color: hsl(var(--floating-foreground));
+    border: 0;
+    box-shadow: inset 0 0.5px 0
+      hsl(var(--floating-foreground) / var(--floating-glass-highlight-alpha));
+    @apply text-callout font-semibold;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .floating-glass,
+    .leaflet-container .leaflet-control-zoom.leaflet-bar {
+      background-color: hsl(var(--floating-glass-fill) / var(--floating-glass-fill-alpha));
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    }
+  }
+  [data-navigation-toggle]:has(+ main [data-media-viewer]) {
+    display: none;
+  }
+  .floating-action {
+    cursor: pointer;
+    position: relative;
+  }
+  .floating-action::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    transition: background-color var(--motion-press);
+  }
+  .floating-action:enabled:hover::after {
+    background: hsl(var(--floating-foreground) / var(--floating-hover-alpha));
+  }
+  .floating-action:enabled:active::after {
+    background: hsl(var(--floating-foreground) / var(--floating-pressed-alpha));
+  }
+  .floating-action[aria-pressed='true'].floating-slot {
+    background: hsl(var(--floating-foreground) / var(--floating-selected-alpha));
+  }
+  .floating-action:disabled .floating-content {
+    opacity: var(--floating-disabled-content-alpha);
+  }
+  .floating-action:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px hsl(var(--floating-glass-solid));
+  }
+  [data-floating-size='compact']::before {
+    content: '';
+    position: absolute;
+    inset: var(--hit-extension);
+  }
+  .floating-slot {
+    min-width: var(--slot);
+    min-height: var(--slot);
+  }
+  .floating-content svg {
+    width: var(--icon);
+    height: var(--icon);
+    stroke-width: 1.75;
+  }
+  .viewer-stage-video {
+    padding-bottom: calc(
+      var(--viewer-thumb-height) + 16px + max(16px, env(safe-area-inset-bottom))
+    );
+  }
+  @media (min-width: 768px) {
+    [data-media-viewer] {
+      --viewer-thumb-height: 44px;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .floating-glass,
+    .leaflet-container .leaflet-control-zoom.leaflet-bar {
+      background: hsl(var(--floating-glass-solid));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+  @media (prefers-contrast: more) {
+    .floating-glass,
+    .leaflet-container .leaflet-control-zoom.leaflet-bar {
+      box-shadow: 0 0 0 1px rgb(255 255 255 / 35%);
+    }
+  }
+  @media (forced-colors: active) {
+    .floating-glass,
+    .leaflet-container .leaflet-control-zoom.leaflet-bar {
+      border: 1px solid CanvasText;
+      box-shadow: none;
     }
   }
 
@@ -344,14 +453,6 @@
     font-weight: 600;
   }
 
-  .leaflet-bar {
-    border: none !important;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    box-shadow: var(--shadow-float) !important;
-  }
-
-  .leaflet-bar a,
   .leaflet-container .leaflet-control-attribution {
     border-color: hsl(var(--separator) / var(--separator-alpha));
     background-color: hsl(var(--glass-fill) / var(--glass-solid-alpha));
@@ -365,17 +466,11 @@
       0 0 0 var(--hairline) hsl(var(--glass-edge) / var(--glass-edge-alpha));
   }
 
-  .leaflet-bar a:hover {
-    background-color: hsl(var(--glass-fill) / var(--glass-thick-alpha));
-    color: hsl(var(--glass-foreground));
-  }
-
   .leaflet-container .leaflet-control-attribution a {
     color: hsl(var(--glass-foreground));
   }
 
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .leaflet-bar a,
     .leaflet-container .leaflet-control-attribution {
       background-color: hsl(var(--glass-fill) / var(--glass-fill-alpha));
       backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -383,7 +478,6 @@
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .leaflet-bar a,
     .leaflet-container .leaflet-control-attribution {
       background-color: hsl(var(--glass-fill) / var(--glass-solid-alpha));
       backdrop-filter: none;
@@ -392,7 +486,6 @@
   }
 
   @media (forced-colors: active) {
-    .leaflet-bar a,
     .leaflet-container .leaflet-control-attribution {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
@@ -400,4 +493,27 @@
       border: 1px solid CanvasText;
     }
   }
+}
+
+.leaflet-container .leaflet-control-zoom.leaflet-bar {
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.leaflet-container .leaflet-control-zoom.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  backdrop-filter: none;
+}
+.leaflet-container .leaflet-control-zoom.leaflet-bar a:hover {
+  background: rgb(255 255 255 / var(--floating-hover-alpha));
+}
+.leaflet-container .leaflet-control-zoom.leaflet-bar a:active {
+  background: rgb(255 255 255 / var(--floating-pressed-alpha));
+}
+.leaflet-container .leaflet-control-zoom a.leaflet-disabled {
+  opacity: var(--floating-disabled-content-alpha);
 }

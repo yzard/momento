@@ -39,9 +39,9 @@ class MomentoThemeTest {
     }
 
     @Test
-    fun floatingControlsStayReadableInEveryGlassModeAndMaterial() {
+    fun panelColorsStayReadableInEveryGlassModeAndMaterial() {
         for (dark in listOf(false, true)) {
-            val colors = momentoFloatingControlColors(dark)
+            val colors = momentoGlassPanelColors(dark)
             for (mode in MomentoGlassMode.entries) {
                 for (material in MomentoGlassMaterial.entries) {
                     val fill = momentoGlassFill(colors, mode, material)
@@ -69,7 +69,7 @@ class MomentoThemeTest {
     @Test
     fun tintFillsStayVisiblyTranslucentAndThickerThanBlur() {
         for (dark in listOf(false, true)) {
-            val colors = momentoFloatingControlColors(dark)
+            val colors = momentoGlassPanelColors(dark)
             for (material in MomentoGlassMaterial.entries) {
                 val blurFill = momentoGlassFill(colors, MomentoGlassMode.BLUR, material)
                 val tintFill = momentoGlassFill(colors, MomentoGlassMode.TINT, material)
@@ -92,8 +92,8 @@ class MomentoThemeTest {
 
     @Test
     fun floatingControlsUseMonochromeContrastAndSelection() {
-        val light = momentoFloatingControlColors(darkTheme = false)
-        val dark = momentoFloatingControlColors(darkTheme = true)
+        val light = momentoGlassPanelColors(darkTheme = false)
+        val dark = momentoGlassPanelColors(darkTheme = true)
 
         assertEquals(Color.Black, light.content)
         assertEquals(Color.White, dark.content)
@@ -126,10 +126,21 @@ class MomentoThemeTest {
         assertEquals(12.sp, momentoTypography.labelMedium.fontSize)
         assertEquals(11.sp, momentoTypography.labelSmall.fontSize)
         assertEquals(17.sp, momentoTypography.labelLarge.fontSize)
-        assertEquals(6.dp, momentoTileRadius)
         assertEquals(10.dp, momentoSmallRadius)
         assertEquals(14.dp, momentoMediumRadius)
         assertEquals(20.dp, momentoLargeRadius)
         assertEquals(28.dp, momentoExtraLargeRadius)
+    }
+    @Test
+    fun floatingGlassKeepsWhiteContentLegibleOverBrightPhotos() {
+        val colors = momentoFloatingGlassColors
+        assertEquals(Color(0xFF212121), colors.solid)
+        assertEquals(Color.White, colors.content)
+        assertTrue(momentoGlassPanelColors(false) != momentoGlassPanelColors(true))
+        for (fill in listOf(colors.glass, colors.tint)) {
+            val composite = fill.compositeOver(Color.White)
+            assertTrue(contrast(colors.content, composite) >= 7)
+            assertTrue(contrast(colors.secondaryContent.compositeOver(composite), composite) >= 4.5)
+        }
     }
 }

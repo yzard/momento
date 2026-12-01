@@ -72,11 +72,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import io.github.yzard.momento.core.ui.LocalMediaOrigin
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,7 +115,7 @@ import io.github.yzard.momento.app.designsystem.momentoAuthArtworkAlphaDark
 import io.github.yzard.momento.app.designsystem.momentoAuthArtworkAlphaLight
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.momentoExtraLargeRadius
-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
+import io.github.yzard.momento.app.designsystem.momentoGlassPanelColors
 import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaDark
 import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaLight
 import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
@@ -759,7 +757,7 @@ private fun MainNavigationDrawer(
         topEnd = momentoExtraLargeRadius,
         bottomEnd = momentoExtraLargeRadius,
     )
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val drawerItemColors = NavigationDrawerItemDefaults.colors(
         selectedContainerColor = colors.selected,
         unselectedContainerColor = Color.Transparent,

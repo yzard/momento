@@ -39,7 +39,7 @@ import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoDialogWindowBlur
 import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
 import io.github.yzard.momento.app.designsystem.momentoDialogMode
-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
+import io.github.yzard.momento.app.designsystem.momentoGlassPanelColors
 import io.github.yzard.momento.app.designsystem.momentoGlassFill
 import java.time.DateTimeException
 import java.time.Instant
@@ -114,7 +114,7 @@ private fun DayPickerDialog(
         yearRange = pickerYearRange(initialDate.year),
     )
     val glassState = LocalMomentoGlassState.current
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val thickFill = momentoGlassFill(colors, momentoDialogMode(glassState), MomentoGlassMaterial.THICK)
     DatePickerDialog(
         onDismissRequest = dismiss,

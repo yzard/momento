@@ -1,5 +1,10 @@
 package io.github.yzard.momento.feature.map
 
+import io.github.yzard.momento.app.designsystem.MomentoFloatingIconButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
+import io.github.yzard.momento.app.designsystem.MomentoFloatingStatus
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MyLocation
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -11,8 +16,6 @@ import android.location.LocationManager
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -80,8 +83,8 @@ internal fun CurrentLocation(map: MapView, moved:MutableState<Boolean>) {
         }else if(!granted&&!shownDenied){shownDenied=true;hint=true}
     }
     LocationFixOverlay(map, moved, source, granted, request)
-    TextButton(onClick={moved.value=false;request++}){Text("Locate me")}
-    if(hint)Text("Location access is turned off.")
+    if (hint) MomentoFloatingStatus("Location access is turned off.")
+    MomentoFloatingIconButton(MomentoFloatingSize.LARGE, Icons.Outlined.MyLocation, "Locate me", { moved.value = false; request++ })
 }
 
 @Composable

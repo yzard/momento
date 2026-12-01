@@ -2,11 +2,6 @@ package io.github.yzard.momento.app.designsystem
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -18,10 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.graphics.drawable.toDrawable
@@ -114,7 +106,7 @@ internal val momentoShapes = Shapes(
     extraLarge = RoundedCornerShape(momentoExtraLargeRadius),
 )
 
-data class FloatingControlColors(
+data class GlassPanelColors(
     val container: Color,
     val glassContainer: Color,
     val glassThickContainer: Color,
@@ -128,11 +120,10 @@ data class FloatingControlColors(
 )
 
 val momentoFloatingElevation = 16.dp
-val momentoFloatingControlHeight = 56.dp
 
 val LocalMomentoDarkTheme = staticCompositionLocalOf { false }
 
-fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = FloatingControlColors(
+fun momentoGlassPanelColors(darkTheme: Boolean): GlassPanelColors = GlassPanelColors(
     container = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.97f) else Color.White.copy(alpha = 0.98f),
     glassContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.72f),
     glassThickContainer = if (darkTheme) Color(0xFF1C1C1E).copy(alpha = 0.84f) else Color.White.copy(alpha = 0.86f),
@@ -146,11 +137,11 @@ fun momentoFloatingControlColors(darkTheme: Boolean): FloatingControlColors = Fl
 )
 
 @Composable
-fun momentoFloatingControlColors(): FloatingControlColors =
-    momentoFloatingControlColors(LocalMomentoDarkTheme.current)
+fun momentoGlassPanelColors(): GlassPanelColors =
+    momentoGlassPanelColors(LocalMomentoDarkTheme.current)
 
 fun momentoGlassFill(
-    colors: FloatingControlColors,
+    colors: GlassPanelColors,
     mode: MomentoGlassMode,
     material: MomentoGlassMaterial,
 ): Color = when (mode) {
@@ -162,21 +153,6 @@ fun momentoGlassFill(
     MomentoGlassMode.TINT -> when (material) {
         MomentoGlassMaterial.CHROME -> colors.tintContainer
         MomentoGlassMaterial.THICK -> colors.tintThickContainer
-    }
-}
-
-@Composable
-fun MomentoFloatingButton(
-    modifier: Modifier,
-    onClick: () -> Unit,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    MomentoFloatingSurface(modifier.size(momentoFloatingControlHeight)) {
-        Box(
-            modifier = Modifier.fillMaxSize().clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-            content = content,
-        )
     }
 }
 

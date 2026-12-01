@@ -1,12 +1,21 @@
 package io.github.yzard.momento.feature.trash
 
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import io.github.yzard.momento.app.designsystem.MomentoFloatingIconButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingTextButton
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroup
+import io.github.yzard.momento.app.designsystem.MomentoFloatingGroupTextSlot
+import io.github.yzard.momento.app.designsystem.momentoFloatingEdgeInset
+import io.github.yzard.momento.app.designsystem.momentoFloatingInset
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,12 +33,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,11 +50,8 @@ import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors
 import io.github.yzard.momento.app.designsystem.momentoGridGap
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
-import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
-import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
@@ -246,15 +249,12 @@ fun TrashScreen(repository: MomentoRepository) {
                             selecting = true
                             selectedIds = if (selectedIds.size == current.size) emptySet() else current.map { it.id }.toSet()
                         },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(end = momentoFloatingEdgeInset),
                     )
                     if (!selecting) {
-                        MomentoFloatingButton(
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                            onClick = { confirmAction = TrashAction.EMPTY },
-                        ) {
-                            Icon(Icons.Default.DeleteForever, "Empty Trash")
-                        }
+                        MomentoFloatingIconButton(MomentoFloatingSize.LARGE, Icons.Outlined.DeleteForever, "Empty Trash",
+                            { confirmAction = TrashAction.EMPTY }, Modifier.align(Alignment.BottomEnd)
+                                .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = momentoFloatingEdgeInset, vertical = momentoFloatingInset))
                     }
                 }
                 if (selecting) {
@@ -331,22 +331,15 @@ private fun TrashSelectionControl(
     selectAll: () -> Unit,
     modifier: Modifier,
 ) {
-    val floatingColors = momentoFloatingControlColors()
-    MomentoFloatingSurface(
-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp),
-    ) {
-        Row {
-            if (selecting) {
-                TextButton(
-                    onClick = selectAll,
-                    colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
-                ) { Text(if (allSelected) "Clear all" else "Select all") }
-            }
-            TextButton(
-                onClick = if (selecting) cancel else start,
-                colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
-            ) { Text(if (selecting) "Done ($selectedCount)" else "Select") }
+    val position = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = momentoFloatingInset)
+    val size = MomentoFloatingSize.REGULAR
+    if (selecting) {
+        MomentoFloatingGroup(size, position) {
+            MomentoFloatingGroupTextSlot(if (allSelected) "Clear all" else "Select all", selectAll, size)
+            MomentoFloatingGroupTextSlot("Done ($selectedCount)", cancel, size)
         }
+    } else {
+        MomentoFloatingTextButton(size, "Select", start, position)
     }
 }
 

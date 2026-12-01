@@ -57,7 +57,7 @@ fun MomentoAlertDialog(
     dismiss: () -> Unit,
 ) {
     val state = LocalMomentoGlassState.current
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val fill = momentoGlassFill(colors, momentoDialogMode(state), MomentoGlassMaterial.THICK)
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
         MomentoDialogWindowBlur()
@@ -69,7 +69,7 @@ fun MomentoAlertDialog(
             border = BorderStroke(1.dp, colors.outline),
             tonalElevation = 0.dp,
         ) {
-            ProvideMomentoGlassContent {
+            ProvideMomentoGlassContent(colors.content, colors.secondaryContent) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -127,7 +127,7 @@ fun MomentoModalBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = LocalMomentoGlassState.current
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val modalScrimAlpha = if (LocalMomentoDarkTheme.current) {
         momentoModalScrimAlphaDark
     } else {
@@ -144,7 +144,7 @@ fun MomentoModalBottomSheet(
         scrimColor = Color.Black.copy(alpha = modalScrimAlpha),
     ) {
         MomentoDialogWindowBlur()
-        ProvideMomentoGlassContent {
+        ProvideMomentoGlassContent(colors.content, colors.secondaryContent) {
             content()
         }
     }
@@ -158,7 +158,7 @@ fun MomentoDropdownMenu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = LocalMomentoGlassState.current
-    val colors = momentoFloatingControlColors()
+    val colors = momentoGlassPanelColors()
     val fillMode = if (state.mode == MomentoGlassMode.SOLID) MomentoGlassMode.SOLID else MomentoGlassMode.TINT
     DropdownMenu(
         expanded = expanded,
@@ -169,7 +169,7 @@ fun MomentoDropdownMenu(
         tonalElevation = 0.dp,
         border = BorderStroke(1.dp, colors.outline),
     ) {
-        ProvideMomentoGlassContent {
+        ProvideMomentoGlassContent(colors.content, colors.secondaryContent) {
             content()
         }
     }

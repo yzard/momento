@@ -1,5 +1,6 @@
 package io.github.yzard.momento.app.designsystem
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
@@ -13,7 +14,40 @@ import androidx.compose.ui.unit.sp
 
 val momentoMediaScrim = Color.Black.copy(alpha = 0.55f)
 
-val momentoTileRadius = 6.dp
+enum class MomentoFloatingSize(val height: Dp, val touch: Dp, val icon: Dp) {
+    REGULAR(48.dp, 48.dp, 22.dp),
+    LARGE(52.dp, 52.dp, 24.dp),
+    COMPACT(40.dp, 48.dp, 20.dp),
+}
+
+data class FloatingGlassColors(
+    val solid: Color,
+    val glass: Color,
+    val tint: Color,
+    val content: Color,
+    val secondaryContent: Color,
+    val pressed: Color,
+    val selected: Color,
+    val highlight: Color,
+)
+
+private val floatingFill = Color(0xFF292929)
+val momentoFloatingGlassColors = FloatingGlassColors(
+    solid = Color(0xFF212121),
+    glass = floatingFill.copy(alpha = 0.80f),
+    tint = floatingFill.copy(alpha = 0.88f),
+    content = Color.White,
+    secondaryContent = Color.White.copy(alpha = 0.85f),
+    pressed = Color.White.copy(alpha = 0.14f),
+    selected = Color.White.copy(alpha = 0.22f),
+    highlight = Color.White.copy(alpha = 0.16f),
+)
+val momentoFloatingEdgeInset = 16.dp
+val momentoFloatingInset = 8.dp
+val momentoFloatingControlGap = 8.dp
+val momentoViewerEdgeInset = 24.dp
+val momentoFloatingLabel get() = momentoTypography.labelLarge.copy(fontSize = 15.sp, lineHeight = 20.sp)
+
 val momentoSmallRadius = 10.dp
 val momentoMediumRadius = 14.dp
 val momentoLargeRadius = 20.dp
@@ -25,8 +59,6 @@ val momentoThickGlassBlurRadius = 40.dp
 const val momentoGlassSaturation = 1.8f
 const val momentoModalScrimAlphaLight = 0.32f
 const val momentoModalScrimAlphaDark = 0.55f
-const val momentoEdgeScrimAlpha = 0.60f
-const val momentoViewerEdgeScrimAlpha = 0.45f
 const val momentoAuthArtworkAlphaLight = 0.50f
 const val momentoAuthArtworkAlphaDark = 0.35f
 

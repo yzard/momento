@@ -106,20 +106,34 @@ struct CollectionsView: View {
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if destination == .albums { Button("New album", systemImage: "plus") { creating = true } }
-                if destination == .trash { Button("Empty Trash", role: .destructive) { action = "empty" }.disabled(trash.isEmpty) }
-                if destination == .trash {
-                    Button(trashSelecting ? "Done" : "Select") { trashSelecting.toggle(); if !trashSelecting { selection.removeAll() } }
-                    if trashSelecting { Button(selection.count == trash.count ? "Clear all" : "Select all") { selection = selection.count == trash.count ? [] : Set(trash.map(\.id)) } }
-                }
+        if destination == .albums {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New album", systemImage: "plus") { creating = true }
+                    .buttonStyle(FloatingGlassButtonStyle(size: .regular))
+            }.sharedBackgroundVisibility(.hidden)
+        }
+        if destination == .trash {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Empty Trash", role: .destructive) { action = "empty" }
+                    .buttonStyle(FloatingGlassButtonStyle(size: .regular, textPadding: FloatingGlass.textPadding)).disabled(trash.isEmpty)
+            }.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(trashSelecting ? "Done" : "Select") { trashSelecting.toggle(); if !trashSelecting { selection.removeAll() } }
+                    .buttonStyle(FloatingGlassButtonStyle(size: .regular, textPadding: FloatingGlass.textPadding))
+            }.sharedBackgroundVisibility(.hidden)
+            if trashSelecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(selection.count == trash.count ? "Clear all" : "Select all") { selection = selection.count == trash.count ? [] : Set(trash.map(\.id)) }
+                        .buttonStyle(FloatingGlassButtonStyle(size: .regular, textPadding: FloatingGlass.textPadding))
+                }.sharedBackgroundVisibility(.hidden)
             }
-            }
+        }
+    }
 
     @ViewBuilder private var selectionBar: some View {
             if !selection.isEmpty {
                 HStack {
-                    Text("\(selection.count) selected"); Spacer()
+                    Text("\(selection.count) selected").monospacedDigit(); Spacer()
                     if destination == .faces {
                         Button("Merge") { action = "merge" }.disabled(selection.count < 2)
                         Button("Reject", role: .destructive) { action = "reject" }
@@ -128,7 +142,7 @@ struct CollectionsView: View {
                         Button("Delete", role: .destructive) { action = "delete" }
                     } else { Button("Trash", role: .destructive) { action = "trash" } }
                     Button("Done") { selection.removeAll() }
-                }.font(.caption).padding(.horizontal, 12).frame(height: 44).glassEffect(in: .capsule)
+                }.floatingGlassGroup(size: .large)
             }
             }
 
@@ -148,7 +162,7 @@ struct CollectionsView: View {
             ForEach(albums) { album in
                 Button {
                     target = CollectionTarget(destination: .albums, numericId: album.id, stringId: "", title: album.name)
-                } label: { CollectionCover(title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1,
+                } label: { CollectionCover(cornerRadius: InterfaceMetrics.radiusMedium, title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1,
                     refs: album.thumbnailMediaIds.prefix(4).enumerated().map { index,id in
                         let versions = album.thumbnailAssetVersions ?? []
                         return MediaAssetRef(id, versions.indices.contains(index) ? versions[index] : (id == album.coverMediaId ? album.coverAssetVersion : nil),.thumbnail)
@@ -156,7 +170,7 @@ struct CollectionsView: View {
                     .buttonStyle(.plain)
                     .overlay(alignment: .topTrailing) {
                         Button("Delete \(album.name)", systemImage: "trash") { deletingAlbum = album }
-                            .labelStyle(.iconOnly).padding(8).buttonStyle(.glass)
+                            .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .compact)).padding(8)
                     }
             }
             }
@@ -169,7 +183,7 @@ struct CollectionsView: View {
             ForEach(places) { place in
                 Button {
                     target = CollectionTarget(destination: .places, numericId: 0, stringId: place.placeId, title: place.city)
-                } label: { CollectionCover(title: place.city,
+                } label: { CollectionCover(cornerRadius: InterfaceMetrics.radiusMedium, title: place.city,
                     subtitle: "\(place.state.map { $0 + ", " } ?? "")\(place.country)", badge: "\(place.mediaCount)", aspect: 1.5, refs: [place.coverRef]) }.buttonStyle(.plain)
             }
             }
@@ -182,7 +196,7 @@ struct CollectionsView: View {
             ForEach(faces) { face in
                 Button {
                     target = CollectionTarget(destination: .faces, numericId: face.id, stringId: "", title: "Person \(face.id)")
-                } label: { CollectionCover(title: nil, subtitle: nil, badge: "\(face.mediaCount)", aspect: 1, refs: [face.coverRef]) }
+                } label: { CollectionCover(cornerRadius: InterfaceMetrics.radiusMedium, title: nil, subtitle: nil, badge: "\(face.mediaCount)", aspect: 1, refs: [face.coverRef]) }
                 .buttonStyle(.plain).accessibilityLabel("Person \(face.id), \(face.mediaCount) photos")
                 .overlay(alignment: .topLeading) {
                     Button { if !selection.insert(face.id).inserted { selection.remove(face.id) } } label: {
@@ -228,7 +242,7 @@ struct CollectionsView: View {
                     trashSelecting = true
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                 } label: {
-                    CollectionCover(title: nil, subtitle: nil, badge: retention(item), aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail,trash:true)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image")
+                    CollectionCover(cornerRadius: 0, title: nil, subtitle: nil, badge: retention(item), aspect: 1,refs: [MediaAssetRef(item.id,item.assetVersion,.thumbnail,trash:true)],progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image")
                         .overlay(alignment: .topLeading) {
                             if trashSelecting { SelectionMark(selected: selection.contains(item.id)).padding(6) }
                         }
