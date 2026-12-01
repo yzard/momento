@@ -13,6 +13,11 @@ import {
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { authApi, type User } from '../api/auth'
 import { setAuthenticationFailureHandler } from '../api/client'
+import {
+  activateNamespace,
+  namespaceStorage,
+  namespaceChanged,
+} from '../lib/mediaLoading/cache/namespace'
 import { scheduler } from '../lib/mediaLoading/loadScheduler'
 import { queryClient } from '../lib/queryClient'
 
@@ -64,6 +69,7 @@ function useAuthenticationActions(
       if (generation !== sessionGeneration.current)
         throw new Error('Authentication request was superseded')
       scheduler.reset()
+      activateNamespace(userData.id, true)
       setUser(userData)
       return userData
     },
@@ -119,6 +125,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const userData = await authApi.getMe()
       if (generation !== sessionGeneration.current) return
+      activateNamespace(userData.id, false)
       setUser(userData)
     } catch {
       if (generation !== sessionGeneration.current) return
@@ -129,8 +136,15 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    fetchUser()
-  }, [fetchUser])
+    void fetchUser()
+    const changed = (event: StorageEvent) => {
+      if (event.key !== namespaceStorage || !namespaceChanged()) return
+      clearSession()
+      if (window.localStorage.getItem(namespaceStorage)) void fetchUser()
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [fetchUser, clearSession])
   const { login, logout, changePassword, refreshUser } = useAuthenticationActions(
     navigate,
     sessionGeneration,

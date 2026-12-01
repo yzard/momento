@@ -8,7 +8,7 @@ export function useCollectionLightbox() {
   const location = useLocation()
   const navigate = useNavigate()
   const viewer = location.state?.collectionViewer as
-    { mediaIds: number[]; currentIndex: number } | undefined
+    { mediaIds: number[]; versions?: (string | null)[]; currentIndex: number } | undefined
   const active = Boolean(viewer)
   const close = useCallback(() => {
     if (active) navigate(-1)
@@ -16,21 +16,29 @@ export function useCollectionLightbox() {
   }, [active, navigate, closeViewer])
   useEffect(() => {
     if (!viewer) closeViewer()
-    else openAtIndex(viewer.mediaIds, viewer.currentIndex)
+    else openAtIndex(viewer.mediaIds, viewer.currentIndex, viewer.versions ?? [])
   }, [viewer, closeViewer, openAtIndex])
   return {
     ...controller,
     manageHistory: false,
     close,
-    open: (id: number, ids: readonly number[]) => {
+    open: (
+      id: number,
+      ids: readonly number[],
+      versions: readonly (string | null | undefined)[]
+    ) => {
       if (!active)
         navigate(location.pathname, {
           state: {
             ...location.state,
-            collectionViewer: { mediaIds: [...ids], currentIndex: Math.max(0, ids.indexOf(id)) },
+            collectionViewer: {
+              mediaIds: [...ids],
+              versions,
+              currentIndex: Math.max(0, ids.indexOf(id)),
+            },
           },
         })
-      controller.open(id, ids)
+      controller.open(id, ids, versions)
     },
   }
 }

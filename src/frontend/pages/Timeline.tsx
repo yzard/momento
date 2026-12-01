@@ -219,7 +219,8 @@ export default function Timeline({ mediaType, classification }: TimelineProps) {
   const handlePhotoClick = (media: Media, allMedia: Media[]) => {
     lightbox.open(
       media.id,
-      allMedia.map((item) => item.id)
+      allMedia.map((item) => item.id),
+      allMedia.map((item) => item.assetVersion)
     )
   }
 

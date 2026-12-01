@@ -1,21 +1,13 @@
+import { randomId } from './cache/unitKey'
 import { mediaApi } from '../../api/media'
 const key = 'momento.mediaLoad'
 let enabled = false
+let opened = false
 export let thumbnailSize = 400
 function identity() {
   let id = sessionStorage.getItem(key)
   if (!id) {
-    const bytes = crypto.getRandomValues(new Uint8Array(16))
-    bytes[6] = (bytes[6]! & 15) | 64
-    bytes[8] = (bytes[8]! & 63) | 128
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-    id = [
-      hex.slice(0, 8),
-      hex.slice(8, 12),
-      hex.slice(12, 16),
-      hex.slice(16, 20),
-      hex.slice(20),
-    ].join('-')
+    id = randomId()
     sessionStorage.setItem(key, id)
   }
   return id
@@ -36,21 +28,23 @@ export function begin() {
   }
   const next = previous === Number.MAX_SAFE_INTEGER ? 1 : previous + 1
   sessionStorage.setItem(key + '.generation', String(next))
-  if (enabled)
+  if (enabled && opened)
     void mediaApi
       .beginLoadSession(identity(), next)
       .catch((error) => console.debug('Media load begin failed', error))
 }
 export function headers(): Record<string, string> {
+  if (enabled) opened = true
   return enabled
     ? { 'Momento-Load-Session': identity(), 'Momento-Load-Generation': String(generation()) }
     : {}
 }
 export function end() {
-  if (enabled)
+  if (enabled && opened)
     void mediaApi
       .endLoadSession(identity())
       .catch((error) => console.debug('Media load end failed', error))
+  opened = false
 }
 export function reset() {
   end()

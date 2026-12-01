@@ -29,6 +29,7 @@ import kotlinx.serialization.Serializable
     val durationSeconds: Double?,
     val dateTaken: String?,
     val deletedAt: String,
+    val assetVersion: String? = null,
     val createdAt: String,
 )
 @Serializable data class TrashResponse(val items: List<TrashMedia>, val totalCount: Long)
@@ -37,7 +38,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class BoundingBox(val north: Double, val south: Double, val east: Double, val west: Double)
 @Serializable data class MapClustersRequest(val bounds: BoundingBox, val zoom: Int)
 @Serializable data class MapMediaRequest(val bounds: BoundingBox, val geohashPrefixes: List<String>)
-@Serializable data class MapCluster(val id: String, val lat: Double, val lng: Double, val count: Long, val representativeId: Long)
+@Serializable data class MapCluster(val id: String, val lat: Double, val lng: Double, val count: Long, val representativeId: Long,val representativeAssetVersion: String? = null)
 @Serializable data class MapClustersResponse(val clusters: List<MapCluster>, val totalCount: Long)
 @Serializable data class MapMediaResponse(val items: List<Media>)
 

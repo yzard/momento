@@ -72,6 +72,7 @@ struct Media: Codable, Sendable {
     var videoCodec: String?
     var keywords: String?
     var contentHash: String?
+    var assetVersion: String?
     var createdAt: String
 }
 

@@ -1,5 +1,7 @@
 package io.github.yzard.momento.feature.map
 
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaRep
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -148,7 +150,7 @@ fun <T> removedMapMarkerIds(currentIds: Set<T>, incomingIds: Set<T>): Set<T> =
 
 fun mapClusterThumbnailChanged(existing: MapCluster?, incoming: MapCluster): Boolean =
     existing == null ||
-        existing.representativeId != incoming.representativeId
+        existing.representativeId != incoming.representativeId || existing.representativeAssetVersion != incoming.representativeAssetVersion
 
 data class MapPosition(
     val latitude: Double,
@@ -291,6 +293,7 @@ fun NativeMapScreen(
                                     repository,
                                     tiny = true,
                                     representativeId = cluster.representativeId,
+                                    version = cluster.representativeAssetVersion,
                                 )
                             }
                         }.awaitAll()
@@ -361,7 +364,7 @@ fun NativeMapScreen(
                     selectedRepresentative = representative
                 }
                 launch {
-                    val normal = loadClusterThumbnail(context, repository, false, representative) ?: return@launch
+                    val normal = loadClusterThumbnail(context, repository, false, representative, selection.cluster.representativeAssetVersion) ?: return@launch
                     val rendered = renderedClusters[representative] ?: return@launch
                     if (viewportRequestTracker.isCurrent(selection.viewportRequest)) {
                         rendered.marker.icon = clusterMarkerDrawable(context, normal, rendered.cluster.count)
@@ -495,9 +498,10 @@ private suspend fun loadClusterThumbnail(
     repository: MomentoRepository,
     tiny: Boolean,
     representativeId: Long,
+    version: String?,
 ): Bitmap? {
     return try {
-        MediaPrefetcher.load(context, repository, repository.thumbnailUrl(representativeId, tiny), 2, CLUSTER_THUMBNAIL_REQUEST_PX)
+        MediaPrefetcher.load(context, repository, MediaAssetRef(repository.thumbnailUrl(representativeId, tiny),representativeId,version,if (tiny) MediaRep.tiny else MediaRep.thumbnail), 2, CLUSTER_THUMBNAIL_REQUEST_PX)
     } catch (error: kotlinx.coroutines.CancellationException) {
         throw error
     } catch (_: Exception) { null }

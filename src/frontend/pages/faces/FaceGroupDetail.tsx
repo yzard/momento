@@ -73,7 +73,7 @@ export default function FaceGroupDetail({
   }
   const openMedia = (media: Media) => {
     const mediaIds = groupQuery.data?.media.map((groupMedia) => groupMedia.id) ?? []
-    lightbox.open(media.id, mediaIds)
+    lightbox.open(media.id, mediaIds, groupQuery.data?.media.map((item) => item.assetVersion) ?? [])
   }
 
   const backLink = (

@@ -26,7 +26,9 @@ macro_rules! media_response_columns {
          , mm.location_state
          , mm.location_country
          , mm.video_codec
-         , mm.keywords"#
+         , mm.keywords
+         , m.content_hash
+         , COALESCE(mm.artifact_version, 0)"#
     };
 }
 
@@ -960,34 +962,10 @@ pub mod faces {
        AND (fgm.manual_anchor = 1 OR fgm.automatic_generation_id = (SELECT active_generation_id FROM face_group_generation_state WHERE id = 1) OR (fgm.automatic_generation_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_group_generation_state WHERE id = 1)))
      GROUP BY fg.id
     "#;
-    pub const SELECT_GROUP_MEDIA: &str = r#"
-    SELECT DISTINCT m.id
-         , m.filename
-         , m.original_filename
-         , m.media_type
-         , m.mime_type
-         , mm.width
-         , mm.height
-         , m.file_size
-         , mm.duration_seconds
-         , mm.date_taken
-         , mm.gps_latitude
-         , mm.gps_longitude
-         , mm.camera_make
-         , mm.camera_model
-         , mm.lens_make
-         , mm.lens_model
-         , mm.iso
-         , mm.exposure_time
-         , mm.f_number
-         , mm.focal_length
-         , mm.focal_length_35mm
-         , mm.gps_altitude
-         , mm.location_city
-         , mm.location_state
-         , mm.location_country
-         , mm.video_codec
-         , mm.keywords
+    pub const SELECT_GROUP_MEDIA: &str = concat!(
+        "SELECT DISTINCT ",
+        media_response_columns!(),
+        r#"
          , m.created_at
       FROM media AS m
       JOIN media_faces AS mf ON mf.media_id = m.id
@@ -1001,7 +979,8 @@ pub mod faces {
        AND (fg.manual_curated = 1 OR fg.automatic_generation_id = (SELECT active_generation_id FROM face_group_generation_state WHERE id = 1) OR (fg.automatic_generation_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_group_generation_state WHERE id = 1)))
        AND (fgm.manual_anchor = 1 OR fgm.automatic_generation_id = (SELECT active_generation_id FROM face_group_generation_state WHERE id = 1) OR (fgm.automatic_generation_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_group_generation_state WHERE id = 1)))
      ORDER BY m.id
-    "#;
+    "#
+    );
     pub const SELECT_EXISTING_GROUPS: &str = "SELECT id FROM face_groups WHERE id IN (%s) AND (manual_curated = 1 OR automatic_generation_id = (SELECT active_generation_id FROM face_group_generation_state WHERE id = 1) OR (automatic_generation_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_group_generation_state WHERE id = 1)))";
     pub const SELECT_MERGE_MEMBERS: &str = "SELECT DISTINCT face_id FROM face_group_members WHERE face_group_id IN (%s) AND (manual_anchor = 1 OR automatic_generation_id = (SELECT active_generation_id FROM face_group_generation_state WHERE id = 1) OR (automatic_generation_id IS NULL AND NOT EXISTS (SELECT 1 FROM face_group_generation_state WHERE id = 1)))";
     pub const UPDATE_MANUAL_GROUP: &str =
@@ -1898,14 +1877,19 @@ pub mod albums {
          , a.cover_media_id
          , 0 as media_count
          , a.created_at
+         , m.content_hash || '.' || COALESCE(mm.artifact_version, 0)
       FROM albums AS a
-     WHERE a.id = ?
+      LEFT JOIN media_access AS cover_access ON cover_access.media_id = a.cover_media_id AND cover_access.user_id = ?1 AND cover_access.deleted_at IS NULL
+      LEFT JOIN media AS m ON m.id = cover_access.media_id
+      LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
+     WHERE a.id = ?2
     "#;
 
     const SELECT_WITH_THUMBNAILS: &str = r#"
     WITH ranked_thumbnails AS (
         SELECT am.album_id
              , am.media_id
+             , m.content_hash || '.' || COALESCE(mm.artifact_version, 0) AS asset_version
              , ROW_NUMBER() OVER (
                    PARTITION BY am.album_id
                    ORDER BY COALESCE(aesthetics.aesthetic_score, 0.0) DESC
@@ -1914,6 +1898,8 @@ pub mod albums {
                ) AS thumbnail_rank
           FROM album_media AS am
           JOIN media_access AS ma ON ma.media_id = am.media_id
+          JOIN media AS m ON m.id = am.media_id
+          LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
           LEFT JOIN media_aesthetics AS aesthetics ON aesthetics.media_id = am.media_id
          WHERE ma.user_id = ?
            AND ma.deleted_at IS NULL
@@ -1928,7 +1914,15 @@ pub mod albums {
          , MAX(CASE WHEN ranked.thumbnail_rank = 2 THEN ranked.media_id END) AS thumbnail_media_id_2
          , MAX(CASE WHEN ranked.thumbnail_rank = 3 THEN ranked.media_id END) AS thumbnail_media_id_3
          , MAX(CASE WHEN ranked.thumbnail_rank = 4 THEN ranked.media_id END) AS thumbnail_media_id_4
+         , m.content_hash || '.' || COALESCE(mm.artifact_version, 0)
+         , MAX(CASE WHEN ranked.thumbnail_rank = 1 THEN ranked.asset_version END)
+         , MAX(CASE WHEN ranked.thumbnail_rank = 2 THEN ranked.asset_version END)
+         , MAX(CASE WHEN ranked.thumbnail_rank = 3 THEN ranked.asset_version END)
+         , MAX(CASE WHEN ranked.thumbnail_rank = 4 THEN ranked.asset_version END)
       FROM albums AS a
+      LEFT JOIN media_access AS cover_access ON cover_access.media_id = a.cover_media_id AND cover_access.user_id = ?1 AND cover_access.deleted_at IS NULL
+      LEFT JOIN media AS m ON m.id = cover_access.media_id
+      LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
       %access_join%
       LEFT JOIN ranked_thumbnails AS ranked
         ON ranked.album_id = a.id
@@ -2487,6 +2481,7 @@ pub mod trash {
          , mm.date_taken
          , ma.deleted_at
          , m.created_at
+         , m.content_hash || '.' || COALESCE(mm.artifact_version, 0)
       FROM media AS m
       JOIN media_access AS ma ON m.id = ma.media_id
       LEFT JOIN media_metadata AS mm ON m.id = mm.media_id
@@ -3514,46 +3509,23 @@ pub mod deduplicate {
      ORDER BY cluster_page.cluster_id
     "#;
 
-    const SELECT_VISIBLE_CLUSTER_MEDIA_BATCH: &str = r#"
-    SELECT media.id
-         , media.filename
-         , media.original_filename
-         , media.media_type
-         , media.mime_type
-         , media_metadata.width
-         , media_metadata.height
-         , media.file_size
-         , media_metadata.duration_seconds
-         , media_metadata.date_taken
-         , media_metadata.gps_latitude
-         , media_metadata.gps_longitude
-         , media_metadata.camera_make
-         , media_metadata.camera_model
-         , media_metadata.lens_make
-         , media_metadata.lens_model
-         , media_metadata.iso
-         , media_metadata.exposure_time
-         , media_metadata.f_number
-         , media_metadata.focal_length
-         , media_metadata.focal_length_35mm
-         , media_metadata.gps_altitude
-         , media_metadata.location_city
-         , media_metadata.location_state
-         , media_metadata.location_country
-         , media_metadata.video_codec
-         , media_metadata.keywords
-         , media.created_at
+    const SELECT_VISIBLE_CLUSTER_MEDIA_BATCH: &str = concat!(
+        "SELECT ",
+        media_response_columns!(),
+        r#"
+         , m.created_at
          , members.cluster_id
        FROM media_similarity_cluster_members AS members
-      JOIN media ON media.id = members.media_id
-      JOIN media_access ON media_access.media_id = media.id
-      LEFT JOIN media_metadata ON media_metadata.media_id = media.id
+      JOIN media AS m ON m.id = members.media_id
+      JOIN media_access ON media_access.media_id = m.id
+      LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
      WHERE members.cluster_id IN (%s)
        AND media_access.user_id = ?
        AND media_access.deleted_at IS NULL
      ORDER BY members.cluster_id
-            , media.id
-    "#;
+            , m.id
+    "#
+    );
 
     pub fn build_visible_cluster_media_query(cluster_count: usize) -> String {
         let placeholders = std::iter::repeat_n("?", cluster_count)

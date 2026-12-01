@@ -8,14 +8,16 @@ const ITEM_WIDTH = 60
 const OVERSCAN = 2
 
 interface ThumbnailStripProps {
+  versions?: readonly (string | null | undefined)[]
+  currentVersion?: string | null
   mediaIds: number[]
   currentIndex: number
   onIndexChange: (index: number) => void
   className?: string
 }
 
-function StripImage({ id }: { id: number }) {
-  const url = useScheduledAsset(mediaApi.getThumbnailURL(id, 'tiny'), 3)
+function StripImage({ id, version }: { id: number; version?: string | null }) {
+  const url = useScheduledAsset(mediaApi.getThumbnailURL(id, 'tiny'), 3, id, version, 'tiny')
   return (
     <img
       src={url}
@@ -31,6 +33,8 @@ function StripImage({ id }: { id: number }) {
 export function ThumbnailStrip({
   mediaIds,
   currentIndex,
+  versions,
+  currentVersion,
   onIndexChange,
   className,
 }: ThumbnailStripProps) {
@@ -86,7 +90,12 @@ export function ThumbnailStrip({
               className={`absolute top-0 h-14 w-14 cursor-pointer overflow-hidden rounded-tile border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${index === currentIndex ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'}`}
               style={{ left: index * ITEM_WIDTH + 2 }}
             >
-              <StripImage id={id} />
+              <StripImage
+                id={id}
+                version={
+                  index === currentIndex ? (currentVersion ?? versions?.[index]) : versions?.[index]
+                }
+              />
             </button>
           )
         })}

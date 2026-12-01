@@ -1,6 +1,7 @@
 import { apiClient } from '../client'
 
 export interface TrashMedia {
+  assetVersion?: string | null
   id: number
   filename: string
   originalFilename: string

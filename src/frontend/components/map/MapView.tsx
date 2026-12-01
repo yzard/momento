@@ -101,7 +101,7 @@ function LocationOverlay({
 }
 
 interface MapViewProps {
-  onPhotoClick?: (mediaId: number) => void
+  onPhotoClick?: (mediaId: number, assetVersion: string | null | undefined) => void
   onClusterClick?: (payload: {
     bounds: BoundingBox
     geohashPrefixes: string[]
@@ -184,7 +184,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
     }
 
     if (!representativeId) return
-    onPhotoClick?.(representativeId)
+    onPhotoClick?.(representativeId, cluster.properties.representativeAssetVersion)
   }
 
   if (error) {

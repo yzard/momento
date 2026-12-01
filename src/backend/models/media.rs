@@ -31,24 +31,16 @@ pub struct MediaResponse {
     pub video_codec: Option<String>,
     pub keywords: Option<String>,
     pub content_hash: Option<String>,
+    pub asset_version: Option<String>,
     pub created_at: String,
 }
 
 pub fn map_media_response(row: &rusqlite::Row) -> rusqlite::Result<MediaResponse> {
-    map_media_response_columns(row, None, 27)
-}
-
-pub fn map_media_response_with_content_hash(
-    row: &rusqlite::Row,
-) -> rusqlite::Result<MediaResponse> {
-    map_media_response_columns(row, Some(27), 28)
-}
-
-fn map_media_response_columns(
-    row: &rusqlite::Row,
-    content_hash_column: Option<usize>,
-    created_at_column: usize,
-) -> rusqlite::Result<MediaResponse> {
+    let content_hash: Option<String> = row.get(27)?;
+    let generation: i64 = row.get(28)?;
+    let asset_version = content_hash
+        .as_ref()
+        .map(|hash| format!("{hash}.{generation}"));
     Ok(MediaResponse {
         id: row.get(0)?,
         filename: row.get(1)?,
@@ -77,10 +69,9 @@ fn map_media_response_columns(
         location_country: row.get(24)?,
         video_codec: row.get(25)?,
         keywords: row.get(26)?,
-        content_hash: content_hash_column
-            .map(|column| row.get(column))
-            .transpose()?,
-        created_at: row.get(created_at_column)?,
+        asset_version,
+        content_hash,
+        created_at: row.get(29)?,
     })
 }
 

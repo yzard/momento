@@ -33,11 +33,11 @@ class ViewerVideoPlayerInstrumentedTest {
     @Test fun cachedHttpPreviewUsesRangesForItsTailIndexAndSeeks() = withFixture { fixture ->
         val directory = File(fixture.parentFile, "http-cache-${System.nanoTime()}").apply { mkdirs() }
         try {
-            val cache = DiskMediaCache(directory, 1024 * 1024)
+            val cache = DiskMediaCache(directory, 8 * 1024 * 1024)
             var online = true
             var requests = 0
             val client = OkHttpClient.Builder()
-                .addInterceptor(MediaCacheInterceptor(cache, { "fixture" }, { online }, { 1000L }))
+                .addInterceptor(MediaCacheInterceptor({ cache }, { "fixture" }, { online }, { 1000L }))
                 .addInterceptor { chain ->
                     check(online)
                     requests++
@@ -46,9 +46,9 @@ class ViewerVideoPlayerInstrumentedTest {
                         .body(fixture.readBytes().toResponseBody("video/mp4".toMediaType())).build()
                 }.build()
             val url = "http://127.0.0.1/api/v1/media/10915/preview"
-            client.newCall(Request.Builder().url(url).build()).execute().use { it.body!!.bytes() }
+            client.newCall(Request.Builder().url(url).header("Momento-Cache-Unit","10915;v").build()).execute().use { it.body!!.bytes() }
             online = false
-            verifyPlayback(OkHttpDataSource.Factory(client), android.net.Uri.parse(url))
+            verifyPlayback(OkHttpDataSource.Factory(client).setDefaultRequestProperties(mapOf("Momento-Cache-Unit" to "10915;v")), android.net.Uri.parse(url))
             assertTrue("playback and seeking use the complete offline representation", requests == 1)
         } finally { directory.deleteRecursively() }
     }

@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { scheduler, type Priority } from '../lib/mediaLoading/loadScheduler'
+import { loadMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
 import { allowUpgrade } from '../lib/mediaLoading/upgradePolicy'
 import { thumbnailSize } from '../lib/mediaLoading/loadSession'
 import type { Asset } from '../lib/mediaLoading/objectUrlCache'
 
 export function useProgressiveImage<E extends HTMLElement>({
   mediaId,
+  assetVersion,
   variants: { thumbnail, preview },
   priority,
   rootMargin,
 }: {
   mediaId: number | string
+  assetVersion?: string | null
   variants: { thumbnail: string | null; preview: string | null }
   priority: Priority
   rootMargin: string
@@ -21,10 +24,11 @@ export function useProgressiveImage<E extends HTMLElement>({
   const generation = useSyncExternalStore(scheduler.subscribe, scheduler.snapshot)
   const [images, setImages] = useState<{
     mediaId: number | string
+    assetVersion?: string | null
     thumbnailUrl?: string
     previewUrl?: string
     state: string
-  }>({ mediaId, state: 'pending' })
+  }>({ mediaId, assetVersion, state: 'pending' })
   useEffect(() => {
     const node = targetRef.current
     if (!node || focused) return
@@ -40,9 +44,15 @@ export function useProgressiveImage<E extends HTMLElement>({
     const controller = new AbortController()
     const held: Asset[] = []
     let timer: ReturnType<typeof setTimeout>
-    setImages({ mediaId, state: 'pending' })
+    setImages({ mediaId, assetVersion, state: 'pending' })
     const load = async (path: string, p: Priority, large: boolean) => {
-      const asset = await scheduler.load(path, p, controller.signal)
+      const asset = await loadMediaAsset({
+        ref: typeof mediaId === 'number' ? { mediaId, assetVersion } : null,
+        url: path,
+        rep: large ? 'preview' : 'thumbnail',
+        priority: p,
+        signal: controller.signal,
+      })
       if (controller.signal.aborted) {
         asset.release()
         return
@@ -102,11 +112,15 @@ export function useProgressiveImage<E extends HTMLElement>({
       if (scrolling) window.removeEventListener('scroll', upgrade, true)
       held.forEach((a) => a.release())
     }
-  }, [mediaId, thumbnail, preview, priority, visible, focused, generation])
+  }, [mediaId, assetVersion, thumbnail, preview, priority, visible, focused, generation])
   return {
     targetRef,
-    thumbnailUrl: images.mediaId === mediaId ? images.thumbnailUrl : null,
-    previewUrl: images.mediaId === mediaId ? images.previewUrl : null,
+    thumbnailUrl:
+      images.mediaId === mediaId && images.assetVersion === assetVersion
+        ? images.thumbnailUrl
+        : null,
+    previewUrl:
+      images.mediaId === mediaId && images.assetVersion === assetVersion ? images.previewUrl : null,
     state: images.state,
   }
 }

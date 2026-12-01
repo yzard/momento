@@ -13,6 +13,7 @@ export interface CollectionCardProps {
   count: number | null
   countText?: string | null
   coverUrl: string | null
+  coverRefs?: Array<{ mediaId: number; assetVersion?: string | null }>
   coverUrls?: Array<string | null>
   coverFailed?: boolean
   onCoverError?: () => void
@@ -32,9 +33,16 @@ export interface CollectionCardProps {
   className?: string
 }
 
-function CoverThumbnail({ path }: { path: string }) {
+function CoverThumbnail({
+  path,
+  mediaRef,
+}: {
+  path: string
+  mediaRef?: { mediaId: number; assetVersion?: string | null }
+}) {
   const image = useProgressiveImage<HTMLImageElement>({
-    mediaId: path,
+    mediaId: mediaRef?.mediaId ?? path,
+    assetVersion: mediaRef?.assetVersion,
     variants: { thumbnail: path, preview: null },
     priority: 2,
     rootMargin: '0px',
@@ -74,6 +82,7 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
     countText = null,
     coverUrl,
     coverUrls,
+    coverRefs,
     coverFailed = false,
     onCoverError,
     retryOverlay = null,
@@ -112,7 +121,7 @@ const CollectionCard = forwardRef<HTMLElement, CollectionCardProps>(function Col
             collageCellClass(index, coverUrls.length)
           )}
         >
-          {url ? <CoverThumbnail path={url} /> : null}
+          {url ? <CoverThumbnail path={url} mediaRef={coverRefs?.[index]} /> : null}
         </div>
       ))}
     </div>

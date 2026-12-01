@@ -62,6 +62,7 @@ export interface Cluster {
   lat: number
   lng: number
   count: number
+  representativeAssetVersion?: string | null
   representativeId: number
 }
 

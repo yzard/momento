@@ -12,10 +12,9 @@ use crate::io::journal::{
     FileEntryAction, FileEntryPlan, FileOperationPlan, FilePathClaimPlan, PrepareJournalOutcome,
 };
 use crate::models::{
-    map_media_response, map_media_response_with_content_hash, AlbumDetailResponse, AlbumResponse,
-    BackupUploadResponse, DeduplicateGroup, DeduplicateGroupsResponse, FaceGroupMediaResponse,
-    FaceGroupResponse, FaceGroupsListResponse, MapMediaListResponse, MediaResponse,
-    ShareLinkResponse, TimelineDirection, TrashMediaResponse,
+    map_media_response, AlbumDetailResponse, AlbumResponse, BackupUploadResponse, DeduplicateGroup,
+    DeduplicateGroupsResponse, FaceGroupMediaResponse, FaceGroupResponse, FaceGroupsListResponse,
+    MapMediaListResponse, MediaResponse, ShareLinkResponse, TimelineDirection, TrashMediaResponse,
 };
 use crate::processor::face_detection::FaceRepresentativeCandidate;
 
@@ -1365,7 +1364,7 @@ pub(crate) fn load_map_media(
         if items.len() == MAX_API_QUERY_ROWS {
             return Err(bounded_output_error("map media exceed 4096 rows"));
         }
-        let item = map_media_response_with_content_hash(row)?;
+        let item = map_media_response(row)?;
         mapped_bytes = add_media_response_bytes(mapped_bytes, &item)?;
         items.push(item);
     }
@@ -1420,7 +1419,7 @@ pub(crate) fn load_duplicate_groups(
                     "duplicate-group media exceed 4096 rows",
                 ));
             }
-            let cluster_id = row.get::<_, i64>(28)?;
+            let cluster_id = row.get::<_, i64>(30)?;
             let media = map_media_response(row)?;
             mapped_bytes = add_media_response_bytes(mapped_bytes, &media)?;
             mapped_rows += 1;
@@ -1793,17 +1792,19 @@ fn load_album_detail_record(
     user_id: i64,
 ) -> rusqlite::Result<Option<AlbumDetailResponse>> {
     let album = connection
-        .query_row(queries::albums::SELECT_BY_ID, [album_id], |row| {
+        .query_row(queries::albums::SELECT_BY_ID, [user_id, album_id], |row| {
             Ok((
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, Option<String>>(2)?,
                 row.get::<_, Option<i64>>(3)?,
                 row.get::<_, String>(5)?,
+                row.get::<_, Option<String>>(6)?,
             ))
         })
         .optional()?;
-    let Some((id, name, description, cover_media_id, created_at)) = album else {
+    let Some((id, name, description, cover_media_id, created_at, cover_asset_version)) = album
+    else {
         return Ok(None);
     };
     let mut statement = connection.prepare(queries::albums::SELECT_MEDIA)?;
@@ -1811,7 +1812,8 @@ fn load_album_detail_record(
     let mut media = Vec::new();
     let mut mapped_bytes = name
         .len()
-        .checked_add(description.as_deref().map_or(0, str::len))
+        .checked_add(cover_asset_version.as_deref().map_or(0, str::len))
+        .and_then(|bytes| bytes.checked_add(description.as_deref().map_or(0, str::len)))
         .and_then(|bytes| bytes.checked_add(created_at.len()))
         .ok_or_else(|| bounded_output_error("album detail output size overflow"))?;
     while let Some(row) = rows.next()? {
@@ -1827,6 +1829,7 @@ fn load_album_detail_record(
         name,
         description,
         cover_media_id,
+        cover_asset_version,
         media,
         created_at,
     }))
@@ -1841,6 +1844,10 @@ fn map_album_response(row: &rusqlite::Row<'_>) -> rusqlite::Result<AlbumResponse
         name: row.get(1)?,
         description: row.get(2)?,
         cover_media_id: row.get(3)?,
+        cover_asset_version: row.get(10)?,
+        thumbnail_asset_versions: (11..11 + thumbnail_media_ids.len())
+            .map(|column| row.get(column))
+            .collect::<Result<_, _>>()?,
         thumbnail_media_ids,
         media_count: row.get(4)?,
         created_at: row.get(5)?,
@@ -1850,6 +1857,18 @@ fn map_album_response(row: &rusqlite::Row<'_>) -> rusqlite::Result<AlbumResponse
 fn add_album_response_bytes(current: usize, album: &AlbumResponse) -> rusqlite::Result<usize> {
     let mapped = current
         .checked_add(size_of::<AlbumResponse>())
+        .and_then(|bytes| {
+            bytes.checked_add(album.cover_asset_version.as_ref().map_or(0, String::len))
+        })
+        .and_then(|bytes| {
+            bytes.checked_add(
+                album
+                    .thumbnail_asset_versions
+                    .iter()
+                    .map(|v| size_of::<Option<String>>() + v.as_ref().map_or(0, String::len))
+                    .sum::<usize>(),
+            )
+        })
         .and_then(|bytes| bytes.checked_add(album.name.len()))
         .and_then(|bytes| bytes.checked_add(album.description.as_deref().map_or(0, str::len)))
         .and_then(|bytes| bytes.checked_add(album.created_at.len()))
@@ -2541,6 +2560,7 @@ pub(crate) fn load_trash(
             return Err(bounded_output_error("trash list exceeds 4096 rows"));
         }
         let item = TrashMediaResponse {
+            asset_version: row.get(12)?,
             id: row.get(0)?,
             filename: row.get(1)?,
             original_filename: row.get(2)?,
@@ -2560,6 +2580,7 @@ pub(crate) fn load_trash(
             Some(item.media_type.as_str()),
             item.mime_type.as_deref(),
             item.date_taken.as_deref(),
+            item.asset_version.as_deref(),
             Some(item.deleted_at.as_str()),
             Some(item.created_at.as_str()),
         ]
@@ -5408,6 +5429,7 @@ fn add_media_response_bytes(current: usize, media: &MediaResponse) -> rusqlite::
         media.video_codec.as_deref(),
         media.keywords.as_deref(),
         media.content_hash.as_deref(),
+        media.asset_version.as_deref(),
         Some(media.created_at.as_str()),
     ];
     let mapped = strings.into_iter().flatten().try_fold(

@@ -103,8 +103,17 @@ actor APIClient {
 
     private enum Payload: Sendable { case data(Data?); case file(URL); case asset(Int) }
     func asset(path: String, priority: Int) async throws -> Data {
-        try await response(path: path, method: "GET", payload: .asset(priority), contentType: nil,
-                           headers: [:], cellular: priority != 5, delegate: nil).0
+        try await assetResponse(path: path,priority: priority,headers: [:]).0
+    }
+
+    func assetResponse(path: String, priority: Int, headers: [String:String]) async throws -> (Data, HTTPURLResponse) {
+        let (data,http) = try await response(path: path, method: "GET", payload: .asset(priority), contentType: nil,
+                           headers: headers, cellular: priority != 5, delegate: nil)
+        if http.statusCode == 200, http.value(forHTTPHeaderField: "Content-Encoding") == nil,
+           let length = http.value(forHTTPHeaderField: "Content-Length").flatMap(Int.init), data.count != length {
+            throw ClientError.message("Incomplete media response.")
+        }
+        return (data,http)
     }
     private struct PendingAsset: Decodable { let code: String }
     enum AssetWait: Error { case pending(Double?) }
@@ -133,6 +142,7 @@ actor APIClient {
             request.httpMethod = method
             if path.hasPrefix("backup/") { request.timeoutInterval = 120 }
             if case .data(let body) = payload { request.httpBody = body }
+            if case .asset = payload { request.cachePolicy = .reloadIgnoringLocalCacheData }
             request.allowsCellularAccess = cellular
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(active.tokens.accessToken)", forHTTPHeaderField: "Authorization")
@@ -172,6 +182,9 @@ actor APIClient {
             if (response as? HTTPURLResponse)?.statusCode == 401 && attempt == 0 {
                 try await refresh(namespace: initial.namespace, rejectedToken: active.tokens.accessToken)
                 continue
+            }
+            if case .asset = payload, let http = response as? HTTPURLResponse, http.statusCode == 304, !headers.isEmpty {
+                return (data,http)
             }
             try Self.validate(data, response)
             guard let http = response as? HTTPURLResponse else { throw ClientError.message("Invalid HTTP response.") }

@@ -1,4 +1,5 @@
 mod ai;
+mod media_versions;
 
 use momento_api::database::queries;
 

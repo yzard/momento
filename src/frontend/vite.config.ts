@@ -31,6 +31,9 @@ export default defineConfig({
     },
   },
   test: {
+    alias: {
+      'fake-indexeddb': fileURLToPath(new URL('./node_modules/fake-indexeddb', import.meta.url)),
+    },
     environment: 'jsdom',
     include: ['../../tests/frontend/**/*.test.{ts,tsx}'],
   },

@@ -17,6 +17,7 @@ actor MediaLoadSession {
     private var id = UUID()
     private var generation = 1
     private var supported = false
+    private var opened = false
     private struct Work {
         let id = UUID()
         let path: String
@@ -32,7 +33,9 @@ actor MediaLoadSession {
 
     func configure(_ value: Bool) { supported = value }
     func headers() -> [String: String] {
-        supported ? ["Momento-Load-Session": id.uuidString, "Momento-Load-Generation": String(generation)] : [:]
+        guard supported else { return [:] }
+        opened = true
+        return ["Momento-Load-Session": id.uuidString, "Momento-Load-Generation": String(generation)]
     }
     func begin(api: APIClient, keeping: Set<String> = []) async {
         cancel(except: keeping)
@@ -42,7 +45,7 @@ actor MediaLoadSession {
         } else {
             generation += 1
         }
-        if supported {
+        if supported && opened {
             let hint = LoadGeneration(sessionId: id.uuidString, generation: generation)
             Task {
                 do { let _: LoadReceipt = try await api.call("media-load/begin", hint) }
@@ -53,14 +56,15 @@ actor MediaLoadSession {
     }
     func end(api: APIClient) {
         cancel(except: [])
-        guard supported else { return }
+        guard supported && opened else { return }
+        opened = false
         let hint = EndLoad(sessionId: id.uuidString)
         Task {
                 do { let _: LoadReceipt = try await api.call("media-load/end", hint) }
                 catch { log.debug("Media load end failed") }
             }
     }
-    func rotateIdentity() { cancel(except: []); id = UUID(); generation = 1 }
+    func rotateIdentity() { opened = false; cancel(except: []); id = UUID(); generation = 1 }
     func reset() { rotateIdentity(); supported = false }
 
     func load(path: String, priority: Int, read: @escaping @Sendable () async throws -> Data) async throws -> Data {

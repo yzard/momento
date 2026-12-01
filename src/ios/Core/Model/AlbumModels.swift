@@ -5,7 +5,9 @@ struct Album: Codable, Sendable {
     var name: String
     var description: String?
     var coverMediaId: Int64?
+    var coverAssetVersion: String?
     var thumbnailMediaIds: [Int64]
+    var thumbnailAssetVersions: [String?]?
     var mediaCount: Int64
     var createdAt: String
 }
@@ -15,6 +17,7 @@ struct AlbumDetail: Codable, Sendable {
     var name: String
     var description: String?
     var coverMediaId: Int64?
+    var coverAssetVersion: String?
     var media: [Media]
     var createdAt: String
 }

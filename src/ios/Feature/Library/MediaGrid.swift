@@ -3,6 +3,8 @@ import SwiftUI
 struct RemoteImage: View {
     @Environment(AppModel.self) private var model
     let path: String
+    var ref: MediaAssetRef?
+    var rep: MediaRep = .thumbnail
     @State private var image: UIImage?
     @State private var failed = false
     var body: some View {
@@ -10,9 +12,15 @@ struct RemoteImage: View {
             Rectangle().fill(.quaternary)
             if let image { Image(uiImage: image).resizable().scaledToFill() }
             else { Image(systemName: failed ? "photo.badge.exclamationmark" : "photo").foregroundStyle(.secondary) }
-        }.clipped().task(id: "\(path):\(model.cache != nil)-\(MediaLoadDisplay.shared.revision)") {
+        }.clipped().task(id: "\(path):\(ref?.assetVersion ?? ""):\(model.cache != nil)-\(MediaLoadDisplay.shared.revision)") {
             do {
-                if let cache = model.cache { image = UIImage(data: try await cache.data(path: path, api: model.api,priority:2)) }
+                if let cache = model.cache {
+                    let bytes: Data
+                    if let ref { bytes = try await cache.data(ref: ref,rep: rep,api: model.api,priority: 2) }
+                    else { bytes = try await cache.auxiliary(path: path,api: model.api) }
+                    try Task.checkCancellation()
+                    image = UIImage(data: bytes)
+                }
             } catch is CancellationError { }
             catch { failed = true }
         }
@@ -29,11 +37,12 @@ struct ProgressiveRemoteImage:View {
     @State private var visible = false
     @State private var failed = false
     let mediaId: Int64
+    let assetVersion: String?
     let variant: String
     let upgrade: Bool
 
-    private var base: String { "\(variant)/\(mediaId)" }
-    private var tileContext: String { "\(base)-\(visible)-\(active)-\(model.cache != nil)-\(MediaLoadDisplay.shared.revision)" }
+    private var identity: String { "\(variant)/\(mediaId)#\(assetVersion ?? "")" }
+    private var tileContext: String { "\(identity)-\(visible)-\(active)-\(model.cache != nil)-\(MediaLoadDisplay.shared.revision)" }
 
     var body: some View {
         ZStack {
@@ -47,11 +56,11 @@ struct ProgressiveRemoteImage:View {
         .clipped()
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
-        .onChange(of: base) { thumbnail = nil; preview = nil; failed = false }
+        .onChange(of: identity) { thumbnail = nil; preview = nil; failed = false }
         .task(id: tileContext) {
             guard visible, active, thumbnail == nil, let cache = model.cache else { return }
             do {
-                let bytes = try await cache.data(path: base + "/thumbnail", api: model.api, priority: 2)
+                let bytes = try await cache.data(ref: MediaAssetRef(mediaId,assetVersion,.thumbnail,trash: variant == "trash"),rep: .thumbnail, api: model.api, priority: 2)
                 try Task.checkCancellation()
                 thumbnail = UIImage(data: bytes)
                 failed = thumbnail == nil
@@ -63,7 +72,7 @@ struct ProgressiveRemoteImage:View {
                   !MediaNetwork.shared.metered else { return }
             do {
                 try await Task.sleep(for: .milliseconds(300))
-                let bytes = try await cache.data(path: base + "/preview", api: model.api, priority: 5)
+                let bytes = try await cache.data(ref: MediaAssetRef(mediaId,assetVersion,.preview,trash: variant == "trash"),rep: .preview, api: model.api, priority: 5)
                 try Task.checkCancellation()
                 preview = UIImage(data: bytes)
             } catch { /* Keep the thumbnail. */ }
@@ -98,7 +107,7 @@ struct MediaGrid: View {
                     else { open(item) }
                 } label: {
                     Color.clear.aspectRatio(1, contentMode: .fit)
-                        .overlay { ProgressiveRemoteImage(mediaId:item.id,variant:"media",upgrade:item.mediaType=="image").allowsHitTesting(false) }
+                        .overlay { ProgressiveRemoteImage(mediaId:item.id,assetVersion:item.assetVersion,variant:"media",upgrade:item.mediaType=="image").allowsHitTesting(false) }
                         .overlay(alignment: .topLeading) {
                             if selecting {
                                 SelectionMark(selected: selection.contains(item.id)).padding(6)

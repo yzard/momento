@@ -1,0 +1,187 @@
+import Foundation
+import Synchronization
+import XCTest
+@testable import Momento
+
+final class CacheProtocol: URLProtocol, @unchecked Sendable {
+    struct State {
+        var requests: [URLRequest] = []
+        var status = 200
+        var data = Data(repeating: 7, count: 256)
+        var length: Int?
+        var holdBody = false
+    }
+    static let state = Mutex([String: State]())
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url!
+        let response = Self.state.withLock { states in
+            states[url.host!, default: State()].requests.append(request)
+            return states[url.host!]!
+        }
+        let data = url.path.contains("/media-load/") ? Data("{\"cancelled\":0}".utf8) : response.data
+        let headers = ["Content-Length": String(response.length ?? data.count), "ETag": "fixture"]
+        let http = HTTPURLResponse(url: url,statusCode: response.status,httpVersion: nil,headerFields: headers)!
+        client?.urlProtocol(self,didReceive: http,cacheStoragePolicy: .notAllowed)
+        if response.holdBody { return }
+        client?.urlProtocol(self,didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+struct CacheFixture {
+    let root: URL
+    let session: SavedSession
+    let cache: MediaCache
+    let api: APIClient
+    init(limit: Int = 65536) throws {
+        let name = UUID().uuidString.lowercased()
+        root = FileManager.default.temporaryDirectory.appending(path: name)
+        var saved = APIClientTests.session()
+        saved.origin = URL(string: "https://\(name).invalid")!
+        session = saved
+        cache = try MediaCache(root: root,origin: saved.origin,login: saved.namespace,limit: limit)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CacheProtocol.self]
+        api = APIClient(transport: URLSession(configuration: config),session: saved)
+    }
+    var requests: [URLRequest] { CacheProtocol.state.withLock { $0[session.origin.host!]?.requests ?? [] } }
+    func resetNetwork() { CacheProtocol.state.withLock { $0[session.origin.host!] = CacheProtocol.State() } }
+    func cleanup() {
+        try? FileManager.default.removeItem(at: root)
+        _ = CacheProtocol.state.withLock { $0.removeValue(forKey: session.origin.host!) }
+    }
+}
+
+final class MediaCacheTests: XCTestCase {
+    func testPersistentHitsBypassOccupiedQueueAndDoNotOpenSession() async throws {
+        let f = try CacheFixture()
+        defer { f.cleanup() }
+        for rep in [MediaRep.thumbnail,.preview] {
+            _ = try await f.cache.data(ref: MediaAssetRef(1,"v",rep,trash: true),rep: rep,api: f.api,priority: 2)
+        }
+        let reopened = try MediaCache(root: f.root,origin: f.session.origin,login: f.session.namespace,limit: 65536)
+        f.resetNetwork()
+        await f.api.loads.configure(true)
+        await f.api.loads.begin(api: f.api)
+        let (started, ready) = AsyncStream<Void>.makeStream()
+        let block = Task { try await f.api.loads.load(path: "occupied",priority: 0) {
+            ready.yield(())
+            try await Task.sleep(for: .seconds(20))
+            return Data()
+        } }
+        defer { block.cancel() }
+        var events = started.makeAsyncIterator()
+        _ = await events.next()
+        let local = expectation(description: "Focused preview bypassed occupied P0 slot")
+        let read = Task {
+            for rep in [MediaRep.thumbnail,.preview] {
+                _ = try await reopened.data(ref: MediaAssetRef(1,"v",rep),rep: rep,api: f.api,priority: 0)
+            }
+            local.fulfill()
+        }
+        await fulfillment(of: [local],timeout: 2)
+        read.cancel()
+        await f.api.loads.end(api: f.api)
+        XCTAssertEqual(f.requests.count,0)
+    }
+
+    func testWholeUnitLRUAndLateWriter() async throws {
+        let f = try CacheFixture(limit: 8192)
+        defer { f.cleanup() }
+        func fetch(_ id: Int64,_ rep: MediaRep) async throws {
+            _ = try await f.cache.data(ref: MediaAssetRef(id,"v",rep),rep: rep,api: f.api,priority: 2)
+        }
+        for id: Int64 in [1,2] { try await fetch(id,.thumbnail); try await fetch(id,.preview) }
+        let evicted = MediaAssetRef(2,"v",.tiny)
+        let ticket = try await f.cache.begin(evicted,rep: .tiny)
+        _ = await f.cache.cached(MediaAssetRef(1,"v",.thumbnail),rep: .thumbnail)
+        // Charge eleven partial units to evict the older two-representation unit first.
+        for id: Int64 in 3...19 {
+            try await fetch(id,.thumbnail)
+            if await f.cache.cached(MediaAssetRef(2,"v",.preview),rep: .preview) == nil { break }
+            _ = await f.cache.cached(MediaAssetRef(1,"v",.thumbnail),rep: .thumbnail)
+            // Restore fixture order after inspecting the victim.
+            for next in 3...id { _ = await f.cache.cached(MediaAssetRef(next,"v",.thumbnail),rep: .thumbnail) }
+        }
+        try await f.cache.store(evicted,rep: .tiny,data: Data([1]),contentType: nil,incarnation: ticket)
+        for rep in MediaRep.allCases {
+            let bytes = await f.cache.cached(MediaAssetRef(2,"v",rep),rep: rep)
+            XCTAssertNil(bytes)
+        }
+        let retained = await f.cache.cached(MediaAssetRef(1,"v",.preview),rep: .preview)
+        XCTAssertNotNil(retained)
+    }
+
+    func testPartialVersionChangeAndMemoryOnlyUnknownVersion() async throws {
+        let f = try CacheFixture()
+        defer { f.cleanup() }
+        for (version,rep) in [("v1",MediaRep.thumbnail),("v1",.thumbnail),("v1",.preview),("v2",.thumbnail)] {
+            _ = try await f.cache.data(ref: MediaAssetRef(1,version,rep),rep: rep,api: f.api,priority: 2)
+        }
+        XCTAssertEqual(f.requests.count,3)
+        let unknown = MediaAssetRef(2,nil,.thumbnail)
+        for _ in 0..<2 { _ = try await f.cache.data(ref: unknown,rep: .thumbnail,api: f.api,priority: 2) }
+        XCTAssertEqual(f.requests.count,4)
+        let reopened = try MediaCache(root: f.root,origin: f.session.origin,login: f.session.namespace,limit: 65536)
+        let disk = await reopened.cached(unknown,rep: .thumbnail)
+        XCTAssertNil(disk)
+        let other = try MediaCache(root: f.root,origin: f.session.origin,login: "next-login",limit: 65536)
+        let isolated = await other.cached(MediaAssetRef(1,"v1",.thumbnail),rep: .thumbnail)
+        XCTAssertNil(isolated)
+    }
+
+    func testClearRejectsPendingWriterAndIncompleteBody() async throws {
+        let f = try CacheFixture()
+        defer { f.cleanup() }
+        let ref = MediaAssetRef(1,"v",.preview)
+        let ticket = try await f.cache.begin(ref,rep: .preview)
+        try await f.cache.clear()
+        try await f.cache.store(ref,rep: .preview,data: Data([1]),contentType: nil,incarnation: ticket)
+        CacheProtocol.state.withLock { $0[f.session.origin.host!,default: .init()].length = 4096 }
+        do {
+            _ = try await f.cache.data(ref: ref,rep: .preview,api: f.api,priority: 0)
+            XCTFail("Expected incomplete transfer")
+        } catch {}
+        let stored = await f.cache.cached(ref,rep: .preview)
+        XCTAssertNil(stored)
+    }
+
+    func testCancelledBodyCannotPublishAndAnotherLoginCannotReadTheUnit() async throws {
+        let f = try CacheFixture()
+        defer { f.cleanup() }
+        CacheProtocol.state.withLock { $0[f.session.origin.host!,default: .init()].holdBody = true }
+        let ref = MediaAssetRef(4,"v",.preview)
+        let waiting = Task { try await f.cache.data(ref: ref,rep: .preview,api: f.api,priority: 0) }
+        for _ in 0..<100 where f.requests.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(f.requests.count,1)
+        waiting.cancel()
+        do { _ = try await waiting.value; XCTFail("Expected cancellation") } catch {}
+        let local = await f.cache.cached(ref,rep: .preview)
+        XCTAssertNil(local)
+        let other = try MediaCache(root: f.root,origin: f.session.origin,login: "other",limit: 65536)
+        do {
+            _ = try await other.data(ref: ref,rep: .preview,api: f.api,priority: 0)
+            XCTFail("Expected a namespace mismatch")
+        } catch is CancellationError {}
+        XCTAssertEqual(f.requests.count,1)
+    }
+
+    func testAuxiliaryBudgetSurvivesMediaPressure() async throws {
+        let f = try CacheFixture(limit: 16384)
+        defer { f.cleanup() }
+        for id in 1...12 { _ = try await f.cache.auxiliary(path: "places/\(id)/thumbnail",api: f.api) }
+        let aux = f.root.appending(path: "aux")
+        let files = try FileManager.default.contentsOfDirectory(at: aux,includingPropertiesForKeys: [.fileSizeKey])
+        let size = try files.reduce(0) { try $0 + ($1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+        XCTAssertGreaterThan(size,0)
+        XCTAssertLessThanOrEqual(size,2048)
+        for id: Int64 in 1...40 {
+            _ = try await f.cache.data(ref: MediaAssetRef(id,"v",.preview),rep: .preview,api: f.api,priority: 0)
+        }
+        XCTAssertEqual(Set(files),Set(try FileManager.default.contentsOfDirectory(at: aux,includingPropertiesForKeys: nil)))
+    }
+}
+

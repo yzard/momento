@@ -23,8 +23,13 @@ object MediaLoadSession {
         supported = enabled
         thumbnailSize = size
     }
-    fun hint() = if (supported) LoadGeneration(id, counter.get()) else null
-    fun begin(keep: Set<String> = emptySet()) {
+    private var opened = false
+    @Synchronized fun hint(): LoadGeneration? {
+        if (!supported) return null
+        opened = true
+        return LoadGeneration(id,counter.get())
+    }
+    @Synchronized fun begin(keep: Set<String> = emptySet()) {
         MediaPrefetcher.cancelExcept(keep)
         if (counter.get() == 9_007_199_254_740_991L) {
             end()
@@ -32,7 +37,8 @@ object MediaLoadSession {
         } else {
             generation.value = counter.incrementAndGet()
         }
-        val request = hint() ?: return
+        if (!opened || !supported) return
+        val request = LoadGeneration(id,counter.get())
         val api = service ?: return
         scope.launch {
             try {
@@ -42,9 +48,11 @@ object MediaLoadSession {
             }
         }
     }
-    fun end() {
+    @Synchronized fun end() {
         MediaPrefetcher.cancelExcept(emptySet())
-        val request = hint() ?: return
+        if (!opened || !supported) return
+        opened = false
+        val request = LoadGeneration(id,counter.get())
         val api = service ?: return
         scope.launch {
             try {
@@ -60,7 +68,8 @@ object MediaLoadSession {
         service = null
         rotateIdentity()
     }
-    fun rotateIdentity() {
+    @Synchronized fun rotateIdentity() {
+        opened = false
         MediaPrefetcher.cancelExcept(emptySet())
         id = UUID.randomUUID().toString()
         counter.set(1)

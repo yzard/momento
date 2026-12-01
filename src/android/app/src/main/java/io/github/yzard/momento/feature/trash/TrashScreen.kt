@@ -351,6 +351,7 @@ private fun TrashSelectionControl(
 }
 
 fun TrashMedia.asMedia(): Media = Media(
+    assetVersion = assetVersion,
     id = id,
     filename = filename,
     originalFilename = originalFilename,

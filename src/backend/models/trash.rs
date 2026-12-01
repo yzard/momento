@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub struct TrashMediaResponse {
     pub id: i64,
+    pub asset_version: Option<String>,
     pub filename: String,
     pub original_filename: String,
     pub media_type: String,

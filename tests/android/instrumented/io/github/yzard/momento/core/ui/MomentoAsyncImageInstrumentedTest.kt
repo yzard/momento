@@ -71,6 +71,7 @@ class MomentoAsyncImageInstrumentedTest {
         }.build()
         val loader = ImageLoader.Builder(context).okHttpClient(http).diskCache(null).memoryCache(null).build()
         val repository = object : AuthenticatedMediaRepository {
+            override fun cacheNamespace(): String? = null
             override suspend fun thumbnailUrl(mediaId: Long, tiny: Boolean) = "https://images.invalid/api/v1/media/$mediaId/thumbnail"
             override suspend fun trashThumbnailUrl(mediaId: Long) = error("Unexpected trash request")
             override fun authenticatedImageLoader(context: android.content.Context) = loader

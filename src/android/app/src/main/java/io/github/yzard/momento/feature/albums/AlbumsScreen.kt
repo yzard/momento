@@ -631,6 +631,7 @@ private fun AlbumThumbnailCollage(album: Album, repository: MomentoRepository) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
             thumbnailMediaIds.getOrNull(index)?.let { mediaId ->
                 ScheduledThumbnail(
+                    assetVersion = album.thumbnailAssetVersions.getOrNull(index) ?: album.coverAssetVersion.takeIf { album.coverMediaId == mediaId },
                     mediaId = mediaId,
                     repository = repository,
                     modifier = Modifier.fillMaxSize(),

@@ -13,6 +13,7 @@
     "preview": "vite preview --outDir ../../dist/frontend"
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
     "@tanstack/react-query": "^5.62.0",
     "axios": "^1.20.0",
     "clsx": "^2.1.1",
@@ -38,6 +39,7 @@
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
+    "fake-indexeddb": "^6.2.8",
     "globals": "^15.14.0",
     "jsdom": "^25.0.1",
     "postcss": "^8.4.49",

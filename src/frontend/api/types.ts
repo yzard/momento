@@ -26,6 +26,7 @@ export interface Media {
   videoCodec: string | null
   focalLength35mm: number | null
   keywords: string | null
+  assetVersion?: string | null
   contentHash: string | null
   createdAt: string
 }
@@ -35,6 +36,8 @@ export interface Album {
   name: string
   description: string | null
   coverMediaId: number | null
+  thumbnailAssetVersions?: Array<string | null>
+  coverAssetVersion?: string | null
   thumbnailMediaIds: number[]
   mediaCount: number
   createdAt: string

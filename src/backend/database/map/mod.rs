@@ -119,9 +119,16 @@ impl IndexedConnection {
                     lat: row.get(2)?,
                     lng: row.get(3)?,
                     representative_id: row.get(4)?,
+                    representative_asset_version: row.get(5)?,
                 };
                 // Include vector capacity growth as well as owned string storage.
-                bytes += 2 * (std::mem::size_of::<Cluster>() + cluster.id.capacity());
+                bytes += 2
+                    * (std::mem::size_of::<Cluster>()
+                        + cluster.id.capacity()
+                        + cluster
+                            .representative_asset_version
+                            .as_ref()
+                            .map_or(0, String::capacity));
                 if bytes > MAX_INDEX_BYTES {
                     return Err(index_error("per-user map index exceeds 32 MiB"));
                 }

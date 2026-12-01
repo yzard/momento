@@ -207,7 +207,8 @@ export default function Deduplicate() {
   const handleInspect = (media: Media, groupItems: Media[]) => {
     lightbox.open(
       media.id,
-      groupItems.map((item) => item.id)
+      groupItems.map((item) => item.id),
+      groupItems.map((item) => item.assetVersion)
     )
   }
 

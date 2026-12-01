@@ -9,6 +9,7 @@ interface ClusterMarkerProps {
   latitude: number
   longitude: number
   count: number
+  representativeAssetVersion?: string | null
   representativeId: number | null
   selected?: boolean
   onClick?: () => void
@@ -19,14 +20,24 @@ export default function ClusterMarker({
   longitude,
   count,
   representativeId,
+  representativeAssetVersion,
   selected,
   onClick,
 }: ClusterMarkerProps) {
   const thumbnailUrl = representativeId ? mediaApi.getThumbnailURL(representativeId, 'tiny') : null
-  const tiny = useScheduledAsset(thumbnailUrl, 2)
+  const tiny = useScheduledAsset(
+    thumbnailUrl,
+    2,
+    representativeId,
+    representativeAssetVersion,
+    'tiny'
+  )
   const normal = useScheduledAsset(
     selected && representativeId ? mediaApi.getThumbnailURL(representativeId, 'normal') : null,
-    2
+    2,
+    representativeId,
+    representativeAssetVersion,
+    'thumbnail'
   )
   const element = useMemo(() => createClusterIconElement(null, 1), [])
   useLayoutEffect(() => {
