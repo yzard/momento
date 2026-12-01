@@ -61,5 +61,7 @@ Each tile costs its serialized cluster bytes plus 256 bytes. Marker thumbnails u
 Settings shows the accounted bytes, the selected limit, and `N media · M map tiles · K faces`. It omits the face count when zero.
 A cache clear updates the displayed usage immediately.
 
-The viewer fits both image layers to the media dimensions and applies zoom and pan to the shared box.
+The viewer centers the largest frame that fits the available space and preserves the upright preview’s aspect ratio.
+The thumbnail shares this frame. Before the preview loads, the viewer uses the dimensions from the media record.
+Zoom and pan apply to the fitted image.
 The thumbnail fades out after the preview paints. With reduced motion, it disappears immediately.

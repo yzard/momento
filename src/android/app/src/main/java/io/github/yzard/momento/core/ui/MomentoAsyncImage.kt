@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,6 +28,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
@@ -40,6 +42,7 @@ import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
 import io.github.yzard.momento.core.media.loading.*
 import io.github.yzard.momento.core.model.Media
 import kotlinx.coroutines.*
+import kotlin.math.roundToInt
 
 internal val LocalMediaOrigin = staticCompositionLocalOf<String> { error("Missing media server origin") }
 
@@ -226,6 +229,20 @@ fun ProgressiveMomentoImage(
     }
 }
 
+internal fun viewerImageAspect(preview: IntSize?, width: Int?, height: Int?): Float? {
+    if (preview != null && preview.width > 0 && preview.height > 0) {
+        return preview.width.toFloat() / preview.height
+    }
+    if (width == null || height == null || width <= 0 || height <= 0) return null
+    return width.toFloat() / height
+}
+
+internal fun viewerFitSize(viewport: IntSize, aspect: Float): IntSize {
+    val width = minOf(viewport.width.toFloat(), viewport.height * aspect)
+    val height = minOf(viewport.height.toFloat(), viewport.width / aspect)
+    return IntSize(width.roundToInt(), height.roundToInt())
+}
+
 @Composable
 private fun ViewerImageLayers(
     media: Media,
@@ -234,18 +251,15 @@ private fun ViewerImageLayers(
     thumbnailFailed: Boolean,
     previewFailed: Boolean,
 ) {
-    val width = media.width
-    val height = media.height
-    val metadataAspect = if (width != null && width > 0 && height != null && height > 0) {
-        width.toFloat() / height
-    } else null
-    val aspect = metadataAspect ?: preview?.let { it.width.toFloat() / it.height }
+    val aspect = viewerImageAspect(preview?.let { IntSize(it.width, it.height) }, media.width, media.height)
     if (aspect == null || (thumbnail == null && preview == null)) {
         MomentoImagePlaceholder(loading = !(previewFailed && (aspect == null || thumbnailFailed)))
         return
     }
     // Keep only the thumbnail that was already visible when this preview arrived.
-    val previous = remember(preview) { thumbnail.takeIf { metadataAspect != null } }
+    val previous = remember(preview) {
+        thumbnail.takeIf { viewerImageAspect(null, media.width, media.height) != null }
+    }
     val placeholder = if (preview == null) thumbnail else previous
     var painted by remember(preview) { mutableStateOf(false) }
     val opacity = remember(preview) { Animatable(1f) }
@@ -254,7 +268,11 @@ private fun ViewerImageLayers(
         if (painted && previous != null && !reduceMotion) opacity.animateTo(0f, tween(150))
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(Modifier.aspectRatio(aspect).clipToBounds()) {
+        Box(Modifier.layout { measurable, constraints ->
+            val size = viewerFitSize(IntSize(constraints.maxWidth, constraints.maxHeight), aspect)
+            val layers = measurable.measure(Constraints.fixed(size.width, size.height))
+            layout(size.width, size.height) { layers.place(0, 0) }
+        }.clipToBounds()) {
             if (preview != null) {
                 Image(
                     bitmap = preview.asImageBitmap(),
