@@ -33,7 +33,8 @@ struct MediaViewer: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @State private var filmstripEdges = [false, false]
+    @Environment(\.displayScale) private var displayScale
+    @State private var stripPosition: Int64?
     private var remaining: [Media] { media.filter { !removedIds.contains($0.id) } }
     private var current: Media? { remaining.first { $0.id == selected } }
     private var wide: Bool { size.width > size.height && size.width >= 600 }
@@ -54,6 +55,7 @@ struct MediaViewer: View {
         self.initial = initial
         self.removed = removed
         _selected = State(initialValue: initial)
+        _stripPosition = State(initialValue: initial)
     }
     var body: some View {
         NavigationStack {
@@ -85,7 +87,14 @@ struct MediaViewer: View {
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .environment(\.colorScheme, .dark)
             .toolbar(.hidden, for: .navigationBar)
-            .onChange(of: selected) { _, _ in interaction += 1; controls = true }
+            .onChange(of: selected) { previous, id in
+                interaction += 1
+                controls = true
+                let width = ViewerChrome.thumbnail(compact: horizontalSizeClass == .compact, selected: false).width
+                let distance = abs((remaining.firstIndex { $0.id == previous } ?? 0) - (remaining.firstIndex { $0.id == id } ?? 0))
+                let instant = reduceMotion || CGFloat(distance) * (width + ViewerChrome.thumbGap) > size.width
+                withAnimation(instant ? nil : .smooth(duration: 0.2)) { stripPosition = id }
+            }
             .task(id: "\(interaction):\(controls):\(details):\(album):\(share):\(busy):\(deleting):\(voiceOver)") {
                 guard controls && current?.mediaType != "video" && !details && !album && !share && !busy && !deleting && !voiceOver else { return }
                 do { try await Task.sleep(for: .seconds(4)); controls = false } catch { }
@@ -104,7 +113,7 @@ struct MediaViewer: View {
             }
             .task(id: current.map { MediaAssetRef($0.id,$0.assetVersion,.preview) }) {
                 if let cache=model.cache,let index=remaining.firstIndex(where:{$0.id==selected}){
-                    await prefetcher.focus(items:remaining,index:index,cache:cache,api:model.api)
+                    await prefetcher.focus(items:remaining,index:index,cache:cache,api:model.api,displayScale:displayScale)
                 }
             }
             .task(id: current.map { MediaAssetRef($0.id,$0.assetVersion,.thumbnail) }) {
@@ -157,40 +166,7 @@ struct MediaViewer: View {
 
     private var footer: some View {
         VStack(spacing: ViewerChrome.filmstripGap) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: ViewerChrome.thumbGap) {
-                        ForEach(remaining) { item in
-                            let compact = horizontalSizeClass == .compact
-                            let thumb = ViewerChrome.thumbnail(compact: compact, selected: selected == item.id)
-                            Button { selected = item.id } label: {
-                                RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.tiny),rep: .tiny)
-                                    .frame(width: thumb.width, height: thumb.height)
-                                    .clipShape(.rect(cornerRadius: compact ? 3 : 4))
-                                    .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: selected)
-                            }.buttonStyle(.plain).id(item.id)
-                                .accessibilityIdentifier("viewerThumbnail.\(item.id)")
-                                .accessibilityLabel("View \(item.originalFilename)")
-                                .accessibilityAddTraits(selected == item.id ? .isSelected : [])
-                        }
-                    }
-                }.scrollIndicators(.hidden)
-                    .onScrollGeometryChange(for: [Bool].self) { geometry in
-                        [geometry.visibleRect.minX > 0, geometry.visibleRect.maxX < geometry.contentSize.width]
-                    } action: { _, edges in filmstripEdges = edges }
-                    .mask {
-                        HStack(spacing: 0) {
-                            LinearGradient(colors: [filmstripEdges[0] ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: ViewerChrome.filmstripFade)
-                            Color.black
-                            LinearGradient(colors: [.black, filmstripEdges[1] ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: ViewerChrome.filmstripFade)
-                        }
-                    }.accessibilityIdentifier("viewerFilmstrip")
-                    .onAppear { proxy.scrollTo(selected, anchor: .center) }
-                    .onChange(of: selected) { _, id in
-                        if reduceMotion { proxy.scrollTo(id, anchor: .center) }
-                        else { withAnimation { proxy.scrollTo(id, anchor: .center) } }
-                    }
-            }
+            ViewerFilmstrip(items: remaining, selected: $selected, position: $stripPosition)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     Button("Share", systemImage: "square.and.arrow.up") { Task { await export(saveToPhotos: false) } }

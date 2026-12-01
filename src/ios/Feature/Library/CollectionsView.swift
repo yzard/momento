@@ -102,7 +102,7 @@ struct CollectionsView: View {
         }
         .refreshable { await load(reset: true) }
         .toolbar { toolbarContent }
-        .preference(key: SelectionActionsKey.self, value: selection.isEmpty ? [:] : [destination: AnyView(selectionBar)])
+        .preference(key: ShellTrailingKey.self, value: selection.isEmpty ? [:] : [destination: .selectionActions(AnyView(selectionBar))])
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {

@@ -211,3 +211,15 @@ it.each(['face', 'place'])(
     )
   }
 )
+
+it('displays a same-version normal thumbnail on a tiny miss without writing a tiny to disk', async () => {
+  ;(await load('v1', 'thumbnail', '/normal')).release()
+  scheduler.clearMemory()
+  fetcher.mockClear()
+  ;(await load('v1', 'tiny', '/tiny')).release()
+  const key = unitIdentity(currentNamespace()!, { mediaId: 71, assetVersion: 'v1' })!.unitKey
+  expect(await mediaCache.read(key, 'tiny')).toBeUndefined()
+  expect(fetcher).not.toHaveBeenCalled()
+  ;(await load('v2', 'tiny', '/tiny')).release()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})

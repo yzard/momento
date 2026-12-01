@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -22,7 +23,7 @@ import { MediaDetails } from './MediaDetails'
 import { useProgressiveImage } from '../../hooks/useProgressiveImage'
 import { scheduler } from '../../lib/mediaLoading/loadScheduler'
 import { loadMediaAsset } from '../../lib/mediaLoading/cache/loadMediaAsset'
-import { viewerLoadPlan } from '../../lib/mediaLoading/viewerLoadPlan'
+import { viewerLoadPlan, viewerStripPlan } from '../../lib/mediaLoading/viewerLoadPlan'
 import { metered } from '../../lib/mediaLoading/upgradePolicy'
 import { ThumbnailStrip } from './ThumbnailStrip'
 
@@ -127,11 +128,22 @@ function useLightboxHistory(onClose: () => void, manageHistory: boolean): () => 
 
 function useLightboxMedia(
   mediaIds: number[],
+  versions: LightboxProps['versions'],
   currentIndex: number,
   onIndexChange: (index: number) => void
 ) {
   const safeIndex = Math.max(0, Math.min(currentIndex, mediaIds.length - 1))
   const mediaId = mediaIds[safeIndex]
+  const known = useRef(new Map<number, string | null>())
+  useLayoutEffect(() => {
+    versions?.forEach((version, index) => {
+      const id = mediaIds[index]
+      if (id !== undefined && version !== undefined) known.current.set(id, version)
+    })
+  }, [mediaIds, versions])
+  const stripStart = Math.max(0, safeIndex - 12)
+  const stripWindow = mediaIds.slice(stripStart, safeIndex + 13).join(',')
+  const stripFocus = safeIndex - stripStart
   const [result, setResult] = useState<{
     id: number
     media: Media | undefined
@@ -149,16 +161,24 @@ function useLightboxMedia(
     const keep = new Set(
       ids.flatMap((id) => [mediaApi.getPreviewURL(id), mediaApi.getThumbnailURL(id, 'normal')])
     )
+    const stripIds = stripWindow.split(',').map(Number)
+    for (const id of stripIds) keep.add(mediaApi.getThumbnailURL(id, 'tiny'))
     scheduler.beginGeneration(keep)
     let idleTimer: ReturnType<typeof setTimeout>
     void mediaApi
       .getBatch(ids, controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return
+        for (const item of items) {
+          known.current.set(item.id, item.assetVersion ?? null)
+        }
         const media = items.find((item) => item.id === mediaId)
         const ordered = ids.map((id) => items.find((item) => item.id === id))
         const focus = ids.indexOf(mediaId)
-        const load = (entry: ReturnType<typeof viewerLoadPlan>[number]) =>
+        const load = (
+          entry:
+            ReturnType<typeof viewerLoadPlan>[number] | ReturnType<typeof viewerStripPlan>[number]
+        ) =>
           loadMediaAsset({ ...entry, signal: controller.signal })
             .then((a) => a.release())
             .catch(() => undefined)
@@ -166,6 +186,14 @@ function useLightboxMedia(
         plan.filter((e) => e.priority === 3).forEach((e) => void load(e))
         const startNeighbors = () => {
           if (controller.signal.aborted || idleTimer !== undefined) return
+          const strip = viewerStripPlan(
+            stripIds,
+            stripIds.map((id) => known.current.get(id)),
+            stripFocus
+          )
+          for (const entry of strip) {
+            if (entry.ref.mediaId !== mediaId || media) void load(entry)
+          }
           plan.filter((e) => e.priority === 4).forEach((e) => void load(e))
           idleTimer = setTimeout(
             () =>
@@ -186,7 +214,7 @@ function useLightboxMedia(
       controller.abort()
       clearTimeout(idleTimer)
     }
-  }, [mediaId, windowKey, retryAttempt])
+  }, [mediaId, windowKey, retryAttempt, stripWindow, stripFocus])
 
   useEffect(() => {
     if (mediaIds.length > 0 && currentIndex !== safeIndex) onIndexChange(safeIndex)
@@ -194,6 +222,7 @@ function useLightboxMedia(
 
   const currentResult = result?.id === mediaId ? result : null
   return {
+    versions: mediaIds.map((id, i) => known.current.get(id) ?? versions?.[i]),
     currentMedia: currentResult?.media,
     startNeighbors: currentResult?.startNeighbors,
     safeIndex,
@@ -488,7 +517,7 @@ export default function Lightbox({
   const videoRef = useRef<HTMLVideoElement>(null)
   const [showDetails, setShowDetails] = useState(true)
   const [isVideoPaused, setIsVideoPaused] = useState(true)
-  const mediaState = useLightboxMedia(mediaIds, currentIndex, onIndexChange)
+  const mediaState = useLightboxMedia(mediaIds, versions, currentIndex, onIndexChange)
   const isVideo = mediaState.currentMedia?.mediaType === 'video'
   const { chromeVisible, revealChrome, setHasFocusedControl } = useChromeAutoHide(
     isVideo,
@@ -637,7 +666,7 @@ export default function Lightbox({
           )}
         </div>
         <ThumbnailStrip
-          versions={versions}
+          versions={mediaState.versions}
           currentVersion={
             mediaState.currentMedia ? (mediaState.currentMedia.assetVersion ?? null) : undefined
           }

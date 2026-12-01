@@ -10,6 +10,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeMapScreenTest {
+    @Test fun attributionSitsBetweenTheBottomControls() {
+        for (right in listOf(0, 126)) {
+            assertEquals(androidx.compose.ui.unit.IntOffset(right + 200, 142), mapAttributionOffsetPx(2.625f, right, 63))
+        }
+    }
+
     @Test fun deniedAndMovedStatesPreserveTheCurrentViewport() = kotlinx.coroutines.runBlocking {
         val fix = DeviceFix(40.0, -74.0, 12.0)
         var calls = 0

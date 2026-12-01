@@ -283,6 +283,9 @@ fun ViewerScreen(
     close: () -> Unit,
 ) {
     var items by remember(media) { mutableStateOf(media) }
+    val filmstripState = androidx.compose.foundation.lazy.rememberLazyListState(viewerIndex(initialIndex, 0, media.size))
+    val stripHeight = viewerThumbnailWidth(LocalConfiguration.current.screenWidthDp < 600, true)
+    val stripPixels = with(androidx.compose.ui.platform.LocalDensity.current) { stripHeight.roundToPx() }
     val pagerState = rememberPagerState(
         initialPage = viewerIndex(initialIndex, 0, media.size),
         pageCount = { items.size },
@@ -320,14 +323,18 @@ fun ViewerScreen(
 
     val index = pagerState.currentPage.coerceIn(0, items.lastIndex)
     DisposableEffect(Unit) { onDispose { MediaLoadSession.begin() } }
-    LaunchedEffect(items,pagerState.settledPage){
+    LaunchedEffect(items,pagerState.settledPage,stripPixels){
         val position=pagerState.settledPage
         val metered=UpgradePolicy.metered(context)
         suspend fun urls(idle:Boolean)=ViewerLoadPlan.create(items,position,idle,metered).map { load->
             load to MediaAssetRef(if(load.preview) repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false),load.id,load.assetVersion,if(load.preview) MediaRep.preview else MediaRep.thumbnail,CacheSubject.media)
         }
         val plan=urls(false)
-        MediaLoadSession.begin(urls(true).map{it.second.loadKey(repository.cacheNamespace())}.toSet())
+        val namespace = repository.cacheNamespace()
+        val strip = ViewerLoadPlan.strip(items, position).map { entry ->
+            MediaAssetRef(repository.thumbnailUrl(entry.id, true), entry.id, entry.assetVersion, MediaRep.tiny, CacheSubject.media)
+        }
+        MediaLoadSession.begin((urls(true).map { it.second } + strip).map { it.loadKey(namespace) }.toSet())
         kotlinx.coroutines.coroutineScope {
             val focus=plan.filter{it.first.priority==0}.map{(entry,url)->launch {
                 try{MediaPrefetcher.load(context,repository,url,entry.priority,0)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
@@ -340,6 +347,13 @@ fun ViewerScreen(
                 entry.priority == 3 || (entry.priority == 1 && items[position].mediaType != "image")
             }.forEach { (entry, url) -> launch { prefetch(entry, url) } }
             focus.forEach{it.join()}
+            strip.filter { MediaPrefetcher.thumbnailInMemory(it, namespace) == null }.forEach { ref ->
+                launch {
+                    try { MediaPrefetcher.load(context, repository, ref, 2, stripPixels) }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* A visible cell can retry a cold thumbnail. */ }
+                }
+            }
             plan.filter{it.first.priority==4}.forEach{(entry,url)->launch{prefetch(entry,url)}}
             delay(1000)
             urls(true).filter{it !in plan}.forEach{(entry,url)->launch{prefetch(entry,url)}}
@@ -524,6 +538,7 @@ fun ViewerScreen(
                         ) {
                             Box(Modifier.fillMaxWidth()) {
                                 ViewerBottomControls(
+                                    listState = filmstripState,
                                     media = items,
                                     currentIndex = index,
                                     repository = repository,

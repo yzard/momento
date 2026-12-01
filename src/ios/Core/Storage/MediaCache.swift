@@ -2,14 +2,17 @@ import Foundation
 import UIKit
 
 // NSCache synchronizes its reads and writes. Each login owns one instance.
-private final class DecodedPreviews: @unchecked Sendable {
+private final class DecodedImages: @unchecked Sendable {
     private let images = NSCache<NSString, UIImage>()
-    private let budget = 32 * 1024 * 1024
-    init() { images.totalCostLimit = budget }
+    private let budget: Int
+    init(budget: Int) {
+        self.budget = budget
+        images.totalCostLimit = budget
+    }
     func get(_ key: String) -> UIImage? { images.object(forKey: key as NSString) }
-    func decode(_ data: Data, key: String) -> UIImage? {
+    func decode(_ data: Data, key: String, fitting size: CGSize? = nil) -> UIImage? {
         guard let original = UIImage(data: data) else { return nil }
-        let image = original.preparingForDisplay() ?? original
+        let image = size.flatMap { original.preparingThumbnail(of: $0) } ?? original.preparingForDisplay() ?? original
         if let bitmap = image.cgImage {
             let cost = bitmap.bytesPerRow * bitmap.height
             if cost <= budget { images.setObject(image, forKey: key as NSString, cost: cost) }
@@ -106,7 +109,35 @@ actor MediaCache {
     private var index: [String: CacheEntry] = [:]
     private let recency = NSMutableOrderedSet()
     private let memo = NSCache<NSString, NSData>()
-    private let decoded = DecodedPreviews()
+    private let decoded = DecodedImages(budget: 32 * 1024 * 1024)
+    private let tinies = DecodedImages(budget: 8 * 1024 * 1024)
+
+    nonisolated func tinyInMemory(_ ref: MediaAssetRef) -> UIImage? {
+        tinies.get(ref.loadKey(.tiny))
+    }
+
+    func tinyImage(_ ref: MediaAssetRef, api: APIClient, priority: Int, displayScale: CGFloat) async throws -> UIImage {
+        guard await api.currentSession()?.namespace == login else { throw CancellationError() }
+        if let hit = tinyInMemory(ref) { return hit }
+        let generation = epoch
+        let bytes: Data
+        var size: CGSize?
+        if let tiny = cached(ref, rep: .tiny) {
+            bytes = tiny
+        } else if ref.assetVersion != nil, let normal = cached(ref, rep: .thumbnail) {
+            bytes = normal
+            let slot = ViewerChrome.thumbnail(compact: false, selected: true)
+            size = CGSize(width: slot.width * displayScale, height: slot.height * displayScale)
+        } else {
+            bytes = try await data(ref: ref, rep: .tiny, api: api, priority: priority)
+        }
+        guard generation == epoch else { throw CancellationError() }
+        if let hit = tinyInMemory(ref) { return hit }
+        guard let image = tinies.decode(bytes, key: ref.loadKey(.tiny), fitting: size) else {
+            throw ClientError.message("This image could not be decoded.")
+        }
+        return image
+    }
     private(set) var epoch = UUID()
 
     nonisolated func previewInMemory(_ ref: MediaAssetRef) -> UIImage? {
@@ -394,6 +425,7 @@ actor MediaCache {
 
     func clear() throws {
         epoch = UUID()
+        tinies.clear()
         decoded.clear()
         memo.removeAllObjects()
         for key in Array(index.keys) { try evict(unitKey:key) }

@@ -72,7 +72,7 @@ class ViewerChromeInstrumentedTest {
         rule.setContent {
             CompositionLocalProvider(LocalMediaOrigin provides "http://127.0.0.1:1") {
                 Box(Modifier.background(Color.Black)) {
-                    ViewerFilmstrip(media, 1, repository, {}, {}, Modifier.width(200.dp).testTag("strip"))
+                    ViewerFilmstrip(androidx.compose.foundation.lazy.rememberLazyListState(1), media, 1, repository, {}, {}, Modifier.width(200.dp).testTag("strip"))
                 }
             }
         }

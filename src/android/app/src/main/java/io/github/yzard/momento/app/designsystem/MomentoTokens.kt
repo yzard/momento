@@ -43,6 +43,9 @@ val momentoFloatingGlassColors = FloatingGlassColors(
     highlight = Color.White.copy(alpha = 0.16f),
 )
 val momentoFloatingEdgeInset = 16.dp
+val momentoFloatingGroupPadding = 4.dp
+val momentoFloatingSegmentPadding = 0.dp
+val momentoFloatingBottomSideClearance get() = momentoFloatingEdgeInset + MomentoFloatingSize.LARGE.height + momentoFloatingControlGap
 val momentoFloatingInset = 8.dp
 val momentoFloatingControlGap = 8.dp
 val momentoViewerEdgeInset = 24.dp

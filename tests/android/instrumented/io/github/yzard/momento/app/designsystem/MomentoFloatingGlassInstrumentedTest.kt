@@ -21,6 +21,18 @@ import org.junit.Rule
 import org.junit.Test
 
 class MomentoFloatingGlassInstrumentedTest {
+    @Test fun actionGroupKeepsItsPadding() {
+        rule.setContent {
+            MomentoTheme(ThemePreference.LIGHT) {
+                MomentoFloatingGroup(MomentoFloatingSize.LARGE, Modifier.testTag("action-group")) {
+                    Box(Modifier.size(MomentoFloatingSize.LARGE.height))
+                }
+            }
+        }
+        val expected = with(rule.density) { 52.dp.roundToPx() + 2 * 4.dp.roundToPx() }
+        assertEquals(expected.toFloat(), rule.onNodeWithTag("action-group").fetchSemanticsNode().boundsInRoot.width, 0.01f)
+    }
+
     @get:Rule val rule = createComposeRule()
 
     @Test fun circularButtonsHaveWhiteIconsAndNoOutlineOrShadowInEitherTheme() {

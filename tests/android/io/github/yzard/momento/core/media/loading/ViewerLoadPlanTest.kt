@@ -5,6 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ViewerLoadPlanTest {
+    @Test fun tinyWindowClampsAtBothEnds() {
+        val items = (0L..39L).map { Media(it, "item", "item", "image", createdAt = "", assetVersion = "v$it") }
+        for (focus in listOf(0, 17, 39)) {
+            assertEquals(items.filter { kotlin.math.abs(it.id - focus) <= 12 }.map { StripLoad(it.id, it.assetVersion) },
+                ViewerLoadPlan.strip(items, focus))
+        }
+    }
+
     @Test fun forwardFirstWithVideoAndMeteredConnections() {
         val items = (1L..5L).map { Media(it, "item", "item", if (it == 4L) "video" else "image", createdAt = "") }
         val ready = ViewerLoadPlan.create(items, 2, true, false)

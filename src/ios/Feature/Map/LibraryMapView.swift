@@ -43,6 +43,12 @@ struct LibraryMapView: View {
         if (-180...180).contains(value) { return value }
         return (value + 540).truncatingRemainder(dividingBy:360) - 180
     }
+    private var locateButton: some View {
+        Button("Locate me", systemImage: "location") { moved = false; locate += 1 }
+            .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
+            .accessibilityIdentifier("mapLocate")
+    }
+
     var body: some View {
         Map(position: $camera) {
             if let fix {
@@ -61,13 +67,12 @@ struct LibraryMapView: View {
             }
         }
         .mapControls { MapCompass(); MapScaleView() }
-        .overlay(alignment:.bottomLeading){
-            VStack(alignment: .leading, spacing: FloatingGlass.controlGap) {
-                if provider.deniedHint { Text("Location access is turned off.").floatingGlassStatus() }
-                Button("Locate me", systemImage: "location") { moved = false; locate += 1 }
-                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
-            }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8)
+        .overlay(alignment: .bottomTrailing) {
+            if provider.deniedHint {
+                Text("Location access is turned off.").floatingGlassStatus().padding(.trailing, FloatingGlass.edgeInset)
+            }
         }
+        .preference(key: ShellTrailingKey.self, value: active ? [.map: .control(AnyView(locateButton))] : [:])
         .onChange(of:camera.positionedByUser){_,user in if user{moved=true}}
         .task(id:"\(active)-\(locate)"){
             guard active else {moved=false;return}

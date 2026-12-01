@@ -182,6 +182,73 @@ describe('Lightbox', () => {
     }
   })
 
+  it('keeps strip nodes and their pinned URLs through three forward pages and a return', async () => {
+    const ids = Array.from({ length: 9 }, (_, i) => i + 9400)
+    const versions = ids.map(() => 'warm')
+    const { loadMediaAsset } =
+      await import('../../../../src/frontend/lib/mediaLoading/cache/loadMediaAsset')
+    activateNamespace(1, true)
+    vi.stubGlobal('Blob', NodeBlob)
+    for (const mediaId of ids) {
+      const hit = await loadMediaAsset({
+        ref: { mediaId, assetVersion: 'warm' },
+        rep: 'tiny',
+        url: '/thumbnail/' + mediaId + '/tiny',
+        priority: 3,
+        signal: new AbortController().signal,
+      })
+      hit.release()
+    }
+    vi.mocked(fetch).mockClear()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+    mocks.getBatch.mockImplementation(async (batch: number[]) =>
+      batch.map((id) => ({ ...photo(id), assetVersion: 'warm' }))
+    )
+    const page = (index: number) => (
+      <MemoryRouter>
+        <Lightbox
+          currentIndex={index}
+          mediaIds={ids}
+          versions={versions}
+          manageHistory={false}
+          onClose={vi.fn()}
+          onIndexChange={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+    const view = render(page(2))
+    const region = screen.getByRole('region', { name: 'Media thumbnails' })
+    const images = [...region.querySelectorAll('img')]
+    expect(images).toHaveLength(ids.length)
+    const urls = images.map((image) => image.getAttribute('src'))
+    expect(urls.every((url) => url?.startsWith('blob:'))).toBe(true)
+    const changes: MutationRecord[] = []
+    const observer = new MutationObserver((records) => changes.push(...records))
+    observer.observe(region, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['src'],
+    })
+    try {
+      for (const index of [3, 4, 5, 4]) {
+        view.rerender(page(index))
+        await screen.findByRole('img', { name: ids[index] + '.jpg' })
+        expect([...region.querySelectorAll('img')]).toEqual(images)
+        expect(images.map((image) => image.getAttribute('src'))).toEqual(urls)
+      }
+      expect(changes).toHaveLength(0)
+      expect(
+        vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/tiny'))
+      ).toHaveLength(0)
+    } finally {
+      observer.disconnect()
+      view.unmount()
+      scheduler.reset()
+      vi.restoreAllMocks()
+    }
+  })
+
   it('loads only the visible item in a large group and preserves the global position', async () => {
     mocks.getBatch.mockImplementation(async (ids: number[]) => ids.map(photo))
     const ids = Array.from({ length: 1500 }, (_, i) => i + 1)

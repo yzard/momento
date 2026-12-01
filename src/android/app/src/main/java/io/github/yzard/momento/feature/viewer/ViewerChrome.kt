@@ -44,7 +44,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -146,6 +149,7 @@ private fun ViewerTitlePill(title: String, subtitle: String, onClick: () -> Unit
 
 @Composable
 internal fun ViewerBottomControls(
+    listState: LazyListState,
     media: List<Media>,
     currentIndex: Int,
     repository: MomentoRepository,
@@ -176,6 +180,7 @@ internal fun ViewerBottomControls(
             Spacer(Modifier.height(12.dp))
         }
         ViewerFilmstrip(
+            listState = listState,
             media = media,
             currentIndex = currentIndex,
             repository = repository,
@@ -211,8 +216,12 @@ internal fun ViewerActionGroup(albums: () -> Unit, information: () -> Unit, modi
 internal fun viewerThumbnailWidth(compact: Boolean, selected: Boolean): Dp =
     if (compact) { if (selected) 30.dp else 20.dp } else { if (selected) 44.dp else 30.dp }
 
+internal fun filmstripScrollDelta(firstIndex: Int, firstOffsetPx: Int, target: Int, stridePx: Float) =
+    (target - firstIndex) * stridePx - firstOffsetPx
+
 @Composable
 internal fun ViewerFilmstrip(
+    listState: LazyListState,
     media: List<Media>,
     currentIndex: Int,
     repository: MomentoRepository,
@@ -220,18 +229,24 @@ internal fun ViewerFilmstrip(
     interactionChanged: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
-    val listState = rememberLazyListState()
+    var userScrolling by remember(listState) { mutableStateOf(false) }
+    val latestInteraction by rememberUpdatedState(interactionChanged)
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     val latestNavigate by rememberUpdatedState(navigate)
-    LaunchedEffect(currentIndex) {
-        if (!listState.isScrollInProgress) listState.animateScrollToItem(currentIndex)
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) {
+                userScrolling = true
+                latestInteraction(true)
+            }
+        }
     }
     LaunchedEffect(listState) {
-        androidx.compose.runtime.snapshotFlow { listState.isScrollInProgress }
-            .distinctUntilChanged()
-            .collect { scrolling ->
-                interactionChanged(scrolling)
-                if (scrolling) return@collect
+        androidx.compose.runtime.snapshotFlow { userScrolling && !listState.isScrollInProgress }
+            .collect { settled ->
+                if (!settled) return@collect
+                userScrolling = false
+                latestInteraction(false)
                 val layout = listState.layoutInfo
                 val centeredIndex = centeredFilmstripIndex(
                     viewportStartOffset = layout.viewportStartOffset,
@@ -247,6 +262,16 @@ internal fun ViewerFilmstrip(
     val compact = LocalConfiguration.current.screenWidthDp < 600
     val thumbnailSize = viewerThumbnailWidth(compact, true)
     BoxWithConstraints(modifier.height(thumbnailSize)) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val stride = with(density) { (viewerThumbnailWidth(compact, false).roundToPx() + 2.dp.roundToPx()).toFloat() }
+        val viewport = constraints.maxWidth
+        LaunchedEffect(currentIndex, viewport, stride) {
+            if (!userScrolling) {
+                val delta = filmstripScrollDelta(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, currentIndex, stride)
+                if (kotlin.math.abs(delta) > viewport) listState.scrollToItem(currentIndex)
+                else if (delta != 0f) listState.animateScrollBy(delta, momentoQuickTween())
+            }
+        }
         val centeredPadding = ((maxWidth - thumbnailSize) / 2).coerceAtLeast(0.dp)
         val edgeVisibility = filmstripEdgeVisibility(
             canScrollBackward = listState.canScrollBackward,
@@ -258,7 +283,7 @@ internal fun ViewerFilmstrip(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxSize().testTag("viewer-filmstrip")
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                 .drawWithContent {
                     drawContent()
@@ -287,7 +312,7 @@ internal fun ViewerFilmstrip(
                     trashed = false,
                     tiny = true,
                     modifier = Modifier
-                        .width(width).height(thumbnailSize)
+                        .width(width).height(thumbnailSize).testTag("viewer-filmstrip-item-${item.id}")
                         .clip(RoundedCornerShape(if (compact) 3.dp else 4.dp))
                         .selectable(selected = index == currentIndex, role = Role.Button) { navigate(index) },
                 )

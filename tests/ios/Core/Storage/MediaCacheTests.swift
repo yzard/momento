@@ -56,6 +56,26 @@ struct CacheFixture {
 }
 
 final class MediaCacheTests: XCTestCase {
+    func testTinyUsesLocalNormalThumbnailAndIsolatesItsDecodedPixels() async throws {
+        let fixture = try CacheFixture()
+        let other = try CacheFixture()
+        defer { fixture.cleanup(); other.cleanup() }
+        let normal = MediaAssetRef(41, "v1", .thumbnail)
+        let tiny = MediaAssetRef(41, "v1", .tiny)
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        let response = try XCTUnwrap(HTTPURLResponse(url: fixture.session.origin, statusCode: 200, httpVersion: nil, headerFields: nil))
+        _ = try await fixture.cache.receive(normal, rep: .thumbnail, generation: fixture.cache.epoch) { (png, response) }
+        let image = try await fixture.cache.tinyImage(tiny, api: fixture.api, priority: 2, displayScale: 3)
+        XCTAssertTrue(image === fixture.cache.tinyInMemory(tiny))
+        XCTAssertNil(other.cache.tinyInMemory(tiny))
+        XCTAssertNil(fixture.cache.tinyInMemory(MediaAssetRef(41, "v2", .tiny)))
+        let persisted = await fixture.cache.cached(tiny, rep: .tiny)
+        XCTAssertNil(persisted)
+        XCTAssertTrue(fixture.requests.isEmpty)
+        try await fixture.cache.clear()
+        XCTAssertNil(fixture.cache.tinyInMemory(tiny))
+    }
+
     func testReceivedPreviewCommitsBeforeCancelledDeliveryAndReopensLocally() async throws {
         let f = try CacheFixture()
         defer { f.cleanup() }

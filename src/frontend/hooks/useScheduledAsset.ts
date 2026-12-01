@@ -1,67 +1,95 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scheduler, type Priority } from '../lib/mediaLoading/loadScheduler'
-import { loadMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
+import { peekMediaAsset, resolveMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
 import type { Rep, AssetRef } from '../lib/mediaLoading/cache/unitKey'
 import type { Asset } from '../lib/mediaLoading/objectUrlCache'
 
-// Marker and strip parents already restrict children to the visible window.
+import { currentNamespace } from '../lib/mediaLoading/cache/namespace'
+
 export function useScheduledAsset(
   path: string | null,
   priority: Priority,
   ref: AssetRef | null,
   rep: Rep,
   retry = 0,
-  onError?: () => void
+  onError?: () => void,
+  allowLoad = true
 ) {
   const face = ref != null && 'faceId' in ref
   const id = face ? ref.faceId : ref?.mediaId
-  const version = face ? ref.cropVersion : ref?.assetVersion
-  const generation = useSyncExternalStore(scheduler.subscribe, scheduler.snapshot)
-  const [loaded, setLoaded] = useState<{
-    path: string
-    url: string
-    version?: string | null
-    retry: number
-    generation: number
-  } | null>(null)
-  useEffect(() => {
-    if (!path) {
-      setLoaded(null)
-      return
-    }
+  const version = (face ? ref.cropVersion : ref?.assetVersion) ?? null
+  const namespace = currentNamespace()
+  const identity = useMemo(
+    () => ({
+      namespace,
+      retry,
+      request: path && {
+        ref:
+          id == null
+            ? null
+            : face && version != null
+              ? { faceId: id, cropVersion: version }
+              : { mediaId: id, assetVersion: version },
+        url: path,
+        rep,
+        priority,
+      },
+    }),
+    [namespace, retry, path, id, face, version, rep, priority]
+  )
+  const [attempt, retryCancelled] = useState(0)
+  const [loaded, setLoaded] = useState<{ identity: typeof identity; url: string } | null>(null)
+  const held = useRef<Asset | null>(null)
+  const errorHandler = useRef(onError)
+  errorHandler.current = onError
+  useLayoutEffect(
+    () => () => {
+      held.current?.release()
+      held.current = null
+    },
+    [identity]
+  )
+
+  useLayoutEffect(() => {
+    if (!identity.request || held.current || !allowLoad) return
     const controller = new AbortController()
-    let held: Asset | undefined
-    void loadMediaAsset({
-      ref:
-        id == null
-          ? null
-          : face && version != null
-            ? { faceId: id, cropVersion: version }
-            : { mediaId: id, assetVersion: version },
-      url: path,
-      rep,
-      priority,
-      signal: controller.signal,
-    })
-      .then((asset) => {
-        if (controller.signal.aborted) return asset.release()
-        held = asset
-        setLoaded({ path, url: asset.url, version, retry, generation })
-      })
-      .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') return
-        if (!controller.signal.aborted) onError?.()
-      })
-    return () => {
-      controller.abort()
-      held?.release()
+    const started = scheduler.snapshot()
+    let cancelled = false
+    const retryIfObsolete = () => {
+      if (cancelled && started !== scheduler.snapshot()) {
+        cancelled = false
+        retryCancelled((value) => value + 1)
+      }
     }
-  }, [path, priority, generation, id, version, face, rep, retry, onError])
-  return loaded &&
-    loaded.path === path &&
-    loaded.version === version &&
-    loaded.retry === retry &&
-    loaded.generation === generation
+    const unsubscribe = scheduler.subscribe(retryIfObsolete)
+    const accept = (asset: Asset) => {
+      if (controller.signal.aborted) return asset.release()
+      held.current = asset
+      setLoaded({ identity, url: asset.url })
+    }
+    const reject = (error: unknown) => {
+      if (controller.signal.aborted) return
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        cancelled = true
+        retryIfObsolete()
+      } else errorHandler.current?.()
+    }
+    try {
+      const result = resolveMediaAsset({ ...identity.request, signal: controller.signal }, () => {})
+      if (result instanceof Promise) void result.then(accept, reject)
+      else accept(result)
+    } catch (error) {
+      reject(error)
+    }
+    return () => {
+      unsubscribe()
+      controller.abort()
+    }
+  }, [identity, allowLoad, attempt])
+
+  return loaded?.identity === identity
     ? loaded.url
-    : undefined
+    : identity.request
+      ? peekMediaAsset(identity.request)
+      : undefined
 }

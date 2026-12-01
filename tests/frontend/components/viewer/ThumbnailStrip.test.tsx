@@ -116,4 +116,72 @@ describe('ThumbnailStrip', () => {
     )
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
+
+  it('centers before paint and preserves the old virtual window during a short glide', () => {
+    width = 240
+    const ids = Array.from({ length: 250 }, (_, i) => 1000 + i)
+    const draw = (index: number) => (
+      <ThumbnailStrip
+        mediaIds={ids}
+        currentIndex={index}
+        currentVersion={null}
+        onIndexChange={vi.fn()}
+      />
+    )
+    const view = render(draw(100))
+    const strip = screen.getByRole('region', { name: 'Media thumbnails' })
+    const target = (index: number) => index * 22 - (width - 30) / 2
+    expect(strip.scrollLeft).toBe(target(100))
+    const oldFirst = strip.querySelector('button')
+    view.rerender(draw(109))
+    expect(strip.scrollLeft).toBe(target(109))
+    expect(strip.contains(oldFirst)).toBe(true)
+    expect((strip.firstChild as HTMLElement).style.transition).toContain('var(--motion-quick)')
+    fireEvent.transitionEnd(strip.firstChild as Element)
+    expect(strip.contains(oldFirst)).toBe(false)
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    view.rerender(draw(110))
+    expect((strip.firstChild as HTMLElement).style.transition).toBe('none')
+  })
+
+  it('keeps a painted neighbor mounted while the selected version is pending', async () => {
+    const { scheduler } = await import('../../../../src/frontend/lib/mediaLoading/loadScheduler')
+    const props = {
+      mediaIds: [65001, 65002, 65003],
+      onIndexChange: vi.fn(),
+      currentVersion: undefined,
+    }
+    const renderStrip = (index: number) => <ThumbnailStrip {...props} currentIndex={index} />
+    const view = render(renderStrip(0))
+    try {
+      const cell = screen.getByRole('button', { name: 'View media 2' })
+      const image = cell.querySelector('img')!
+      await waitFor(() => expect(image.getAttribute('src')).toMatch(/^blob:/))
+      const ready = image.src
+      const changes: MutationRecord[] = []
+      const observer = new MutationObserver((records) => changes.push(...records))
+      observer.observe(cell, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['src'],
+      })
+      try {
+        scheduler.beginGeneration()
+        view.rerender(renderStrip(1))
+        await waitFor(() => expect(cell.getAttribute('aria-current')).toBe('true'))
+        expect(cell.querySelector('img')).toBe(image)
+        expect(image.src).toBe(ready)
+        expect(changes).toHaveLength(0)
+      } finally {
+        observer.disconnect()
+      }
+    } finally {
+      view.unmount()
+    }
+  })
 })

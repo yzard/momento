@@ -7,6 +7,7 @@ enum FloatingGlass {
         switch size { case .regular: 44; case .large: 48; case .compact: 36 }
     }
     static func hitSize(_ size: FloatingGlassSize) -> CGFloat { max(44, height(size)) }
+    static let segmentPadding: CGFloat = 0
     static let groupPadding: CGFloat = 4
     static let textPadding: CGFloat = 16
     static let fieldPadding: CGFloat = 18
@@ -26,7 +27,13 @@ extension View {
     }
 
     func floatingGlassGroup(size: FloatingGlassSize) -> some View {
-        self.padding(.horizontal, FloatingGlass.groupPadding)
+        floatingGroup(size: size, padding: FloatingGlass.groupPadding)
+    }
+    func floatingGlassSegmentedGroup(size: FloatingGlassSize) -> some View {
+        floatingGroup(size: size, padding: FloatingGlass.segmentPadding)
+    }
+    fileprivate func floatingGroup(size: FloatingGlassSize, padding: CGFloat) -> some View {
+        self.padding(.horizontal, padding)
             .font(.subheadline.weight(.semibold)).buttonStyle(FloatingGroupSlotStyle(size: size))
             .floatingMaterial(size: size, interactive: true)
     }

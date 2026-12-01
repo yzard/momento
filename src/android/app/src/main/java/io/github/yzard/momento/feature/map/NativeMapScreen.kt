@@ -1,5 +1,15 @@
 package io.github.yzard.momento.feature.map
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.SideEffect
+import io.github.yzard.momento.app.designsystem.momentoFloatingBottomSideClearance
+import io.github.yzard.momento.app.designsystem.momentoFloatingInset
+import io.github.yzard.momento.app.designsystem.MomentoFloatingSize
+import io.github.yzard.momento.app.designsystem.MomentoFloatingBottomCorner
 import io.github.yzard.momento.app.designsystem.momentoFloatingEdgeInset
 import io.github.yzard.momento.core.cache.CacheSubject
 import io.github.yzard.momento.core.cache.MediaAssetRef
@@ -188,7 +198,13 @@ private data class RenderedMapCluster(
     val librarySequence: Int?,
 )
 
+internal fun mapAttributionOffsetPx(density: Float, safeRightPx: Int, safeBottomPx: Int) = IntOffset(
+    safeRightPx + (momentoFloatingBottomSideClearance.value * density).roundToInt(),
+    safeBottomPx + ((momentoFloatingInset + MomentoFloatingSize.LARGE.height / 2 - 4.dp).value * density).roundToInt(),
+)
+
 private data class OwnedMapView(
+    val attribution: CopyrightOverlay,
     val view: MapView,
     val listener: MapListener,
 )
@@ -221,6 +237,7 @@ fun NativeMapScreen(
     val moved=remember { mutableStateOf(false) }
     val ownedMapView = remember(context) {
         val savedPosition = loadMapPosition(context) ?: DEFAULT_MAP_POSITION
+        val attribution = CopyrightOverlay(context).apply { setAlignRight(true); setAlignBottom(true) }
         val view = MapView(context).apply {
             setOnTouchListener { _,event -> if(event.actionMasked==android.view.MotionEvent.ACTION_MOVE)moved.value=true;false }
             setTileSource(TileSourceFactory.MAPNIK)
@@ -236,12 +253,7 @@ fun NativeMapScreen(
             maxZoomLevel = MAXIMUM_MAP_ZOOM.toDouble()
             controller.setZoom(savedPosition.zoom.toDouble())
             controller.setCenter(GeoPoint(savedPosition.latitude, savedPosition.longitude))
-            overlays.add(
-                CopyrightOverlay(context).apply {
-                    setAlignRight(true)
-                    setOffset(8, 12)
-                },
-            )
+            overlays.add(attribution)
         }
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent): Boolean {
@@ -256,9 +268,16 @@ fun NativeMapScreen(
         }
         view.addMapListener(listener)
         view.doOnLayout { view.viewport()?.let(::requestViewport) }
-        OwnedMapView(view, listener)
+        OwnedMapView(attribution, view, listener)
     }
     val mapView = ownedMapView.view
+    val density = LocalDensity.current
+    val safe = WindowInsets.safeDrawing
+    val offset = mapAttributionOffsetPx(density.density, safe.getRight(density, LayoutDirection.Ltr), safe.getBottom(density))
+    SideEffect {
+        ownedMapView.attribution.setOffset(offset.x, offset.y)
+        mapView.invalidate()
+    }
     val renderedClusters = remember(mapView) { mutableMapOf<Long, RenderedMapCluster>() }
 
     LaunchedEffect(mapView) {
@@ -442,14 +461,8 @@ fun NativeMapScreen(
         )
 
         CompositionLocalProvider(LocalMomentoBackdrop provides mapBackdrop) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = momentoFloatingEdgeInset, bottom = contentPadding.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CurrentLocation(mapView,moved)
-
+            MomentoFloatingBottomCorner(Alignment.BottomEnd, Modifier) {
+                CurrentLocation(mapView, moved)
             }
         }
 

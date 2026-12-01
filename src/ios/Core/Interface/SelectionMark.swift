@@ -11,14 +11,6 @@ struct SelectionMark: View {
     }
 }
 
-struct SelectionActionsKey: PreferenceKey {
-    static var defaultValue: [Destination: AnyView] { [:] }
-    static func reduce(value: inout [Destination: AnyView], nextValue: () -> [Destination: AnyView]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
-    }
-}
-
-
 struct TrailingSelectionActions<Content: View>: View {
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }

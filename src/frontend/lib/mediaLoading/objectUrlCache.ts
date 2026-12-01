@@ -8,6 +8,9 @@ export class ObjectUrlCache {
   private entries = new Map<string, { url: string; size: number; refs: number; retired: boolean }>()
   private bytes = 0
   constructor(private readonly budget: number) {}
+  peek(key: string): string | undefined {
+    return this.entries.get(key)?.url
+  }
   acquire(key: string): Asset | null {
     const entry = this.entries.get(key)
     if (!entry) return null

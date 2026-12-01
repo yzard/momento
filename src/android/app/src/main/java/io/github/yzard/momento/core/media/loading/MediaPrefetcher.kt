@@ -1,5 +1,6 @@
 package io.github.yzard.momento.core.media.loading
 
+import io.github.yzard.momento.core.cache.MediaRep
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.core.cache.MediaCacheStore
 import android.content.Context
@@ -133,10 +134,16 @@ internal class MediaLoadQueue<T>(
 object MediaPrefetcher {
     private val decoded = lazy { LruCache<String, Bitmap>(24) }
     private val neighbors by decoded
+    private fun bitmapCache(bytes: Int) = object : LruCache<String, Bitmap>(bytes) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+    private val decodedTinies = lazy { bitmapCache(8 * 1024 * 1024) }
+    private val tinies by decodedTinies
+    fun thumbnailInMemory(ref: MediaAssetRef, namespace: String?): Bitmap? =
+        (if (ref.rep == MediaRep.tiny) tinies else neighbors).get(ref.loadKey(namespace))
+
     private val decodedPreviews = lazy {
-        object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
-            override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
-        }
+        bitmapCache(32 * 1024 * 1024)
     }
     private val previews by decodedPreviews
     private var epoch = 0L
@@ -155,6 +162,7 @@ object MediaPrefetcher {
         epoch++
         allowance.reset()
         if (decoded.isInitialized()) neighbors.evictAll()
+        if (decodedTinies.isInitialized()) tinies.evictAll()
         if (decodedPreviews.isInitialized()) previews.evictAll()
     }
     fun cancelExcept(keep: Set<String>) { if (pending.isInitialized()) queue.cancelExcept(keep) }
@@ -182,7 +190,7 @@ object MediaPrefetcher {
         val unitKey = ref.unitKey(namespace)
         val generation = epoch
         val fullPreview = priority == 0 || priority == 4
-        val memory = if (fullPreview) previews.get(key) else neighbors.get(key)
+        val memory = if (fullPreview) previews.get(key) else thumbnailInMemory(ref, namespace)
         if (memory != null && priority != 5) {
             touch(context, ref, namespace)
             return@withContext memory
@@ -201,7 +209,11 @@ object MediaPrefetcher {
         }
         suspend fun local(): Bitmap? {
             val snapshot = unitKey?.let { withContext(Dispatchers.IO) {
-                try { MediaCacheStore.get(context).disk.readUnit(it,ref.rep,System.currentTimeMillis()) }
+                try {
+                    val disk = MediaCacheStore.get(context).disk
+                    val now = System.currentTimeMillis()
+                    disk.readUnit(it, ref.rep, now) ?: if (ref.rep == MediaRep.tiny) disk.readUnit(it, MediaRep.thumbnail, now) else null
+                }
                 catch (_: IOException) { null }
             } }
             return snapshot?.use {
@@ -209,8 +221,20 @@ object MediaPrefetcher {
                 val bitmap = decode(it.file,priority)
                 if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
                 if (fullPreview) previews.put(key, bitmap)
+                else if (ref.rep == MediaRep.tiny) tinies.put(key, bitmap)
                 else if (priority == 1 || priority == 3) neighbors.put(key,bitmap)
                 bitmap
+            }
+        }
+        if (ref.rep == MediaRep.tiny && unitKey != null) {
+            val normal = neighbors.get(ref.copy(rep = MediaRep.thumbnail).loadKey(namespace))
+            if (normal != null) {
+                val localTiny = local()
+                if (localTiny != null) return@withContext localTiny
+                val bitmap = decode(normal, priority)
+                if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
+                tinies.put(key, bitmap)
+                return@withContext bitmap
             }
         }
         if (localOnly) return@withContext local().also { if (it == null) onMiss() }
@@ -219,6 +243,7 @@ object MediaPrefetcher {
             decode(ref.url,actualPriority).also {
                 if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
                 if (actualPriority == 0 || actualPriority == 4) previews.put(key, it)
+                else if (ref.rep == MediaRep.tiny) tinies.put(key, it)
                 else if (unitKey == null) neighbors.put(key,it)
             }
         }

@@ -82,15 +82,18 @@ struct MainShell: View {
                                 .safeAreaInset(edge: .bottom, spacing: 0) {
                                     if !destination.timeline { Color.clear.frame(height: 68) }
                                 }
-                                .overlayPreferenceValue(SelectionActionsKey.self) { actions in
+                                .overlayPreferenceValue(ShellTrailingKey.self) { trailing in
                                     if selected == destination && !navigationOpen && !destination.timeline {
                                         GlassEffectContainer(spacing: 8) {
                                             HStack(spacing: 8) {
                                                 Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
                                                     .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
-                                                if let content = actions[destination] {
-                                                    TrailingSelectionActions { content }
-                                                } else { Spacer() }
+                                                    .accessibilityIdentifier("shellLibrary")
+                                                switch trailing[destination] {
+                                                case .selectionActions(let content): TrailingSelectionActions { content }
+                                                case .control(let content): Spacer(); content
+                                                case nil: Spacer()
+                                                }
                                             }
                                         }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .bottom)
                                     }

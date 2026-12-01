@@ -1,5 +1,5 @@
 import { useScheduledAsset } from '../../hooks/useScheduledAsset'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mediaApi } from '../../api/media'
 import { cn } from '../../lib/utils'
 
@@ -15,12 +15,23 @@ interface ThumbnailStripProps {
   className?: string
 }
 
-function StripImage({ id, version }: { id: number; version?: string | null }) {
+function StripImage({
+  id,
+  version,
+  allowLoad,
+}: {
+  id: number
+  version?: string | null
+  allowLoad: boolean
+}) {
   const url = useScheduledAsset(
     mediaApi.getThumbnailURL(id, 'tiny'),
     3,
     { mediaId: id, assetVersion: version },
-    'tiny'
+    'tiny',
+    0,
+    undefined,
+    allowLoad
   )
   return (
     <img
@@ -42,14 +53,17 @@ export function ThumbnailStrip({
   className,
 }: ThumbnailStripProps) {
   const viewport = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const previousIndex = useRef(currentIndex)
+  const [glideFrom, setGlideFrom] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
-  const [left, setLeft] = useState(0)
   const [regular, setRegular] = useState(
     () => window.matchMedia?.('(min-width: 768px)').matches ?? false
   )
   const thumb = regular ? 30 : 20
   const height = regular ? 44 : 30
   const stride = thumb + GAP
+  const [left, setLeft] = useState(() => currentIndex * stride)
   const extra = height - thumb
   const total = Math.max(0, mediaIds.length * stride + extra - GAP)
   useEffect(() => {
@@ -59,7 +73,7 @@ export function ThumbnailStrip({
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = viewport.current
     if (!element) return
     const measure = () => setWidth(element.clientWidth)
@@ -68,18 +82,57 @@ export function ThumbnailStrip({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = viewport.current
     if (!element) return
     const target = Math.max(
       0,
       Math.min(currentIndex * stride - (width - height) / 2, total - width)
     )
+    const inner = content.current
+    if (!inner || !width) return
+    const matrix = getComputedStyle(inner).transform
+    const translation =
+      matrix && matrix !== 'none' && typeof DOMMatrixReadOnly !== 'undefined'
+        ? new DOMMatrixReadOnly(matrix).m41
+        : 0
+    const previous = element.scrollLeft - translation
+    const delta = target - previous
+    const glide =
+      previousIndex.current !== currentIndex &&
+      delta !== 0 &&
+      Math.abs(delta) <= width &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    previousIndex.current = currentIndex
+    inner.style.transition = 'none'
+    inner.style.transform = glide ? 'translateX(' + delta + 'px)' : 'none'
     element.scrollLeft = target
+    if (glide) {
+      void inner.offsetWidth
+      inner.style.transition = 'transform var(--motion-quick) var(--ease-standard)'
+      inner.style.transform = 'none'
+    }
+    setGlideFrom(glide ? previous : null)
     setLeft(target)
   }, [currentIndex, width, stride, height, total])
-  const start = Math.max(0, Math.floor((left - extra) / stride) - OVERSCAN)
-  const end = Math.min(mediaIds.length, Math.ceil((left + width) / stride) + OVERSCAN)
+  const stopGlide = () => {
+    if (content.current && glideFrom !== null) {
+      const matrix = getComputedStyle(content.current).transform
+      const translation = matrix === 'none' ? 0 : new DOMMatrixReadOnly(matrix).m41
+      content.current.style.transition = 'none'
+      content.current.style.transform = 'none'
+      if (viewport.current) viewport.current.scrollLeft -= translation
+      setGlideFrom(null)
+    }
+  }
+  const start = Math.max(
+    0,
+    Math.floor((Math.min(left, glideFrom ?? left) - extra) / stride) - OVERSCAN
+  )
+  const end = Math.min(
+    mediaIds.length,
+    Math.ceil((Math.max(left, glideFrom ?? left) + width) / stride) + OVERSCAN
+  )
   return (
     <div
       ref={viewport}
@@ -92,9 +145,19 @@ export function ThumbnailStrip({
         'absolute left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] bottom-[max(16px,env(safe-area-inset-bottom))] overflow-x-auto overscroll-x-contain [scrollbar-width:none] transition-opacity duration-quick ease-standard motion-reduce:transition-none',
         className
       )}
+      onPointerDown={stopGlide}
+      onWheel={stopGlide}
+      onTouchStart={stopGlide}
       onScroll={(event) => setLeft(event.currentTarget.scrollLeft)}
     >
-      <div className="relative mx-auto" style={{ width: total, height }}>
+      <div
+        ref={content}
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget) setGlideFrom(null)
+        }}
+        className="relative mx-auto"
+        style={{ width: total, height }}
+      >
         {mediaIds.slice(start, end).map((id, offset) => {
           const index = start + offset
           return (
@@ -112,18 +175,17 @@ export function ThumbnailStrip({
                 borderRadius: regular ? 4 : 3,
               }}
             >
-              {(index !== currentIndex ||
-                currentVersion !== undefined ||
-                versions?.[index] !== undefined) && (
-                <StripImage
-                  id={id}
-                  version={
-                    index === currentIndex
-                      ? (currentVersion ?? versions?.[index])
-                      : versions?.[index]
-                  }
-                />
-              )}
+              <StripImage
+                allowLoad={
+                  index !== currentIndex ||
+                  currentVersion !== undefined ||
+                  versions?.[index] !== undefined
+                }
+                id={id}
+                version={
+                  index === currentIndex ? (currentVersion ?? versions?.[index]) : versions?.[index]
+                }
+              />
             </button>
           )
         })}

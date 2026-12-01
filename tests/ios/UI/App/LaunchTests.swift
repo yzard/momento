@@ -47,6 +47,22 @@ final class LaunchTests: XCTestCase {
         for button in [app.buttons["Library"], app.buttons["Search"], app.buttons["Day"]] {
             XCTAssertEqual(button.frame.height, 48, accuracy: 1)
         }
+        verifyPeriodEnds(app)
+        app.buttons["photo-5.jpg"].tap()
+        let strip = app.scrollViews["viewerFilmstrip"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 5))
+        for (index, id) in [6, 7, 8, 7, 8].enumerated() {
+            if index == 4 { try await Task.sleep(for: .milliseconds(4300)) }
+            if index == 3 { app.swipeRight() } else { app.swipeLeft() }
+            let cell = app.buttons["viewerThumbnail.\(id)"]
+            let settled = NSPredicate { _, _ in
+                cell.exists && cell.isSelected && cell.isHittable && abs(cell.frame.midX - strip.frame.midX) <= 1
+            }
+            await fulfillment(of: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5)
+            XCTAssertEqual(strip.buttons.matching(NSPredicate(format: "selected == true")).count, 1)
+            XCTAssertFalse(strip.images["photo"].exists)
+        }
+        app.buttons["viewerClose"].tap()
         XCTAssertEqual(app.buttons["timelineDate"].frame.height, 44, accuracy: 1)
         XCTAssertEqual(app.buttons["timelineSelection"].frame.height, 44, accuracy: 1)
         app.buttons["Select"].tap()
@@ -149,7 +165,7 @@ final class LaunchTests: XCTestCase {
         if !app.buttons["Close"].isHittable { app.tap() }
         app.buttons["Close"].tap()
         navigate(app, to: "Map")
-        XCTAssertTrue(app.buttons["Locate me"].waitForExistence(timeout:5))
+        verifyMapCorners(app)
         XCTAssertFalse(app.buttons["Zoom in"].exists)
         XCTAssertFalse(app.buttons["Zoom out"].exists)
         let cluster = app.buttons["mapCluster.fixture"]
