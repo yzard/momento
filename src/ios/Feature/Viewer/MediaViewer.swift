@@ -218,6 +218,19 @@ struct MediaViewer: View {
     }
 }
 
+enum ViewerImageLayout {
+    static func aspect(preview: CGSize?, width: Int?, height: Int?) -> CGFloat? {
+        if let preview, preview.width > 0, preview.height > 0 { return preview.width / preview.height }
+        guard let width, let height, width > 0, height > 0 else { return nil }
+        return CGFloat(width) / CGFloat(height)
+    }
+
+    static func fit(_ aspect: CGFloat, in viewport: CGSize) -> CGSize {
+        let width = min(viewport.width, viewport.height * aspect)
+        return CGSize(width: width, height: width / aspect)
+    }
+}
+
 private struct MediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -235,23 +248,20 @@ private struct MediaPage: View {
     }
     @State private var error: String?
     @State private var zoom: CGFloat = 1
-    private var mediaAspect: CGFloat? {
-        if let w = item.width, let h = item.height, w > 0, h > 0 { return CGFloat(w) / CGFloat(h) }
-        if let size = image?.size, size.height > 0 { return size.width / size.height }
-        return nil
-    }
     @GestureState private var magnification: CGFloat = 1
     var body: some View {
         GeometryReader { viewport in
+            let image = self.image
+            let aspect = ViewerImageLayout.aspect(preview: image?.size, width: item.width, height: item.height)
             ZStack {
                 if item.mediaType == "video" {
                     if active && playback.mediaID == item.id {
                         VideoPlaybackView(playback: playback, controls: controls, toggleControls: toggleControls)
                     } else { RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail)) }
-                } else if let aspect = mediaAspect, image != nil || (localMiss && thumbnail != nil) {
-                    let fitWidth = min(viewport.size.width, viewport.size.height * aspect)
-                    let width = fitWidth * zoom * magnification
-                    let height = width / aspect
+                } else if let aspect, image != nil || (localMiss && thumbnail != nil) {
+                    let fitted = ViewerImageLayout.fit(aspect, in: viewport.size)
+                    let width = fitted.width * zoom * magnification
+                    let height = fitted.height * zoom * magnification
                     ScrollView([.horizontal, .vertical]) {
                         Color.clear.frame(width: width, height: height)
                             .overlay {
@@ -289,7 +299,8 @@ private struct MediaPage: View {
                     if !Task.isCancelled { localMiss = true }
                 }
                 try Task.checkCancellation()
-                let animate = !result.cached && thumbnail != nil && mediaAspect != nil && !reduceMotion
+                let placeholderAspect = ViewerImageLayout.aspect(preview: nil, width: item.width, height: item.height)
+                let animate = !result.cached && thumbnail != nil && placeholderAspect != nil && !reduceMotion
                 withAnimation(animate ? .easeOut(duration: 0.15) : nil) { loadedPreview = result.image }
             } catch is CancellationError { }
             catch { self.error = error.localizedDescription }

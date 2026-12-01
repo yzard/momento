@@ -84,7 +84,9 @@ Use `device` afterward to install the normal application build.
 | Backup | PhotoKit originals, SHA-256, protocol 2 chunks, durable records, resume, cancellation, server confirmation, background scheduling |
 | Check for Updates | Deliberately omitted on iOS |
 
-The viewer fits its thumbnail and preview to the same media dimensions before it applies zoom.
+The viewer centers the largest frame that fits the available space and preserves the upright preview’s aspect ratio.
+The thumbnail shares this frame. Before the preview loads, the viewer uses the dimensions from the media record.
+Zoom and pan apply to the fitted image.
 The preview replaces the thumbnail with a short crossfade. Reduced motion skips the fade.
 
 The viewer uses a Photos-style black canvas: back on the upper left, a two-line

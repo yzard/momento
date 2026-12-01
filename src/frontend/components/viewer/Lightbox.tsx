@@ -352,6 +352,12 @@ function LightboxStage({
     if (displayed.previewSettled) startNeighbors?.()
   }, [displayed.previewSettled, startNeighbors])
   const zoom = useImageZoom(media.id)
+  const [decoded, setDecoded] = useState<{ url: string; aspect: number }>()
+  const aspect = displayed.showingThumbnail
+    ? displayed.aspect
+    : decoded && decoded.url === displayed.displayedUrl
+      ? decoded.aspect
+      : undefined
   if (displayed.isLoading) {
     return (
       <Loader2
@@ -399,9 +405,21 @@ function LightboxStage({
         className="max-h-full max-w-full select-none object-contain"
         style={{
           ...zoom.imageStyle,
-          aspectRatio: displayed.aspect,
-          width: displayed.aspect ? 'min(100cqw, ' + 100 * displayed.aspect + 'cqh)' : undefined,
+          aspectRatio: aspect,
+          width: aspect ? `min(100cqw, ${100 * aspect}cqh)` : '100%',
+          height: aspect ? 'auto' : '100%',
           objectFit: displayed.showingThumbnail ? 'cover' : 'contain',
+        }}
+        onLoad={({ currentTarget }) => {
+          const { naturalWidth, naturalHeight } = currentTarget
+          if (
+            !displayed.showingThumbnail &&
+            displayed.displayedUrl &&
+            naturalWidth > 0 &&
+            naturalHeight > 0
+          ) {
+            setDecoded({ url: displayed.displayedUrl, aspect: naturalWidth / naturalHeight })
+          }
         }}
         draggable={false}
       />

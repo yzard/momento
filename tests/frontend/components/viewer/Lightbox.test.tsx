@@ -63,7 +63,7 @@ describe('Lightbox', () => {
     )
   }
 
-  it('replaces the thumbnail in a single metadata-sized image after the preview decodes', async () => {
+  it('fits the upright preview after replacing a square thumbnail with landscape metadata', async () => {
     mocks.getBatch.mockResolvedValue([{ ...photo(6701), width: 800, height: 200 }])
     let finish!: () => void
     HTMLImageElement.prototype.decode = vi.fn(
@@ -75,6 +75,11 @@ describe('Lightbox', () => {
     render(viewer([6701], 0))
     const stage = await screen.findByRole('button', { name: 'Toggle zoom' })
     const thumbnail = stage.querySelector('img')!
+    Object.defineProperties(thumbnail, {
+      naturalWidth: { configurable: true, value: 100 },
+      naturalHeight: { configurable: true, value: 100 },
+    })
+    fireEvent.load(thumbnail)
     expect(thumbnail.style.aspectRatio).toBe('4')
     expect(thumbnail.style.objectFit).toBe('cover')
     const first = thumbnail.src
@@ -83,7 +88,29 @@ describe('Lightbox', () => {
     await waitFor(() => expect(thumbnail.src).not.toBe(first))
     expect(thumbnail.style.objectFit).toBe('contain')
     expect(stage.querySelectorAll('img')).toHaveLength(1)
-    expect(thumbnail.style.aspectRatio).toBe('4')
+    Object.defineProperties(thumbnail, {
+      naturalWidth: { value: 30 },
+      naturalHeight: { value: 40 },
+    })
+    fireEvent.load(thumbnail)
+    expect(thumbnail.style.aspectRatio).toBe('0.75')
+    expect(thumbnail.style.width).toBe('min(100cqw, 75cqh)')
+  })
+
+  it('enlarges a small landscape preview to fit the stage when dimensions are missing', async () => {
+    mocks.getBatch.mockResolvedValue([photo(6702)])
+    render(viewer([6702], 0))
+    const image = await screen.findByRole<HTMLImageElement>('img', { name: '6702.jpg' })
+    expect(image.style.objectFit).toBe('contain')
+    expect(image.style.width).toBe('100%')
+    expect(image.style.height).toBe('100%')
+    Object.defineProperties(image, {
+      naturalWidth: { value: 40 },
+      naturalHeight: { value: 25 },
+    })
+    fireEvent.load(image)
+    expect(image.style.aspectRatio).toBe('1.6')
+    expect(image.style.width).toBe('min(100cqw, 160cqh)')
   })
 
   it('reopens a versioned photo directly from memory and IndexedDB without asset requests', async () => {
