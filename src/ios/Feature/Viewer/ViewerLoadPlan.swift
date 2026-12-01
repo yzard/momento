@@ -1,14 +1,20 @@
 import Foundation
 
 struct ViewerLoadPlan {
-    struct Entry: Hashable { let path: String; let priority: Int }
+    struct Entry: Hashable {
+        let ref: MediaAssetRef
+        let rep: MediaRep
+        let priority: Int
+        var path: String { ref.path }
+        var key: String { ref.loadKey(rep) }
+    }
     let entries: [Entry]
     init(items: [Media], focus: Int, idle: Bool, metered: Bool) {
         guard items.indices.contains(focus) else { entries = []; return }
         var plan: [Entry] = []
         func add(_ item: Media, _ priority: Int) {
-            let variant = priority == 0 || priority == 4 ? "preview" : "thumbnail"
-            plan.append(Entry(path: "media/\(item.id)/\(variant)", priority: priority))
+            let rep: MediaRep = priority == 0 || priority == 4 ? .preview : .thumbnail
+            plan.append(Entry(ref: MediaAssetRef(item.id,item.assetVersion,rep),rep: rep,priority: priority))
         }
         if items[focus].mediaType == "image" { add(items[focus], 0) }
         add(items[focus], 1)

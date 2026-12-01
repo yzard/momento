@@ -8,7 +8,9 @@ pub struct AlbumResponse {
     pub name: String,
     pub description: Option<String>,
     pub cover_media_id: Option<i64>,
+    pub cover_asset_version: Option<String>,
     pub thumbnail_media_ids: Vec<i64>,
+    pub thumbnail_asset_versions: Vec<Option<String>>,
     pub media_count: i64,
     pub created_at: String,
 }
@@ -20,6 +22,7 @@ pub struct AlbumDetailResponse {
     pub name: String,
     pub description: Option<String>,
     pub cover_media_id: Option<i64>,
+    pub cover_asset_version: Option<String>,
     pub media: Vec<MediaResponse>,
     pub created_at: String,
 }

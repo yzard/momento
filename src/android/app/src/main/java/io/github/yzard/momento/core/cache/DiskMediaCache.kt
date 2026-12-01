@@ -1,6 +1,5 @@
 package io.github.yzard.momento.core.cache
 
-import java.io.Closeable
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -11,197 +10,197 @@ import okio.BufferedSink
 import okio.buffer
 import okio.sink
 
-internal data class CachedMediaMetadata(
-    val contentType: String?,
-    val etag: String?,
-    val lastModified: String?,
-    val validatedAt: Long,
-)
-
-internal class CachedMediaSnapshot(
-    val key: String,
-    val filename: String,
-    val length: Long,
-    val metadata: CachedMediaMetadata,
-    val input: FileInputStream,
-) : Closeable {
-    override fun close() = input.close()
+internal interface CacheEditor {
+    fun append(source: Buffer, offset: Long, count: Long)
+    fun complete()
+    fun abort()
 }
 
-/** One process-wide owner; immutable data files and atomic metadata publication. */
-internal class DiskMediaCache(private val directory: File, private var maxBytes: Long) {
-    private data class Entry(val file: File, val metadata: CachedMediaMetadata, val cost: Long)
-    private val entries = LinkedHashMap<String, Entry>(16, 0.75f, true)
-    private val editors = mutableSetOf<Editor>()
+internal class DiskMediaCache(private val directory: File, private var budget: Long) {
+    private val root = File(directory, "units")
+    private val aux = AuxDiskCache(File(directory, "aux"), budget / 8)
+    private data class RepFile(val file: File, val bytes: Long, val type: String?)
+    internal data class Ticket(val key: String, val incarnation: String)
+    private class UnitRecord(val dir: File, val id: Long, val version: String, val incarnation: String) {
+        val reps = mutableMapOf<MediaRep, RepFile>()
+        val blocked = mutableSetOf<MediaRep>()
+        val manifest get() = File(dir,"unit.meta")
+        var pending = 0
+        var reserved = 0L
+        var metadataBytes = 0L
+        val cost get() = reps.values.sumOf { it.bytes } + reserved + metadataBytes
+    }
+    private val units = LinkedHashMap<String, UnitRecord>(16,0.75f,true)
+    private val editors = mutableSetOf<RepEditor>()
     private var initialized = false
-    private var storedBytes = 0L
-    private var reservedBytes = 0L
 
-    @Synchronized private fun initialize() {
+    private fun initialize() {
         if (initialized) return
-        if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Could not open media cache")
-        directory.listFiles().orEmpty().filter { it.extension == "meta" }.sortedBy { it.lastModified() }.forEach { file ->
+        if (!root.isDirectory && !root.mkdirs()) throw IOException("Could not open media units")
+        root.listFiles().orEmpty().sortedBy { File(it,"unit.meta").lastModified() }.forEach { dir ->
             try {
-                val properties = Properties().apply { file.inputStream().use { load(it) } }
-                val filename = properties.getProperty("file") ?: throw IOException("Missing cached file")
-                if (!filename.matches(Regex("[a-f0-9-]+\\.data"))) throw IOException("Invalid cached file")
-                val data = File(directory, filename)
-                val length = properties.getProperty("length")?.toLongOrNull()
-                if (!data.isFile || data.length() != length) throw IOException("Incomplete cached file")
-                entries[file.nameWithoutExtension] = Entry(data, CachedMediaMetadata(
-                    properties.getProperty("type"), properties.getProperty("etag"), properties.getProperty("modified"),
-                    properties.getProperty("validated")?.toLongOrNull() ?: 0,
-                ), data.length() + file.length())
-            } catch (_: IOException) {
-                file.delete()
-            } catch (_: IllegalArgumentException) {
-                file.delete()
-            }
+                val meta = File(dir,"unit.meta")
+                val properties = Properties().apply { meta.inputStream().use { load(it) } }
+                val unit = UnitRecord(dir,requireNotNull(properties.getProperty("mediaId")?.toLongOrNull()),requireNotNull(properties.getProperty("version")),UUID.randomUUID().toString())
+                MediaRep.entries.forEach { rep ->
+                    if (properties.getProperty("$rep.blocked") == "true") unit.blocked.add(rep)
+                    val name = properties.getProperty("$rep.file")
+                    if (name != null && name.matches(Regex("[a-f0-9-]+\\.data"))) {
+                        val file = File(dir,name)
+                        val bytes = properties.getProperty("$rep.length")?.toLongOrNull()
+                        if (bytes != null && file.isFile && file.length() == bytes) unit.reps[rep] = RepFile(file,bytes,properties.getProperty("$rep.type"))
+                    }
+                }
+                val retained = unit.reps.values.map { it.file }.toSet() + meta
+                dir.listFiles().orEmpty().filter { it !in retained }.forEach { it.delete() }
+                if (unit.reps.isEmpty() && unit.blocked.isEmpty()) dir.deleteRecursively()
+                else { unit.metadataBytes = meta.length(); units[dir.name] = unit }
+            } catch (_: IOException) { dir.deleteRecursively() }
+            catch (_: IllegalArgumentException) { dir.deleteRecursively() }
         }
-        val retained = entries.values.mapTo(mutableSetOf()) { it.file.name }
-        directory.listFiles().orEmpty().filter {
-            it.extension == "part" || (it.extension == "data" && it.name !in retained)
-        }.forEach { it.delete() }
-        storedBytes = entries.values.sumOf { it.cost }
         initialized = true
-        trim(0)
+        trim()
     }
 
-    @Synchronized fun resize(bytes: Long) {
-        require(bytes > 0)
-        initialize()
-        maxBytes = bytes
-        editors.toList().forEach { it.abort() }
-        trim(0)
+    private fun publish(unit: UnitRecord) {
+        if (!unit.dir.isDirectory && !unit.dir.mkdirs()) throw IOException("Could not create media unit")
+        val properties = Properties().apply {
+            setProperty("mediaId",unit.id.toString())
+            setProperty("version",unit.version)
+            setProperty("incarnation",unit.incarnation)
+            for ((rep,file) in unit.reps) {
+                setProperty("$rep.file",file.file.name)
+                setProperty("$rep.length",file.bytes.toString())
+                file.type?.let { setProperty("$rep.type",it) }
+            }
+            for (rep in unit.blocked) setProperty("$rep.blocked","true")
+        }
+        val part = File(unit.dir,"unit.meta.part")
+        try {
+            part.outputStream().use { properties.store(it,null) }
+            if (!part.renameTo(unit.manifest)) throw IOException("Could not publish media unit")
+            unit.metadataBytes = unit.manifest.length()
+        } finally { part.delete() }
     }
 
-    @Synchronized fun snapshot(key: String, now: Long): CachedMediaSnapshot? {
+    @Synchronized fun prepare(key: String, id: Long, version: String): Ticket {
         initialize()
-        val entry = entries[key] ?: return null
+        val unit = units.getOrPut(key) { UnitRecord(File(root,key),id,version,UUID.randomUUID().toString()) }
+        unit.pending++
+        return Ticket(key,unit.incarnation)
+    }
+
+    @Synchronized fun readUnit(key: String, rep: MediaRep, now: Long): CachedMediaSnapshot? {
+        initialize()
+        val unit = units[key] ?: return null
+        val data = unit.reps[rep] ?: return null
         return try {
-            val input = FileInputStream(entry.file)
-            File(directory, "$key.meta").setLastModified(now)
-            CachedMediaSnapshot(key, entry.file.name, entry.file.length(), entry.metadata, input)
-        } catch (_: IOException) { remove(key); null }
+            val input = FileInputStream(data.file)
+            unit.manifest.setLastModified(now)
+            CachedMediaSnapshot(key,data.file.name,data.bytes,CachedMediaMetadata(data.type,null,null,now),input,data.file)
+        } catch (_: IOException) { evictUnit(key); null }
     }
 
-    @Synchronized fun remove(key: String) {
-        initialize()
-        editors.filter { it.key == key }.toList().forEach { it.abort() }
-        entries.remove(key)?.let { storedBytes -= it.cost; it.file.delete() }
-        File(directory, "$key.meta").delete()
+    @Synchronized fun beginRep(ticket: Ticket, rep: MediaRep, length: Long, type: String?): CacheEditor? {
+        val unit = units[ticket.key] ?: return null
+        if (unit.incarnation != ticket.incarnation || rep in unit.blocked || editors.any { it.ticket == ticket && it.rep == rep }) return null
+        val available = budget / 8 - unit.cost - MANIFEST_ALLOWANCE
+        if (length > available || available <= 0) {
+            unit.blocked.add(rep); publish(unit); trim()
+            return null
+        }
+        if (!unit.dir.isDirectory && !unit.dir.mkdirs()) throw IOException("Could not create media unit")
+        val file = File(unit.dir,"${UUID.randomUUID()}.part")
+        val reservation = maxOf(0L,length) + MANIFEST_ALLOWANCE
+        val editor = RepEditor(ticket,rep,file,file.sink().buffer(),length,type,reservation)
+        editors.add(editor)
+        unit.reserved += reservation
+        trim()
+        return editor
     }
 
-    @Synchronized fun clear() {
+    @Synchronized fun evictUnit(key: String) {
         initialize()
-        editors.toList().forEach { it.abort() }
-        entries.keys.toList().forEach { remove(it) }
-        for (file in directory.listFiles().orEmpty()) {
-            if (file.isFile && !file.delete()) throw IOException("Could not clear local media cache")
+        editors.filter { it.ticket.key == key }.forEach { it.abort() }
+        units.remove(key)?.dir?.deleteRecursively()
+    }
+    @Synchronized fun discardEmpty(ticket: Ticket) {
+        val unit = units[ticket.key] ?: return
+        if (unit.incarnation != ticket.incarnation) return
+        unit.pending--
+        if (unit.pending == 0 && unit.reps.isEmpty() && unit.blocked.isEmpty() && unit.reserved == 0L)
+            evictUnit(ticket.key)
+    }
+    private fun trim() {
+        units.filterValues { it.cost > budget / 8 }.keys.toList().forEach(::evictUnit)
+        var total = units.values.sumOf { it.cost } + aux.usedBytes()
+        while (total > budget && units.isNotEmpty()) {
+            val first = units.entries.first()
+            total -= first.value.cost
+            evictUnit(first.key)
         }
     }
-
-    @Synchronized fun removePrefix(prefix: String) {
+    @Synchronized fun resize(bytes: Long) { initialize(); budget = bytes; aux.resize(bytes / 8); trim() }
+    @Synchronized fun clear() { initialize(); units.keys.toList().forEach(::evictUnit); aux.clear() }
+    @Synchronized fun snapshot(key: String, now: Long) = aux.snapshot(key,now)
+    @Synchronized fun begin(key: String, length: Long, metadata: CachedMediaMetadata): CacheEditor? {
         initialize()
-        (entries.keys + editors.map { it.key }).filter { it.startsWith(prefix) }.toSet().forEach { remove(it) }
+        return aux.begin(key,length,metadata).also { trim() }
     }
+    @Synchronized fun revalidated(snapshot: CachedMediaSnapshot, now: Long) { aux.revalidated(snapshot,now); trim() }
+    @Synchronized fun remove(key: String) = aux.remove(key)
+    @Synchronized fun removePrefix(prefix: String) = aux.removePrefix(prefix)
 
-    @Synchronized fun revalidated(snapshot: CachedMediaSnapshot, now: Long) {
-        val entry = entries[snapshot.key] ?: return
-        if (entry.file.name != snapshot.filename) return
-        val metadata = entry.metadata.copy(validatedAt = now)
-        val metadataBytes = publishMetadata(snapshot.key, entry.file, metadata, now)
-        val cost = entry.file.length() + metadataBytes
-        storedBytes += cost - entry.cost
-        entries[snapshot.key] = entry.copy(metadata = metadata, cost = cost)
-        trim(0)
-    }
-
-    @Synchronized fun begin(key: String, length: Long, metadata: CachedMediaMetadata): Editor? {
-        initialize()
-        val bodyBudget = if (length >= 0) length else 1024L * 1024
-        if (bodyBudget > maxBytes - METADATA_BUDGET) return null
-        val reservation = bodyBudget + METADATA_BUDGET
-        if (reservation > maxBytes || editors.any { it.key == key }) return null
-        trim(reservation)
-        if (usedBytes() + reservation > maxBytes) return null
-        val file = File(directory, "${UUID.randomUUID()}.part")
-        return Editor(key, file, file.sink().buffer(), length, bodyBudget, reservation, metadata).also { editors.add(it); reservedBytes += reservation }
-    }
-
-    private fun usedBytes(): Long = storedBytes + reservedBytes
-    private fun trim(incoming: Long) {
-        while (entries.isNotEmpty() && usedBytes() + incoming > maxBytes) remove(entries.keys.first())
-    }
-
-    private fun publishMetadata(key: String, data: File, metadata: CachedMediaMetadata, now: Long): Long {
-        val temporary = File(directory, "${UUID.randomUUID()}.part")
-        val target = File(directory, "$key.meta")
-        try {
-            val properties = Properties().apply {
-                setProperty("file", data.name); setProperty("length", data.length().toString())
-                setProperty("validated", metadata.validatedAt.toString())
-                metadata.contentType?.let { setProperty("type", it) }
-                metadata.etag?.let { setProperty("etag", it) }
-                metadata.lastModified?.let { setProperty("modified", it) }
-            }
-            temporary.outputStream().use { properties.store(it, null) }
-            if (temporary.length() > METADATA_BUDGET) throw IOException("Cache metadata is too large")
-            if (!temporary.renameTo(target)) throw IOException("Could not publish cache metadata")
-            target.setLastModified(now)
-            return target.length()
-        } finally { temporary.delete() }
-    }
-
-    inner class Editor internal constructor(
-        val key: String,
-        private val temporary: File,
-        private val output: BufferedSink,
-        private val expectedLength: Long,
-        private val bodyBudget: Long,
-        val reservation: Long,
-        private val metadata: CachedMediaMetadata,
-    ) {
+    private inner class RepEditor(val ticket: Ticket, val rep: MediaRep, val part: File, val output: BufferedSink,
+        val expected: Long, val type: String?, var reservation: Long) : CacheEditor {
         private var written = 0L
-        private var finished = false
-
-        fun append(source: Buffer, offset: Long, count: Long) = synchronized(this@DiskMediaCache) {
-            if (finished) return@synchronized
-            if (written + count > bodyBudget) { abort(); return@synchronized }
-            source.copyTo(output.buffer, offset, count)
+        override fun append(source: Buffer, offset: Long, count: Long) = synchronized(this@DiskMediaCache) {
+            if (this !in editors) return@synchronized
+            val unit = units.getValue(ticket.key)
+            if (expected >= 0 && count > expected - written) { abort(); return@synchronized }
+            if (expected < 0) {
+                if (count > budget / 8 - unit.cost) {
+                    unit.blocked.add(rep); abort(); publish(unit); trim(); return@synchronized
+                }
+                reservation += count
+                unit.reserved += count
+                trim()
+                if (this !in editors) return@synchronized
+            }
+            source.copyTo(output.buffer,offset,count)
             output.emitCompleteSegments()
             written += count
-            if (written == expectedLength) complete()
         }
-
-        fun complete() = synchronized(this@DiskMediaCache) {
-            if (finished) return@synchronized
-            if (expectedLength >= 0 && written != expectedLength) { abort(); return@synchronized }
-            val data = File(directory, temporary.nameWithoutExtension + ".data")
-            try {
-                output.close()
-                if (!temporary.renameTo(data)) throw IOException("Could not publish cached media")
-                val metadataBytes = publishMetadata(key, data, metadata, metadata.validatedAt)
-                val cost = written + metadataBytes
-                val previous = entries.put(key, Entry(data, metadata, cost))
-                storedBytes += cost - (previous?.cost ?: 0)
-                previous?.file?.delete()
-                finished = true
-                if (editors.remove(this)) reservedBytes -= reservation
-                trim(0)
-            } catch (error: IOException) {
-                data.delete()
-                abort()
-                throw error
+        override fun complete() = synchronized(this@DiskMediaCache) {
+            if (this !in editors) return@synchronized
+            val unit = units[ticket.key]
+            if (unit == null || unit.incarnation != ticket.incarnation || expected >= 0 && written != expected) { abort(); return@synchronized }
+            val file = File(unit.dir,part.nameWithoutExtension + ".data")
+            output.close()
+            if (!part.renameTo(file)) throw IOException("Could not publish cached media")
+            val previous = unit.reps.put(rep,RepFile(file,written,type))
+            try { publish(unit) } catch (error: IOException) {
+                if (previous == null) unit.reps.remove(rep) else unit.reps[rep] = previous
+                file.delete(); abort(); throw error
+            }
+            editors.remove(this)
+            unit.reserved -= reservation
+            previous?.file?.delete()
+            trim()
+        }
+        override fun abort() = synchronized(this@DiskMediaCache) {
+            if (!editors.remove(this)) return@synchronized
+            try { output.close() } finally {
+                part.delete()
+                units[ticket.key]?.let {
+                    it.reserved -= reservation
+                    if (it.pending == 0 && it.reserved == 0L && it.reps.isEmpty() && it.blocked.isEmpty()) {
+                        units.remove(ticket.key)
+                        it.dir.deleteRecursively()
+                    }
+                }
             }
         }
-
-        fun abort() = synchronized(this@DiskMediaCache) {
-            if (finished) return@synchronized
-            finished = true
-            try { output.close() } finally { temporary.delete(); if (editors.remove(this)) reservedBytes -= reservation }
-        }
     }
-
-    private companion object { const val METADATA_BUDGET = 16L * 1024 }
+    private companion object { const val MANIFEST_ALLOWANCE = 512L }
 }

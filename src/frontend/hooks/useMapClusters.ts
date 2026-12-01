@@ -12,6 +12,7 @@ export interface MapCluster {
   geometry: { coordinates: [number, number] }
   properties: {
     count: number
+    representativeAssetVersion?: string | null
     representativeId: number
     cellId: string
   }
@@ -36,6 +37,7 @@ export function useMapClusters({ bounds, zoom }: UseMapClustersProps) {
         geometry: { coordinates: [cluster.lng, cluster.lat] },
         properties: {
           count: cluster.count,
+          representativeAssetVersion: cluster.representativeAssetVersion,
           representativeId: cluster.representativeId,
           cellId: cluster.id,
         },

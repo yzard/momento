@@ -1,5 +1,7 @@
 package io.github.yzard.momento.core.ui
 
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaRep
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,20 +90,21 @@ private fun MomentoImagePlaceholder(loading: Boolean) {
 @Composable
 fun ScheduledThumbnail(
     mediaId: Long,
+    assetVersion: String?,
     repository: AuthenticatedMediaRepository,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
     val generation by MediaLoadSession.generation.collectAsState()
     var pixels by remember { mutableIntStateOf(0) }
-    var bitmap by remember(repository, mediaId) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(repository, mediaId) { mutableStateOf(false) }
-    LaunchedEffect(repository, mediaId, pixels, generation) {
+    var bitmap by remember(repository, mediaId, assetVersion) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(repository, mediaId, assetVersion) { mutableStateOf(false) }
+    LaunchedEffect(repository, mediaId, assetVersion, pixels, generation) {
         if (pixels == 0 || bitmap != null) return@LaunchedEffect
         failed = false
         try {
             val url = repository.thumbnailUrl(mediaId, false)
-            bitmap = MediaPrefetcher.load(context, repository, url, 2, pixels)
+            bitmap = MediaPrefetcher.load(context, repository, MediaAssetRef(url,mediaId,assetVersion,MediaRep.thumbnail), 2, pixels)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -133,28 +136,29 @@ fun ProgressiveMomentoImage(
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var pixels by remember { mutableIntStateOf(0) }
     val visible = !bounds.isEmpty
-    var thumbnail by remember(media.id, repository, trashed, tiny) { mutableStateOf<Bitmap?>(null) }
-    var preview by remember(media.id, repository, trashed) { mutableStateOf<Bitmap?>(null) }
-    var failed by remember(media.id) { mutableStateOf(false) }
-    suspend fun thumbnailUrl() = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
-    suspend fun previewUrl() = thumbnailUrl().substringBeforeLast("/thumbnail") + "/preview"
+    var thumbnail by remember(media.assetVersion, media.id, repository, trashed, tiny) { mutableStateOf<Bitmap?>(null) }
+    var preview by remember(media.assetVersion, media.id, repository, trashed) { mutableStateOf<Bitmap?>(null) }
+    var failed by remember(media.assetVersion, media.id) { mutableStateOf(false) }
+    suspend fun thumbnailPath() = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
+    suspend fun previewRef() = MediaAssetRef(thumbnailPath().substringBeforeLast("/thumbnail") + "/preview",media.id,media.assetVersion,MediaRep.preview)
+    suspend fun thumbnailRef() = MediaAssetRef(thumbnailPath(),media.id,media.assetVersion,if (tiny && !trashed) MediaRep.tiny else MediaRep.thumbnail)
 
-    LaunchedEffect(media.id, trashed, tiny, generation, pixels, visible, focused) {
+    LaunchedEffect(media.assetVersion, media.id, trashed, tiny, generation, pixels, visible, focused) {
         if (!visible || pixels == 0) return@LaunchedEffect
         failed = false
         if (focused && media.mediaType == "image") launch {
-            try { preview = MediaPrefetcher.load(context, repository, previewUrl(), 0, 0) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* The thumbnail remains available. */ }
+            try { preview = MediaPrefetcher.load(context, repository, previewRef(), 0, 0) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* The thumbnail remains available. */ }
         }
         try {
             val priority = if (focused) 1 else if (viewer) 3 else 2
-            thumbnail = MediaPrefetcher.load(context, repository, thumbnailUrl(), priority, pixels)
+            thumbnail = MediaPrefetcher.load(context, repository, thumbnailRef(), priority, pixels)
         } catch (error: CancellationException) { throw error } catch (_: Exception) { failed = true }
     }
-    LaunchedEffect(media.id, bounds, generation, thumbnail, viewer) {
+    LaunchedEffect(media.assetVersion, media.id, bounds, generation, thumbnail, viewer) {
         if (!visible || viewer || tiny || thumbnail == null || preview != null) return@LaunchedEffect
         if (!UpgradePolicy.eligible(media.mediaType == "image", pixels, MediaLoadSession.thumbnailSize, UpgradePolicy.metered(context))) return@LaunchedEffect
         delay(300)
-        try { preview = MediaPrefetcher.load(context, repository, previewUrl(), 5, pixels) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* Keep the displayed thumbnail. */ }
+        try { preview = MediaPrefetcher.load(context, repository, previewRef(), 5, pixels) } catch (error: CancellationException) { throw error } catch (_: Exception) { /* Keep the displayed thumbnail. */ }
     }
     Box(modifier.onGloballyPositioned {
         pixels = maxOf(it.size.width, it.size.height)

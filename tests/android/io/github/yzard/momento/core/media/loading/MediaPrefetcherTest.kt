@@ -5,6 +5,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaPrefetcherTest {
+    @Test fun localUnitBypassesPendingWorkAndLeavesLoadSessionClosed() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        var queued = 0
+        var calls = 0
+        val apiClass = io.github.yzard.momento.core.network.MomentoApi::class.java
+        val api = java.lang.reflect.Proxy.newProxyInstance(apiClass.classLoader,arrayOf(apiClass)) { _, method, _ ->
+            calls++
+            error("Unexpected " + method.name)
+        } as io.github.yzard.momento.core.network.MomentoApi
+        val queue = MediaLoadQueue<Int>(scope) { _,_,_ -> queued++ }
+        try {
+            MediaLoadSession.rotateIdentity()
+            MediaLoadSession.configure(api,true,400)
+            MediaLoadSession.begin()
+            assertEquals(42,queue.loadAsset("unit#thumbnail",2,{42}) { error("Network on a hit") })
+            MediaLoadSession.end()
+            assertEquals(0,queued)
+            assertEquals(0,calls)
+        } finally { MediaLoadSession.supported = false; scope.cancel() }
+    }
+
     @Test fun previewAllowanceAndConcurrentWorkAreBounded() {
         val allowance = PreviewAllowance()
         assertFalse(allowance.reserve(-1, 1024))

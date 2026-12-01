@@ -6,6 +6,7 @@ export default function ManagedLightbox({ controller }: { controller: LightboxCo
   return (
     <Lightbox
       manageHistory={controller.manageHistory}
+      versions={controller.state.versions}
       mediaIds={controller.state.mediaIds}
       currentIndex={controller.state.currentIndex}
       onClose={controller.close}

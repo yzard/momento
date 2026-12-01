@@ -1,3 +1,12 @@
+import { useEffect, useState } from 'react'
+import {
+  setSelectedLimit,
+  limits,
+  selectedLimit,
+  type CacheLimit,
+} from '../lib/mediaLoading/cache/limit'
+import { mediaCache } from '../lib/mediaLoading/cache/mediaCache'
+import { scheduler } from '../lib/mediaLoading/loadScheduler'
 import { AlertTriangle, Monitor, Moon, Sun } from 'lucide-react'
 
 import PasswordChangeForm from '../components/auth/PasswordChangeForm'
@@ -56,6 +65,53 @@ function AppearanceSettings() {
             })}
           </div>
         </div>
+      </div>
+    </section>
+  )
+}
+
+function MediaCacheSettings() {
+  const [limit, setLimit] = useState(selectedLimit)
+  const [bytes, setBytes] = useState(0)
+  useEffect(() => {
+    void mediaCache.usage().then(setBytes)
+  }, [])
+  async function resize(value: CacheLimit) {
+    setSelectedLimit(value)
+    setLimit(value)
+    await mediaCache.resize()
+    setBytes(await mediaCache.usage())
+  }
+  async function clear() {
+    scheduler.clearMemory()
+    await mediaCache.clear()
+    setBytes(await mediaCache.usage())
+  }
+  return (
+    <section aria-labelledby="media-cache-title">
+      <h2
+        id="media-cache-title"
+        className="mb-2 px-4 text-footnote font-semibold text-muted-foreground"
+      >
+        Media cache
+      </h2>
+      <div className="hairline space-y-3 rounded-md bg-card px-4 py-3">
+        <label className="flex items-center justify-between">
+          Storage limit
+          <select value={limit} onChange={(event) => void resize(event.target.value as CacheLimit)}>
+            {Object.entries(limits).map(([key, mib]) => (
+              <option key={key} value={key}>
+                {mib >= 1024 ? mib / 1024 + ' GiB' : mib + ' MiB'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-footnote text-muted-foreground">
+          {(bytes / 1048576).toFixed(1)} MiB used
+        </p>
+        <button type="button" className="text-callout font-semibold" onClick={() => void clear()}>
+          Clear media cache
+        </button>
       </div>
     </section>
   )
@@ -133,6 +189,7 @@ export default function Settings() {
         <div className="grid items-start gap-8 xl:grid-cols-2">
           <div className="space-y-6">
             <AppearanceSettings />
+            <MediaCacheSettings />
             <section aria-labelledby="android-app-title">
               <h2
                 id="android-app-title"

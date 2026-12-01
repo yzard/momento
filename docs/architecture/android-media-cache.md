@@ -1,52 +1,46 @@
 # Android media cache
 
-Settings → Media cache selects 256 MiB, 512 MiB (default), 1 GiB, or 2 GiB. This is
-one shared disk budget for media and small offline browsing snapshots. Shrinking the
-limit immediately aborts pending cache writes and evicts the least recently used
-completed entries. Reading an entry updates its persistent recency. Android may also
-reclaim application cache storage under device storage pressure.
+Settings → Media cache offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
+The limit covers media units, auxiliary entries, and reservations for active writes.
 
-All media, tiny-map, trash, face, and place thumbnails and image/video previews use
-the authenticated HTTP client's cache interceptor. Coil's independent disk and memory
-caches are disabled so they cannot bypass freshness checks or this disk quota.
-Original downloads for sharing, APK downloads, uploads, authentication calls, and
-mutating operations are not cached.
+## Media units
 
-Media entries are fresh for five minutes. Subsequent reads validate expired entries
-using ETag/If-None-Match or Last-Modified/If-Modified-Since. A 304 renews freshness;
-a complete 200 publishes updated bytes. Connection failures and temporary server
-errors may fall back to an existing entry. A detected offline connection reads an
-existing entry immediately. A returned 401, 403, 404, or 410 invalidates that entry
-instead of serving it. Fresh cache hits and offline use do not contact the server;
-remote changes become visible on a later online validation, not through push updates.
+A unit holds the normal thumbnail, tiny thumbnail, and image or video preview for one media ID and asset version.
+The key includes the server origin and a random login namespace. Token refresh preserves the namespace. Each login creates a new namespace.
+The API supplies the opaque version in media listings, map representatives, album covers, and trash.
+Trash and library URLs read and fill the same unit. A new version causes a miss. Items without a version use session memory only.
 
-Downloads stream to the viewer while a bounded cache editor copies the bytes. Only
-complete representations are published. Interrupted transfers and partial range
-responses are not saved as complete previews. Previously completed video previews
-can be served offline as full HTTP 200 representations; Media3 handles seeking within
-that local response. Uncached video seeks preserve range requests. Media larger than
-the available cache budget still streams online but is not cached. Reservations cover
-in-flight writes, and cached entries use immutable data files with atomically replaced
-metadata. Restart removes incomplete and orphaned files.
+The client checks decoded bitmaps and local files before it enters the progressive load queue.
+A hit sends zero network requests. It needs no validator, load header, or load-session call.
+A miss uses the normal priority, retry, and cancellation rules. Its first load header opens the session.
+Navigation cancels obsolete work locally and sends a begin request only for an open session.
 
-Previously visited timeline, album, face, place, duplicate, trash, and map read queries,
-as well as current-user and capability responses, have bounded offline snapshots in
-the same cache. They are network-first online and include the complete request body
-in their cache identity. Offline browsing therefore covers already fetched pages and
-assets, not undiscovered library content. Mutations are never replayed from cache.
+The cache interceptor runs before load headers and authentication. It consumes the local `Momento-Cache-Unit` header.
+Coil reads local image files with its disk and memory caches disabled.
+Media3 can read a cached video preview as a complete response or a byte range. Unknown-length probes keep their range on a miss.
+The server can return a complete video in a single range. A partial range only feeds playback.
+An access denial or missing media response from a miss evicts its unit.
 
-Cache identity includes server URL and a persisted random login-session namespace.
-Token refresh keeps the namespace; logout or another login makes old entries
-inaccessible. Old-session entries remain eligible for normal quota eviction. Cached
-headers contain only content type and validators, never authorization tokens.
+## Disk ownership
 
-## Progressive media loading
+The first open removes the old `media-cache-v1` directory. The new cache stores unit manifests and immutable representation files under `media-cache-v2/units`.
+The cache publishes a manifest after a complete transfer. Startup discards incomplete files and checks representation lengths.
+A partial unit can serve every representation it already holds.
 
-Visible tiles request thumbnails first. The viewer requests its focused image preview and thumbnail together.
-It prefetches thumbnails within two positions and delays neighbor image previews until the focused preview settles.
-The client keeps up to 24 decoded neighbor thumbnails in memory. Video playback uses the player.
+A read or write of any representation refreshes the whole unit. Each unit can use up to one eighth of the selected limit.
+Eviction removes all its files and reservations and invalidates its writers. A late completion still supplies the viewer with bytes.
+Shrinking the limit trims least-recently-used units. Large previews can stream when they exceed the unit cap.
+Grid preview upgrades retain their 8 MiB limit and their session download allowance of one quarter of the budget.
 
-A grid preview requires an unmetered connection and a visible image larger than 75 percent of the configured thumbnail size.
-The upgrade waits for visible thumbnail requests and a 300 ms pause.
-The network interceptor rejects tile previews with unknown length or a length above 8 MiB.
-These upgrades share the existing disk cache. Their download allowance per session is one quarter of the configured cache budget.
+## Auxiliary entries
+
+The auxiliary pool under `media-cache-v2/aux` holds offline browsing snapshots and face and place thumbnails.
+Its cap is one eighth of the budget. It evicts its own least-recently-used entries when it exceeds that cap.
+Media units use the remaining space and evict other units when they need room.
+
+Face and place thumbnails validate after five minutes. Map snapshots keep their short freshness interval and mutation invalidation.
+Other browsing snapshots use the complete request body as part of their key and prefer the server while online.
+Offline browsing can use previously fetched listings and their cached versions.
+Originals, APKs, uploads, authentication, and mutations bypass persistent media storage.
+
+The [client media cache design](../client_media_cache_design.md) describes the shared key, budgets, and client-specific playback behavior.

@@ -21,12 +21,14 @@ import GlassSurface from '../ui/GlassSurface'
 import { MediaDetails } from './MediaDetails'
 import { useProgressiveImage } from '../../hooks/useProgressiveImage'
 import { scheduler } from '../../lib/mediaLoading/loadScheduler'
+import { loadMediaAsset } from '../../lib/mediaLoading/cache/loadMediaAsset'
 import { viewerLoadPlan } from '../../lib/mediaLoading/viewerLoadPlan'
 import { metered } from '../../lib/mediaLoading/upgradePolicy'
 import { ThumbnailStrip } from './ThumbnailStrip'
 
 interface LightboxProps {
   manageHistory: boolean
+  versions?: readonly (string | null | undefined)[]
   mediaIds: number[]
   currentIndex: number
   onClose: () => void
@@ -149,26 +151,21 @@ function useLightboxMedia(
         setResult({ id: mediaId, media: items.find((item) => item.id === mediaId) })
         const ordered = ids.map((id) => items.find((item) => item.id === id))
         const focus = ids.indexOf(mediaId)
-        const load = (url: string, p: 0 | 1 | 2 | 3 | 4 | 5) =>
-          scheduler
-            .load(url, p, controller.signal)
+        const load = (entry: ReturnType<typeof viewerLoadPlan>[number]) =>
+          loadMediaAsset({ ...entry, signal: controller.signal })
             .then((a) => a.release())
             .catch(() => undefined)
         const plan = viewerLoadPlan(ordered, focus, false, metered())
-        const focused = Promise.all(
-          plan.filter((e) => e.priority === 0).map((e) => load(e.url, e.priority))
-        )
-        plan
-          .filter((e) => e.priority === 1 || e.priority === 3)
-          .forEach((e) => void load(e.url, e.priority))
+        const focused = Promise.all(plan.filter((e) => e.priority === 0).map((e) => load(e)))
+        plan.filter((e) => e.priority === 1 || e.priority === 3).forEach((e) => void load(e))
         void focused.then(() => {
           if (controller.signal.aborted) return
-          plan.filter((e) => e.priority === 4).forEach((e) => void load(e.url, e.priority))
+          plan.filter((e) => e.priority === 4).forEach((e) => void load(e))
           idleTimer = setTimeout(
             () =>
               viewerLoadPlan(ordered, focus, true, metered())
                 .filter((e) => e.priority === 4 && !plan.some((v) => v.url === e.url))
-                .forEach((e) => void load(e.url, e.priority)),
+                .forEach((e) => void load(e)),
             1000
           )
         })
@@ -290,6 +287,7 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
   const isVideo = currentMedia?.mediaType === 'video'
   const stream = useMediaStreamURL(isVideo ? currentMedia.id : null, Boolean(isVideo))
   const image = useProgressiveImage({
+    assetVersion: currentMedia?.assetVersion,
     mediaId: currentMedia?.id ?? 0,
     variants: {
       thumbnail: currentMedia ? mediaApi.getThumbnailURL(currentMedia.id, 'normal') : null,
@@ -432,6 +430,7 @@ function LightboxNavigation({
 }
 
 export default function Lightbox({
+  versions,
   mediaIds,
   currentIndex,
   onClose,
@@ -596,6 +595,8 @@ export default function Lightbox({
           )}
         </div>
         <ThumbnailStrip
+          versions={versions}
+          currentVersion={mediaState.currentMedia?.assetVersion}
           mediaIds={mediaIds}
           currentIndex={mediaState.safeIndex}
           onIndexChange={onIndexChange}

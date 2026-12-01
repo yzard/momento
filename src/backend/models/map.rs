@@ -34,6 +34,7 @@ pub struct Cluster {
     pub lng: f64,
     pub count: i64,
     pub representative_id: i64,
+    pub representative_asset_version: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

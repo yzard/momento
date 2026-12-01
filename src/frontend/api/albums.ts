@@ -5,6 +5,7 @@ export interface AlbumDetail {
   id: number
   name: string
   description: string | null
+  coverAssetVersion?: string | null
   coverMediaId: number | null
   media: Media[]
   createdAt: string

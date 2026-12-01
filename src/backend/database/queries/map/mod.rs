@@ -37,8 +37,11 @@ pub fn build_clusters_query(precision_bits: usize) -> String {
              , c.count
              , c.center_lat
              , c.center_lon
-             , CAST(SUBSTR(c.latest, INSTR(c.latest, '_') + 1) AS INTEGER) AS representative_id
+             , m.id AS representative_id
+             , m.content_hash || '.' || COALESCE(mm.artifact_version, 0)
           FROM clustered AS c
+          JOIN media AS m ON m.id = CAST(SUBSTR(c.latest, INSTR(c.latest, '_') + 1) AS INTEGER)
+          LEFT JOIN media_metadata AS mm ON mm.media_id = m.id
          ORDER BY CAST(c.center_lat + 90 AS INTEGER), c.center_lon, c.cell
         "#,
     )
@@ -58,7 +61,6 @@ pub fn build_media_query(geohash_count: usize, longitude_clause: &str) -> String
     format!(
         r#"
         SELECT {media_columns}
-             , m.content_hash
              , m.created_at
           FROM media AS m
           JOIN media_access AS ma ON m.id = ma.media_id

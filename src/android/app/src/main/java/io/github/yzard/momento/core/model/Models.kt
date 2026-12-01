@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
     val focalLength: Double? = null, val focalLength35mm: Double? = null, val gpsAltitude: Double? = null,
     val locationCity: String? = null, val locationState: String? = null, val locationCountry: String? = null,
     val videoCodec: String? = null, val keywords: String? = null, val contentHash: String? = null,
+    val assetVersion: String? = null,
     val createdAt: String,
 )
 @Serializable data class TimelineGroup(val date: String, val media: List<Media>)

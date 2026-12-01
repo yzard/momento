@@ -1,10 +1,10 @@
 use super::*;
 
 fn prepare(connection: &Connection) {
-    connection.execute_batch("CREATE TABLE media(id INTEGER PRIMARY KEY, created_at TEXT); CREATE TABLE media_access(media_id INTEGER, user_id INTEGER, deleted_at TEXT); CREATE TABLE media_metadata(media_id INTEGER, gps_latitude REAL, gps_longitude REAL, geohash TEXT, date_taken TEXT);
-        INSERT INTO media VALUES (1, '2026-01-01'), (2, '2026-01-02'), (3, '2026-01-03');
+    connection.execute_batch("CREATE TABLE media(id INTEGER PRIMARY KEY, created_at TEXT, content_hash TEXT); CREATE TABLE media_access(media_id INTEGER, user_id INTEGER, deleted_at TEXT); CREATE TABLE media_metadata(media_id INTEGER, gps_latitude REAL, gps_longitude REAL, geohash TEXT, date_taken TEXT, artifact_version INTEGER DEFAULT 0);
+        INSERT INTO media(id, created_at) VALUES (1, '2026-01-01'), (2, '2026-01-02'), (3, '2026-01-03');
         INSERT INTO media_access VALUES (1, 10, NULL), (2, 10, NULL), (2, 20, NULL), (3, 10, NULL);
-        INSERT INTO media_metadata VALUES (1, 40.1, -74.1, 'dr5abc', NULL), (2, 40.3, -74.3, 'dr5def', NULL), (3, -30, 120, 'q7abc', NULL);").unwrap();
+        INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) VALUES (1, 40.1, -74.1, 'dr5abc', NULL), (2, 40.3, -74.3, 'dr5def', NULL), (3, -30, 120, 'q7abc', NULL); UPDATE media SET content_hash = 'representative' WHERE id = 2;").unwrap();
 }
 
 fn query(user_id: i64, south: f64, north: f64) -> MapClustersQuery {
@@ -30,6 +30,10 @@ fn panning_keeps_whole_cell_centers_counts_and_representatives_and_reuses_index(
     assert_eq!(first.clusters.len(), 1);
     assert_eq!(first.clusters[0].count, 2);
     assert_eq!(first.clusters[0].representative_id, 2);
+    assert_eq!(
+        first.clusters[0].representative_asset_version.as_deref(),
+        Some("representative.0")
+    );
     assert!((first.clusters[0].lat - 40.2).abs() < 1e-9);
     let storage = indexed.indexes[0].clusters.as_ptr();
     let panned = indexed.load_map_clusters(query(10, 40.15, 40.4)).unwrap();
@@ -186,7 +190,7 @@ fn index_cache_evicts_least_recently_used_user_without_leaking_results() {
 fn small_viewport_can_query_an_index_larger_than_the_response_limit() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);
-    connection.execute_batch("WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i+1 FROM n WHERE i<5099) INSERT INTO media SELECT i, '2026-01-01' FROM n; INSERT INTO media_access SELECT id, 10, NULL FROM media WHERE id>=100; INSERT INTO media_metadata SELECT id, 50, 100, PRINTF('%08d', id), NULL FROM media WHERE id>=100;").unwrap();
+    connection.execute_batch("WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i+1 FROM n WHERE i<5099) INSERT INTO media(id, created_at) SELECT i, '2026-01-01' FROM n; INSERT INTO media_access SELECT id, 10, NULL FROM media WHERE id>=100; INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) SELECT id, 50, 100, PRINTF('%08d', id), NULL FROM media WHERE id>=100;").unwrap();
     let mut indexed = IndexedConnection::new(connection);
     let mut request = query(10, 40., 41.);
     request.precision_bits = 40;
@@ -230,14 +234,17 @@ fn intermediate_levels_split_cells_into_at_most_four_children() {
     for (index, character) in GEOHASH_ALPHABET.chars().enumerate() {
         let id = index as i64 + 1;
         connection
-            .execute("INSERT INTO media VALUES (?, '2026-01-01')", [id])
+            .execute(
+                "INSERT INTO media(id, created_at) VALUES (?, '2026-01-01')",
+                [id],
+            )
             .unwrap();
         connection
             .execute("INSERT INTO media_access VALUES (?, 10, NULL)", [id])
             .unwrap();
         connection
             .execute(
-                "INSERT INTO media_metadata VALUES (?, 40.2, -74.2, ?, NULL)",
+                "INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) VALUES (?, 40.2, -74.2, ?, NULL)",
                 rusqlite::params![id, format!("dr{character}00000")],
             )
             .unwrap();

@@ -15,17 +15,31 @@ import okio.buffer
 import okio.source
 
 internal class MediaCacheInterceptor(
-    private val cache: DiskMediaCache,
+    private val openCache: () -> DiskMediaCache,
     private val namespace: () -> String?,
     private val online: () -> Boolean,
     private val now: () -> Long,
 ) : Interceptor {
+    private val cache get() = openCache()
     private val mapGeneration = AtomicLong()
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
+        val unitHeader = chain.request().header(MediaAssetRef.HEADER)
+        val request = chain.request().newBuilder().removeHeader(MediaAssetRef.HEADER).build()
         val scope = namespace() ?: return chain.proceed(request)
-        val asset = isCachedMediaRequest(request)
+        val match = if (request.method == "GET") UNIT_PATH.matchEntire(request.url.encodedPath) else null
+        if (match != null) {
+            val id = match.groupValues[1].toLongOrNull()
+            val fields = unitHeader?.split(';',limit = 2)
+            if (id == null || fields?.size != 2 || fields[0] != id.toString()) return chain.proceed(request)
+            val rep = when (match.groupValues[2]) {
+                "preview" -> MediaRep.preview
+                "thumbnail/tiny" -> MediaRep.tiny
+                else -> MediaRep.thumbnail
+            }
+            return unitResponse(chain,request,scope,MediaAssetRef(request.url.toString(),id,fields[1],rep))
+        }
+        val asset = request.method == "GET" && AUX_IMAGE_PATH.matches(request.url.encodedPath)
         val metadata = (request.method == "POST" && request.url.encodedPath in OFFLINE_READ_PATHS) ||
             (request.method == "GET" && request.url.encodedPath == "/api/v1/client/capabilities")
         if (!asset && !metadata) {
@@ -47,7 +61,7 @@ internal class MediaCacheInterceptor(
             cached.close()
             throw IOException("Cached preview exceeds the tile allowance")
         }
-        if (cached != null && (!online() || ((asset || map) && now() - cached.metadata.validatedAt in 0 until (if (map) MAP_FRESH_MILLIS else FRESH_MILLIS)))) {
+        if (cached != null && (!online() || ((asset || map) && now() - cached.metadata.validatedAt in 0 until (if (map) MAP_FRESH_MILLIS else AUX_FRESH_MILLIS)))) {
             return cached.response(request)
         }
         // Cache complete representations, including when the video player asks for a range.
@@ -87,12 +101,45 @@ internal class MediaCacheInterceptor(
                 responseBody.contentType()?.toString(), response.header("ETag"), response.header("Last-Modified"), now(),
             ))
         } catch (_: IOException) { null } ?: return response
+        return tee(response, editor) {
+            namespace() == scope && (!(map || request.url.encodedPath.startsWith("/api/v1/faces/")) || mapGeneration.get() == generation)
+        }
+    }
+
+    private fun unitResponse(chain: Interceptor.Chain, request: Request, scope: String, ref: MediaAssetRef): Response {
+        val key = requireNotNull(ref.unitKey(scope))
+        val hit = try { cache.readUnit(key,ref.rep,now()) } catch (_: IOException) { null }
+        if (hit != null) {
+            if (namespace() != scope || request.header("Momento-Tile-Upgrade") != null && hit.length > 8L*1024*1024) {
+                hit.close()
+                throw IOException("Cached media is unavailable for this request")
+            }
+            return hit.response(request)
+        }
+        val ticket = try { cache.prepare(key,ref.mediaId,requireNotNull(ref.assetVersion)) } catch (_: IOException) { return chain.proceed(request) }
+        try {
+            // Unknown-length range probes keep Range. A complete 206 can fill the unit.
+            val response = chain.proceed(request)
+            if (response.code in listOf(401,403,404,410)) cache.evictUnit(key)
+            val body = response.body ?: return response
+            val length = body.contentLength()
+            val fullRange = response.code == 206 && length > 0 &&
+                response.header("Content-Range") == "bytes 0-${length-1}/$length"
+            if ((response.code != 200 && !fullRange) || namespace() != scope) return response
+            val editor = try { cache.beginRep(ticket,ref.rep,length,body.contentType()?.toString()) }
+                catch (_: IOException) { null } ?: return response
+            return tee(response,editor) { namespace() == scope }
+        } finally { cache.discardEmpty(ticket) }
+    }
+
+    private fun tee(response: Response, editor: CacheEditor, valid: () -> Boolean): Response {
+        val responseBody = requireNotNull(response.body)
         val source = object : ForwardingSource(responseBody.source()) {
             private fun abortCache() { try { editor.abort() } catch (_: IOException) { /* Best-effort local cache. */ } }
             override fun read(sink: Buffer, byteCount: Long): Long {
                 val read = try { super.read(sink, byteCount) } catch (error: IOException) { abortCache(); throw error }
                 try {
-                    if (namespace() != scope || ((map || request.url.encodedPath.startsWith("/api/v1/faces/")) && mapGeneration.get() != generation)) editor.abort()
+                    if (!valid()) editor.abort()
                     else if (read == -1L) editor.complete()
                     else editor.append(sink, sink.size - read, read)
                 } catch (_: IOException) { abortCache() }
@@ -165,9 +212,9 @@ internal class MediaCacheInterceptor(
         const val MAP_FRESH_MILLIS = 30_000L
         private val READ_OPERATIONS = setOf("get", "list", "status", "markers", "authenticate", "refresh")
         private const val MAP_KEY_PREFIX = "map-"
-        const val FRESH_MILLIS = 5L * 60 * 1000
-        private val MEDIA_PATH = Regex("/api/v1/(media/[^/]+/(thumbnail(/tiny)?|preview)|trash/[^/]+/(thumbnail|preview)|faces/(groups|detections)/[^/]+/thumbnail|places/[^/]+/thumbnail)")
-        fun isCachedMediaRequest(request: Request): Boolean = request.method == "GET" && MEDIA_PATH.matches(request.url.encodedPath)
+        const val AUX_FRESH_MILLIS = 5L * 60 * 1000
+        private val UNIT_PATH = Regex("/api/v1/(?:media|trash)/([0-9]+)/(thumbnail(?:/tiny)?|preview)")
+        private val AUX_IMAGE_PATH = Regex("/api/v1/(faces/(groups|detections)/[^/]+/thumbnail|places/[^/]+/thumbnail)")
         val OFFLINE_READ_PATHS = setOf(
             "/api/v1/user/get", "/api/v1/timeline/list", "/api/v1/album/list", "/api/v1/album/get",
             "/api/v1/places/list", "/api/v1/places/get", "/api/v1/faces/groups/list", "/api/v1/faces/groups/get",

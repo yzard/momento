@@ -1,3 +1,7 @@
+import { mediaCache } from './cache/mediaCache'
+import { dropNamespace } from './cache/namespace'
+import type { UnitIdentity, Rep } from './cache/unitKey'
+import type { Writer } from './cache/idbUnitStore'
 import * as session from './loadSession'
 import { ObjectUrlCache, type Asset } from './objectUrlCache'
 import { previewLimit } from './upgradePolicy'
@@ -7,7 +11,15 @@ interface Listener {
   resolve: (asset: Asset) => void
   reject: (err: unknown) => void
 }
+interface Target {
+  key: string
+  unit: UnitIdentity
+  rep: Rep
+}
 interface Job {
+  url: string
+  target?: Target
+  writer?: Writer
   key: string
   priority: Priority
   controller: AbortController
@@ -28,6 +40,7 @@ export class LoadScheduler {
   private observers = new Set<() => void>()
   private retained: ReadonlySet<string> = new Set()
   private generation = 0
+  private wanted: ReadonlySet<string> = new Set()
   snapshot = () => this.generation
   subscribe = (fn: () => void) => {
     this.observers.add(fn)
@@ -36,25 +49,43 @@ export class LoadScheduler {
     }
   }
   beginGeneration(keep: ReadonlySet<string> = new Set()) {
-    this.retained = new Set([...this.jobs.keys()].filter((key) => keep.has(key)))
-    for (const job of this.jobs.values()) if (!keep.has(job.key)) this.cancel(job)
+    this.wanted = keep
+    this.retained = new Set(
+      [...this.jobs.values()].filter((job) => keep.has(job.url)).map((job) => job.key)
+    )
+    for (const job of this.jobs.values()) if (!keep.has(job.url)) this.cancel(job)
     session.begin()
     this.generation++
     this.observers.forEach((fn) => fn())
   }
   end() {
+    this.generation++
     this.retained = new Set()
+    this.wanted = new Set()
     for (const job of this.jobs.values()) this.cancel(job)
     session.end()
   }
   reset() {
+    this.generation++
     this.retained = new Set()
+    this.wanted = new Set()
     for (const j of this.jobs.values()) this.cancel(j)
-    this.thumbnails.clear()
-    this.previews.clear()
+    dropNamespace()
+    this.clearMemory()
     session.reset()
   }
-  load(key: string, priority: Priority, signal: AbortSignal): Promise<Asset> {
+  clearMemory() {
+    this.thumbnails.clear()
+    this.previews.clear()
+  }
+  tier(priority: Priority) {
+    return preview(priority) ? this.previews : this.thumbnails
+  }
+  canResume(generation: number, url: string) {
+    return generation === this.generation || this.wanted.has(url)
+  }
+  load(url: string, priority: Priority, signal: AbortSignal, target?: Target): Promise<Asset> {
+    const key = target?.key ?? url
     if (signal.aborted) return Promise.reject(aborted())
     const hit = (preview(priority) ? this.previews : this.thumbnails).acquire(key)
     if (hit) {
@@ -68,6 +99,8 @@ export class LoadScheduler {
     if (!job) {
       job = {
         key,
+        url,
+        target,
         priority,
         controller: new AbortController(),
         listeners: new Set(),
@@ -91,7 +124,10 @@ export class LoadScheduler {
       const listener = {
         resolve: (asset: Asset) => {
           signal.removeEventListener('abort', abort)
-          resolve(asset)
+          if (priority === 5 && asset.size > previewLimit) {
+            asset.release()
+            reject(Error('Preview exceeds tile allowance'))
+          } else resolve(asset)
         },
         reject: (err: unknown) => {
           signal.removeEventListener('abort', abort)
@@ -108,6 +144,7 @@ export class LoadScheduler {
     this.jobs.delete(j.key)
     clearTimeout(j.timer)
     j.controller.abort()
+    if (j.writer) void mediaCache.abort(j.writer)
     j.listeners.forEach((l) => l.reject(aborted()))
   }
   private pump() {
@@ -126,7 +163,10 @@ export class LoadScheduler {
       j.running = true
       this.active.push(p)
       void this.fetchJob(j)
-        .catch((err) => j.listeners.forEach((l) => l.reject(err)))
+        .catch((err) => {
+          if (j.writer) void mediaCache.abort(j.writer)
+          j.listeners.forEach((l) => l.reject(err))
+        })
         .finally(() => {
           j.running = false
           this.active.splice(this.active.indexOf(p), 1)
@@ -136,8 +176,14 @@ export class LoadScheduler {
     }
   }
   private async fetchJob(j: Job) {
-    const response = await fetch(j.key, {
+    if (j.target && !j.writer) j.writer = await mediaCache.begin(j.target.unit, j.target.rep)
+    if (j.controller.signal.aborted) {
+      if (j.writer) await mediaCache.abort(j.writer)
+      throw aborted()
+    }
+    const response = await fetch(j.url, {
       credentials: 'same-origin',
+      cache: j.target || /^\/api\/v1\/(media|trash)\//.test(j.url) ? 'no-store' : 'default',
       headers: session.headers(),
       signal: j.controller.signal,
     })
@@ -172,7 +218,15 @@ export class LoadScheduler {
       j.controller.abort()
       throw Error('Preview exceeds tile allowance')
     }
+    if (j.writer && length !== null && /^\d+$/.test(length))
+      await mediaCache.reserve(j.writer, Number(length))
     const blob = await response.blob()
+    if (j.controller.signal.aborted) throw aborted()
+    if (j.priority === 5 && blob.size > previewLimit) throw Error('Preview exceeds tile allowance')
+    if (j.writer) {
+      if (response.status === 200) await mediaCache.commit(j.writer, blob)
+      else await mediaCache.abort(j.writer)
+    }
     if (j.controller.signal.aborted) throw aborted()
     const cache = preview(j.priority) ? this.previews : this.thumbnails
     const pin = cache.publish(j.key, blob)

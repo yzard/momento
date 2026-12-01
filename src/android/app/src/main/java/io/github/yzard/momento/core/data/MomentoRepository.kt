@@ -148,6 +148,7 @@ class MomentoRepository(
         return response
     }
     suspend fun originalUrl(mediaId: Long): String = mediaUrl(mediaId, "original")
+    override fun cacheNamespace() = tokenStore.mediaCacheNamespace()
     suspend fun previewUrl(mediaId: Long): String = mediaUrl(mediaId, "preview")
     override suspend fun thumbnailUrl(mediaId: Long, tiny: Boolean): String = mediaUrl(mediaId, if (tiny) "thumbnail/tiny" else "thumbnail")
     override suspend fun trashThumbnailUrl(mediaId: Long): String =

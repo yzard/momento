@@ -43,7 +43,12 @@ import Observation
         await perform {
             let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let account = SHA256Key.value(session.origin.absoluteString + ":" + String(session.user.id))
-            self.cache = try MediaCache(root: base.appending(path: "media/\(session.namespace)"), limit: self.cacheMB * 1024 * 1024)
+            let oldCache = base.appending(path: "media")
+            if FileManager.default.fileExists(atPath: oldCache.path) { try FileManager.default.removeItem(at: oldCache) }
+            let cache = try MediaCache(root: base.appending(path: "media-v2/\(session.namespace)"), origin: session.origin,
+                login: session.namespace, limit: self.cacheMB * 1024 * 1024)
+            try await cache.setLimit(self.cacheMB * 1024 * 1024)
+            self.cache = cache
             self.backup = try BackupController(api: self.api, root: base.appending(path: "backup/\(account)"))
             self.capabilities = try await self.api.capabilities()
         }
@@ -78,7 +83,7 @@ import Observation
 
     func publishAlbum(_ detail: AlbumDetail) {
         albumUpdates[detail.id] = Album(id: detail.id, name: detail.name, description: detail.description, coverMediaId: detail.coverMediaId,
-            thumbnailMediaIds: Array(detail.media.prefix(4).map(\.id)), mediaCount: Int64(detail.media.count), createdAt: detail.createdAt)
+            coverAssetVersion: detail.coverAssetVersion, thumbnailMediaIds: Array(detail.media.prefix(4).map(\.id)), thumbnailAssetVersions: detail.media.prefix(4).map(\.assetVersion), mediaCount: Int64(detail.media.count), createdAt: detail.createdAt)
         albumRevision += 1
     }
 

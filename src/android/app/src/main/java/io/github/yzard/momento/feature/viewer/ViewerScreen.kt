@@ -1,5 +1,7 @@
 package io.github.yzard.momento.feature.viewer
 
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaRep
 import io.github.yzard.momento.core.media.loading.*
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -367,15 +369,15 @@ fun ViewerScreen(
         val position=pagerState.settledPage
         val metered=UpgradePolicy.metered(context)
         suspend fun urls(idle:Boolean)=ViewerLoadPlan.create(items,position,idle,metered).map { load->
-            load to (if(load.preview)repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false))
+            load to MediaAssetRef(if(load.preview) repository.previewUrl(load.id) else repository.thumbnailUrl(load.id,false),load.id,load.assetVersion,if(load.preview) MediaRep.preview else MediaRep.thumbnail)
         }
         val plan=urls(false)
-        MediaLoadSession.begin(urls(true).map{it.second}.toSet())
+        MediaLoadSession.begin(urls(true).map{it.second.loadKey(repository.cacheNamespace())}.toSet())
         kotlinx.coroutines.coroutineScope {
             val focus=plan.filter{it.first.priority==0}.map{(entry,url)->launch {
                 try{MediaPrefetcher.load(context,repository,url,entry.priority,0)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
             }}
-            suspend fun prefetch(entry:ViewerLoad,url:String){
+            suspend fun prefetch(entry:ViewerLoad,url:MediaAssetRef){
                 try{MediaPrefetcher.load(context,repository,url,entry.priority,if(entry.preview)0 else MediaLoadSession.thumbnailSize)}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
             }
@@ -781,8 +783,11 @@ private fun VideoViewer(
         }
         return
     }
-    val player = remember(currentUrl) {
+    val player = remember(currentUrl,media.assetVersion) {
         val dataSourceFactory = OkHttpDataSource.Factory(repository.authenticatedHttpClient())
+        MediaAssetRef(currentUrl,media.id,media.assetVersion,MediaRep.preview).unitHeader?.let {
+            dataSourceFactory.setDefaultRequestProperties(mapOf(MediaAssetRef.HEADER to it))
+        }
         createViewerVideoPlayer(context, dataSourceFactory, viewerDurationHintMs(media.durationSeconds))
             .apply {
                 setMediaItem(PlayerMediaItem.fromUri(currentUrl))

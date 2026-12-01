@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { useScheduledAsset } from '../../hooks/useScheduledAsset'
 import { useProgressiveImage } from '../../hooks/useProgressiveImage'
 import { mediaApi } from '../../api/media'
 import { trashApi } from '../../api/trash'
@@ -19,7 +20,7 @@ import SelectionMark from '../media/SelectionMark'
 
 export type MediaTileItem = Pick<
   Media,
-  'id' | 'originalFilename' | 'mediaType' | 'mimeType' | 'durationSeconds'
+  'assetVersion' | 'id' | 'originalFilename' | 'mediaType' | 'mimeType' | 'durationSeconds'
 >
 
 export interface MediaTileDragProps {
@@ -50,7 +51,7 @@ function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-function useHoverPreview(mediaId: number, shouldPreview: boolean) {
+function useHoverPreview(mediaId: number, shouldPreview: boolean, video: boolean) {
   const [isHovering, setIsHovering] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
   const [isVideoPlaying, setIsVideoPlaying] = useState(false)
@@ -58,7 +59,7 @@ function useHoverPreview(mediaId: number, shouldPreview: boolean) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const hoverDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { streamURL: previewUrl, retryStreamOnce } = useMediaStreamURL(
-    shouldPreview ? mediaId : null,
+    shouldPreview && video ? mediaId : null,
     showPreview
   )
 
@@ -123,6 +124,7 @@ export default function MediaTile({
   const isVideo = media.mediaType === 'video'
   const image = useProgressiveImage<HTMLDivElement>({
     mediaId: media.id,
+    assetVersion: media.assetVersion,
     variants: {
       thumbnail: source,
       preview:
@@ -140,8 +142,17 @@ export default function MediaTile({
     media.mimeType?.toLowerCase().includes('gif') ||
     media.originalFilename.toLowerCase().endsWith('.gif')
   const shouldPreview = hoverPreview && (isVideo || isGif)
-  const preview = useHoverPreview(media.id, shouldPreview)
+  const preview = useHoverPreview(media.id, shouldPreview, isVideo)
   const previewVisible = preview.isHovering && preview.showPreview && shouldPreview
+
+  const gifPreview = useScheduledAsset(
+    previewVisible && isGif && !isVideo ? mediaApi.getPreviewURL(media.id) : null,
+    5,
+    media.id,
+    media.assetVersion,
+    'preview'
+  )
+  const hoverUrl = isVideo ? preview.previewUrl : gifPreview
 
   const formatBadge = mediaFormatBadge(media.mimeType, media.originalFilename, media.mediaType)
   const selectionMode = selected !== null
@@ -201,18 +212,17 @@ export default function MediaTile({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover animate-fade-in motion-reduce:animate-none"
         />
       )}
-      {previewVisible && preview.previewUrl ? (
+      {previewVisible && hoverUrl ? (
         isGif ? (
           <img
-            src={preview.previewUrl}
+            src={hoverUrl}
             alt={media.originalFilename}
             className="absolute inset-0 h-full w-full object-cover"
-            onError={preview.retryStreamOnce}
           />
         ) : (
           <video
             ref={preview.videoRef}
-            src={preview.previewUrl}
+            src={hoverUrl}
             className="absolute inset-0 h-full w-full object-cover"
             autoPlay
             muted

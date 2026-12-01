@@ -8,8 +8,8 @@ export default function MapPage() {
   const lightbox = useLightbox()
 
   const handlePhotoClick = useCallback(
-    (mediaId: number) => {
-      lightbox.openAtIndex([mediaId], 0)
+    (mediaId: number, assetVersion: string | null | undefined) => {
+      lightbox.openAtIndex([mediaId], 0, [assetVersion])
     },
     [lightbox]
   )
@@ -22,7 +22,11 @@ export default function MapPage() {
         if (response.items.length === 0) return
         const ids = response.items.map((item) => item.id)
         const targetIndex = representativeId ? ids.findIndex((id) => id === representativeId) : -1
-        lightbox.openAtIndex(ids, targetIndex >= 0 ? targetIndex : 0)
+        lightbox.openAtIndex(
+          ids,
+          targetIndex >= 0 ? targetIndex : 0,
+          response.items.map((item) => item.assetVersion)
+        )
       } catch {
         console.error('Failed to load cluster media')
       }

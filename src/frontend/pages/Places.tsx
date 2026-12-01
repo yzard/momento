@@ -131,7 +131,7 @@ function PlaceList() {
 function PlaceCard({ place }: { place: PlaceSummary }) {
   const cardRef = useRef<HTMLAnchorElement>(null)
   const [path, setPath] = useState<string | null>(null)
-  const thumbnailUrl = useScheduledAsset(path, 2)
+  const thumbnailUrl = useScheduledAsset(path, 2, null, null, 'thumbnail')
   useEffect(() => {
     if (!cardRef.current) return
     let active = true
@@ -197,7 +197,11 @@ function PlaceDetail({ placeId, close }: { placeId: string; close: () => void })
   })
 
   const openMedia = (selectedMedia: Media) => {
-    lightbox.open(selectedMedia.id, mediaIds)
+    lightbox.open(
+      selectedMedia.id,
+      mediaIds,
+      media.map((item) => item.assetVersion)
+    )
   }
 
   const backLink = (

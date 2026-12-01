@@ -70,6 +70,11 @@ Non-goals
 
 ### 3.1 Shared model (all clients)
 
+Clients read the local media unit before they enter the priority queue. A unit groups one media ID and asset version within a login.
+A thumbnail, tiny thumbnail, or preview hit returns local bytes. An all-hit view sends zero media requests or load-session calls.
+The first miss with load headers opens the session. A later generation change sends a begin request only while the session is open.
+Ending an open session sends one end request. Navigation still cancels local work outside the retained set.
+
 Each client process has one **load session**:
 
 - `sessionId`: a random UUIDv4, created once per app process (Android, iOS) or per browser tab
@@ -153,7 +158,10 @@ the tiny thumbnail where a tiny one was used (map markers).
   - the `Content-Length` check for P5,
   - ordering control.
 
-  The browser HTTP cache still applies (`Cache-Control: private`). Tiles render `<img src={blobUrl}>`.
+  The browser keeps versioned blobs in IndexedDB and renders object URLs. Settings → Media cache shows usage and supports resizing and clearing.
+  The choices are 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
+  The browser caps the selected budget at half the estimated storage quota when an estimate exists.
+  Web video playback streams range requests. The cache stores video posters.
 - `useLazyImage` becomes `useProgressiveImage({ mediaId, variants, priority, rootMargin })`. It
   returns `{ targetRef, thumbnailUrl, previewUrl, state }`. On unmount or when the target leaves
   the viewport, it aborts the request if it is still queued or in flight. Tiles cross-fade from
@@ -162,7 +170,7 @@ the tiny thumbnail where a tiny one was used (map markers).
   and callers in `MediaTile.tsx`, `Places.tsx`, and `Lightbox.tsx` are updated. Hover video
   preview (`useMediaStreamURL`) and viewer video playback keep using tickets.
 - Route changes call `scheduler.beginGeneration()`. This aborts every controller of the old
-  generation and fires `POST /api/v1/media-load/begin`. `pagehide` sends
+  generation outside the retained set. An open session sends `POST /api/v1/media-load/begin`. For an open session, `pagehide` sends
   `POST /api/v1/media-load/end` with `fetch(..., { keepalive: true })`.
 
 ### 3.3 Android (`src/android/.../`)

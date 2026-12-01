@@ -5,6 +5,17 @@ SwiftUI, PhotoKit, MapKit, AVKit, Keychain, and native Liquid Glass. The minimum
 iOS 26. The client talks only to the existing Momento API; it does not connect directly
 to the inference service.
 
+## Media cache
+
+Each login owns an on-disk cache in Application Support under `media-v2/<namespace>/`. The first launch with this format clears the legacy media cache.
+Each media unit groups thumbnails, tiny map thumbnails, and image previews by media ID and opaque asset version.
+A local hit skips the load queue and sends zero network requests. The first miss opens the load session through its request headers.
+Trash and library views share the same unit. Items without a version stay in memory for the session.
+A read or write refreshes the whole unit. Eviction also invalidates its pending writes.
+A unit can use up to one eighth of the selected limit. Face and place thumbnails share a separate one-eighth pool with five-minute validation.
+Settings offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
+Video playback streams the original through the authenticated asset loader.
+
 ## Build and run
 
 macOS, Xcode with an installed iOS SDK/simulator runtime, and XcodeGen are required.

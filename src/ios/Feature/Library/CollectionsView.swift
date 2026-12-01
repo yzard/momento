@@ -147,7 +147,11 @@ struct CollectionsView: View {
             ForEach(albums) { album in
                 Button {
                     target = CollectionTarget(destination: .albums, numericId: album.id, stringId: "", title: album.name)
-                } label: { CollectionCover(paths: album.thumbnailMediaIds.prefix(4).map { "media/\($0)/thumbnail" }, title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1) }
+                } label: { CollectionCover(paths: album.thumbnailMediaIds.prefix(4).map { "media/\($0)/thumbnail" }, title: album.name, subtitle: nil, badge: "\(album.mediaCount) items", aspect: 1,
+                    refs: album.thumbnailMediaIds.prefix(4).enumerated().map { index,id in
+                        let versions = album.thumbnailAssetVersions ?? []
+                        return MediaAssetRef(id, versions.indices.contains(index) ? versions[index] : (id == album.coverMediaId ? album.coverAssetVersion : nil),.thumbnail)
+                    }) }
                     .buttonStyle(.plain)
                     .overlay(alignment: .topTrailing) {
                         Button("Delete \(album.name)", systemImage: "trash") { deletingAlbum = album }
@@ -223,7 +227,7 @@ struct CollectionsView: View {
                     trashSelecting = true
                     if !selection.insert(item.id).inserted { selection.remove(item.id) }
                 } label: {
-                    CollectionCover(paths: ["trash/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: retention(item), aspect: 1,progressiveId:item.id,imageMedia:item.mediaType=="image")
+                    CollectionCover(paths: ["trash/\(item.id)/thumbnail"], title: nil, subtitle: nil, badge: retention(item), aspect: 1,progressiveId:item.id,assetVersion:item.assetVersion,imageMedia:item.mediaType=="image")
                         .overlay(alignment: .topLeading) {
                             if trashSelecting { SelectionMark(selected: selection.contains(item.id)).padding(6) }
                         }

@@ -113,6 +113,12 @@ function AlbumCollection({
             countText={memoryCountLabel(album.mediaCount)}
             coverUrl={thumbnailUrls[0] ?? null}
             coverUrls={thumbnailUrls}
+            coverRefs={album.thumbnailMediaIds.map((mediaId, index) => ({
+              mediaId,
+              assetVersion:
+                album.thumbnailAssetVersions?.[index] ??
+                (mediaId === album.coverMediaId ? album.coverAssetVersion : null),
+            }))}
             fallbackIcon={<Folder className="h-10 w-10 text-muted-foreground/50" />}
             aspect="square"
             ariaLabel={`${album.name}, ${memoryCountLabel(album.mediaCount)}`}

@@ -1,5 +1,7 @@
 package io.github.yzard.momento.core.media.loading
 
+import io.github.yzard.momento.core.cache.MediaAssetRef
+import io.github.yzard.momento.core.cache.MediaCacheStore
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
@@ -109,6 +111,9 @@ internal class MediaLoadQueue<T>(
         }
     }
 
+    suspend fun loadAsset(key: String, priority: Int, local: suspend () -> T?, network: suspend (Int) -> T): T =
+        local() ?: load(key,priority,network)
+
     suspend fun load(url: String, priority: Int, read: suspend (Int) -> T): T {
         val work = queue.getOrPut(url) { Work(url, priority, read) }
         work.priority = minOf(work.priority, priority)
@@ -123,25 +128,62 @@ internal class MediaLoadQueue<T>(
 
 // All mutable queue state and decoded bitmaps belong to the session's main dispatcher.
 object MediaPrefetcher {
-    private val neighbors = LruCache<String, Bitmap>(24)
-    private val queue = MediaLoadQueue<Bitmap>(MediaLoadSession.scope) { path, priority, bitmap ->
-        if (priority == 1 || priority == 3) neighbors.put(path, bitmap)
+    private val decoded = lazy { LruCache<String, Bitmap>(24) }
+    private val neighbors by decoded
+    private val pending = lazy {
+        MediaLoadQueue<Bitmap>(MediaLoadSession.scope) { path, priority, bitmap ->
+            if (priority == 1 || priority == 3) neighbors.put(path, bitmap)
+        }
     }
+    private val queue by pending
     internal val allowance = PreviewAllowance()
-    fun reset() { allowance.reset(); neighbors.evictAll() }
-    fun cancelExcept(keep: Set<String>) = queue.cancelExcept(keep)
+    fun reset() { allowance.reset(); if (decoded.isInitialized()) neighbors.evictAll() }
+    fun cancelExcept(keep: Set<String>) { if (pending.isInitialized()) queue.cancelExcept(keep) }
 
-    suspend fun load(context: Context, repository: AuthenticatedMediaRepository, url: String,
+    suspend fun load(context: Context, repository: AuthenticatedMediaRepository, ref: MediaAssetRef,
                      priority: Int, pixels: Int): Bitmap = withContext(Dispatchers.Main.immediate) {
-        if (priority == 1 || priority == 3) neighbors.get(url)?.let { return@withContext it }
-        queue.load(url, priority) { actualPriority ->
-                val request = ImageRequest.Builder(context).data(url).allowHardware(false)
-                if (pixels > 0 && actualPriority != 0 && actualPriority != 4) request.size(pixels, pixels)
-                if (actualPriority == 5) request.setHeader("Momento-Tile-Upgrade", "1")
-                when (val result = repository.authenticatedImageLoader(context).execute(request.build())) {
-                    is SuccessResult -> result.drawable.toBitmap()
-                    is ErrorResult -> throw result.throwable
-                }
+        val namespace = repository.cacheNamespace()
+        val key = ref.loadKey(namespace)
+        val unitKey = ref.unitKey(namespace)
+        val memory = neighbors.get(key)
+        if (memory != null && priority != 5) {
+            if (unitKey != null) withContext(Dispatchers.IO) {
+                try { MediaCacheStore.get(context).disk.readUnit(unitKey,ref.rep,System.currentTimeMillis())?.close() }
+                catch (_: IOException) { /* The decoded bitmap remains usable. */ }
+            }
+            if (namespace != repository.cacheNamespace()) throw CancellationException()
+            return@withContext memory
+        }
+        suspend fun decode(data: Any, actualPriority: Int): Bitmap {
+            val request = ImageRequest.Builder(context).data(data).allowHardware(false)
+            if (pixels > 0 && actualPriority != 0 && actualPriority != 4) request.size(pixels,pixels)
+            if (data is String) {
+                ref.unitHeader?.let { request.setHeader(MediaAssetRef.HEADER,it) }
+                if (actualPriority == 5) request.setHeader("Momento-Tile-Upgrade","1")
+            }
+            return when (val result = repository.authenticatedImageLoader(context).execute(request.build())) {
+                is SuccessResult -> result.drawable.toBitmap()
+                is ErrorResult -> throw result.throwable
+            }
+        }
+        queue.loadAsset(key,priority,local = {
+            val snapshot = unitKey?.let { withContext(Dispatchers.IO) {
+                try { MediaCacheStore.get(context).disk.readUnit(it,ref.rep,System.currentTimeMillis()) }
+                catch (_: IOException) { null }
+            } }
+            snapshot?.use {
+                if (priority == 5 && it.length > 8L * 1024 * 1024) throw IOException("Cached preview exceeds the tile allowance")
+                val bitmap = decode(it.file,priority)
+                if (namespace != repository.cacheNamespace()) throw CancellationException()
+                if (priority == 1 || priority == 3) neighbors.put(key,bitmap)
+                bitmap
+            }
+        }) { actualPriority ->
+            if (namespace != repository.cacheNamespace()) throw CancellationException()
+            decode(ref.url,actualPriority).also {
+                if (namespace != repository.cacheNamespace()) throw CancellationException()
+                if (unitKey == null) neighbors.put(key,it)
+            }
         }
     }
 }

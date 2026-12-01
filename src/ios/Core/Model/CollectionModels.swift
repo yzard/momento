@@ -87,6 +87,7 @@ struct TrashMedia: Codable, Sendable {
     var durationSeconds: Double?
     var dateTaken: String?
     var deletedAt: String
+    var assetVersion: String?
     var createdAt: String
 }
 
@@ -122,6 +123,7 @@ struct MapCluster: Codable, Sendable {
     var lng: Double
     var count: Int64
     var representativeId: Int64
+    var representativeAssetVersion: String?
 }
 
 struct MapClustersResponse: Codable, Sendable {

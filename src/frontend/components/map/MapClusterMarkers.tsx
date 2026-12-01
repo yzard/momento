@@ -22,6 +22,8 @@ export default function MapClusterMarkers({ clusters, onClusterClick }: MapClust
             latitude={latitude}
             longitude={longitude}
             count={count}
+            representativeAssetVersion={cluster.properties.representativeAssetVersion}
+
             representativeId={representativeId}
             selected={selected === representativeId}
             onClick={() => {
