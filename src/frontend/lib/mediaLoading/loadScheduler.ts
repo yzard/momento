@@ -144,7 +144,8 @@ export class LoadScheduler {
     this.jobs.delete(j.key)
     clearTimeout(j.timer)
     j.controller.abort()
-    if (j.writer) void mediaCache.abort(j.writer)
+    // An active fetch owns its writer until the body fails or the commit finishes.
+    if ((!j.running || j.timer) && j.writer) void mediaCache.abort(j.writer)
     j.listeners.forEach((l) => l.reject(aborted()))
   }
   private pump() {
@@ -226,7 +227,13 @@ export class LoadScheduler {
     if (j.writer && length !== null && /^\d+$/.test(length))
       await mediaCache.reserve(j.writer, Number(length))
     const blob = await response.blob()
-    if (j.controller.signal.aborted) throw aborted()
+    if (
+      length !== null &&
+      /^\d+$/.test(length) &&
+      !response.headers.has('Content-Encoding') &&
+      blob.size !== Number(length)
+    )
+      throw Error('Incomplete media response')
     if (j.priority === 5 && blob.size > previewLimit) throw Error('Preview exceeds tile allowance')
     if (j.writer) {
       if (response.status === 200) await mediaCache.commit(j.writer, blob)

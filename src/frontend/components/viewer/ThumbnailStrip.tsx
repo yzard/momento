@@ -9,7 +9,7 @@ const OVERSCAN = 2
 
 interface ThumbnailStripProps {
   versions?: readonly (string | null | undefined)[]
-  currentVersion?: string | null
+  currentVersion: string | null | undefined
   mediaIds: number[]
   currentIndex: number
   onIndexChange: (index: number) => void
@@ -95,12 +95,18 @@ export function ThumbnailStrip({
               className={`absolute top-0 h-14 w-14 cursor-pointer overflow-hidden rounded-tile border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${index === currentIndex ? 'border-foreground' : 'border-transparent opacity-70 hover:opacity-100'}`}
               style={{ left: index * ITEM_WIDTH + 2 }}
             >
-              <StripImage
-                id={id}
-                version={
-                  index === currentIndex ? (currentVersion ?? versions?.[index]) : versions?.[index]
-                }
-              />
+              {(index !== currentIndex ||
+                currentVersion !== undefined ||
+                versions?.[index] !== undefined) && (
+                <StripImage
+                  id={id}
+                  version={
+                    index === currentIndex
+                      ? (currentVersion ?? versions?.[index])
+                      : versions?.[index]
+                  }
+                />
+              )}
             </button>
           )
         })}

@@ -1,4 +1,5 @@
 import { scheduler, type Priority } from '../loadScheduler'
+import type { Asset } from '../objectUrlCache'
 import { previewLimit } from '../upgradePolicy'
 import { mediaCache } from './mediaCache'
 import { currentNamespace } from './namespace'
@@ -11,7 +12,11 @@ export interface AssetRequest {
   priority: Priority
   signal: AbortSignal
 }
-export async function loadMediaAsset({ ref, rep, url, priority, signal }: AssetRequest) {
+// Return memory hits synchronously so the viewer can pin the URL before its first paint.
+export function resolveMediaAsset(
+  { ref, rep, url, priority, signal }: AssetRequest,
+  onMiss: () => void
+): Asset | Promise<Asset> {
   signal.throwIfAborted()
   const namespace = currentNamespace()
   const unit = namespace && ref ? unitIdentity(namespace, ref) : null
@@ -26,15 +31,22 @@ export async function loadMediaAsset({ ref, rep, url, priority, signal }: AssetR
     }
     return hit
   }
-  if (!unit) return scheduler.load(url, priority, signal)
+  const download = () => {
+    onMiss()
+    return scheduler.load(url, priority, signal, unit ? { key, unit, rep } : undefined)
+  }
+  if (!unit) return download()
   const generation = scheduler.snapshot()
-  const blob = await mediaCache.read(unit.unitKey, rep)
-  signal.throwIfAborted()
-  if (namespace !== currentNamespace() || !scheduler.canResume(generation, url))
-    throw new DOMException('Load cancelled', 'AbortError')
-  if (blob) {
+  return mediaCache.read(unit.unitKey, rep).then((blob) => {
+    signal.throwIfAborted()
+    if (namespace !== currentNamespace() || !scheduler.canResume(generation, url))
+      throw new DOMException('Load cancelled', 'AbortError')
+    if (!blob) return download()
     if (priority === 5 && blob.size > previewLimit) throw Error('Preview exceeds tile allowance')
     return tier.publish(key, blob)
-  }
-  return scheduler.load(url, priority, signal, { key, unit, rep })
+  })
+}
+
+export async function loadMediaAsset(request: AssetRequest) {
+  return resolveMediaAsset(request, () => {})
 }

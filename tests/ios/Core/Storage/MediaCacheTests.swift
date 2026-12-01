@@ -56,6 +56,33 @@ struct CacheFixture {
 }
 
 final class MediaCacheTests: XCTestCase {
+    func testReceivedPreviewCommitsBeforeCancelledDeliveryAndReopensLocally() async throws {
+        let f = try CacheFixture()
+        defer { f.cleanup() }
+        let ref = MediaAssetRef(1, "v", .preview)
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        let generation = await f.cache.epoch
+        let http = try XCTUnwrap(HTTPURLResponse(url: f.session.origin, statusCode: 200, httpVersion: nil, headerFields: nil))
+        let download = Task {
+            try await f.cache.receive(ref, rep: .preview, generation: generation) {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return (png, http)
+            }
+        }
+        do { _ = try await download.value; XCTFail("Expected delivery cancellation") }
+        catch is CancellationError {}
+        XCTAssertNil(f.cache.previewInMemory(ref))
+        let first = try await f.cache.viewerPreview(ref, api: f.api) {
+            XCTFail("Unexpected thumbnail on disk hit")
+        }
+        XCTAssertTrue(first.cached)
+        XCTAssertTrue(f.cache.previewInMemory(ref) === first.image)
+        XCTAssertNil(f.cache.previewInMemory(MediaAssetRef(1, "next", .preview)))
+        XCTAssertTrue(f.requests.isEmpty)
+        try await f.cache.clear()
+        XCTAssertNil(f.cache.previewInMemory(ref))
+    }
+
     func testPersistentHitsBypassOccupiedQueueAndDoNotOpenSession() async throws {
         let f = try CacheFixture()
         defer { f.cleanup() }

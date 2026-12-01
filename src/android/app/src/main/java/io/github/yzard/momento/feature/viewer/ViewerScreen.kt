@@ -382,7 +382,9 @@ fun ViewerScreen(
                 try{MediaPrefetcher.load(context,repository,url,entry.priority,if(entry.preview)0 else MediaLoadSession.thumbnailSize)}
                 catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){}
             }
-            plan.filter{it.first.priority in 1..3}.forEach{(entry,url)->launch{prefetch(entry,url)}}
+            plan.filter { (entry, _) ->
+                entry.priority == 3 || (entry.priority == 1 && items[position].mediaType != "image")
+            }.forEach { (entry, url) -> launch { prefetch(entry, url) } }
             focus.forEach{it.join()}
             plan.filter{it.first.priority==4}.forEach{(entry,url)->launch{prefetch(entry,url)}}
             delay(1000)

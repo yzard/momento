@@ -227,7 +227,12 @@ private struct MediaPage: View {
     let controls: Bool
     let toggleControls: () -> Void
     @State private var thumbnail:UIImage?
-    @State private var image: UIImage?
+    @State private var loadedPreview: UIImage?
+    @State private var localMiss = false
+    private var previewRef: MediaAssetRef { MediaAssetRef(item.id, item.assetVersion, .preview) }
+    private var image: UIImage? {
+        loadedPreview ?? (localMiss ? nil : model.cache?.previewInMemory(previewRef))
+    }
     @State private var error: String?
     @State private var zoom: CGFloat = 1
     private var mediaAspect: CGFloat? {
@@ -243,7 +248,7 @@ private struct MediaPage: View {
                     if active && playback.mediaID == item.id {
                         VideoPlaybackView(playback: playback, controls: controls, toggleControls: toggleControls)
                     } else { RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail)) }
-                } else if let aspect = mediaAspect, image != nil || thumbnail != nil {
+                } else if let aspect = mediaAspect, image != nil || (localMiss && thumbnail != nil) {
                     let fitWidth = min(viewport.size.width, viewport.size.height * aspect)
                     let width = fitWidth * zoom * magnification
                     let height = width / aspect
@@ -253,7 +258,7 @@ private struct MediaPage: View {
                                 ZStack {
                                     if let image {
                                         Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
-                                    } else if let thumbnail {
+                                    } else if localMiss, let thumbnail {
                                         Image(uiImage: thumbnail).resizable().scaledToFill().transition(.opacity)
                                     }
                                 }
@@ -270,18 +275,22 @@ private struct MediaPage: View {
                 else { ProgressView().tint(.white) }
             }.frame(width: viewport.size.width, height: viewport.size.height)
         }
-        .task(id: "\(active)-\(MediaLoadDisplay.shared.revision)") {
-            if active,let cache=model.cache,let bytes=try? await cache.data(ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail),rep: .thumbnail,api:model.api,priority:1),!Task.isCancelled {thumbnail=UIImage(data:bytes)}
+        .task(id: "\(active)-\(localMiss)-\(MediaLoadDisplay.shared.revision)") {
+            guard active, localMiss, loadedPreview == nil, let cache = model.cache else { return }
+            let ref = MediaAssetRef(item.id, item.assetVersion, .thumbnail)
+            if let bytes = try? await cache.data(ref: ref, rep: .thumbnail, api: model.api, priority: 1),
+               !Task.isCancelled { thumbnail = UIImage(data: bytes) }
         }
         .task(id: "\(active)-\(MediaLoadDisplay.shared.revision)") {
-            guard active, item.mediaType != "video", image == nil else { return }
+            guard active else { localMiss = false; thumbnail = nil; return }
+            guard item.mediaType != "video", loadedPreview == nil, let cache = model.cache else { return }
             do {
-                if let cache = model.cache {
-                    let data = try await cache.data(ref: MediaAssetRef(item.id,item.assetVersion,.preview),rep: .preview, api: model.api,priority:0)
-                    guard let decoded = UIImage(data: data) else { throw ClientError.message("This image could not be decoded.") }
-                    try Task.checkCancellation()
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { image = decoded }
+                let result = try await cache.viewerPreview(previewRef, api: model.api) {
+                    if !Task.isCancelled { localMiss = true }
                 }
+                try Task.checkCancellation()
+                let animate = !result.cached && thumbnail != nil && mediaAspect != nil && !reduceMotion
+                withAnimation(animate ? .easeOut(duration: 0.15) : nil) { loadedPreview = result.image }
             } catch is CancellationError { }
             catch { self.error = error.localizedDescription }
         }

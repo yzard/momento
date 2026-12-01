@@ -1,5 +1,6 @@
 package io.github.yzard.momento.core.media.loading
 
+import io.github.yzard.momento.core.ui.ViewerPreviewState
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,11 +20,50 @@ class MediaPrefetcherTest {
             MediaLoadSession.rotateIdentity()
             MediaLoadSession.configure(api,true,400)
             MediaLoadSession.begin()
-            assertEquals(42,queue.loadAsset("unit#thumbnail",2,{42}) { error("Network on a hit") })
+            assertEquals(42,queue.loadAsset("unit#thumbnail",2,{42},{ error("Unexpected miss") }) { error("Network on a hit") })
             MediaLoadSession.end()
             assertEquals(0,queued)
             assertEquals(0,calls)
         } finally { MediaLoadSession.supported = false; scope.cancel() }
+    }
+
+    @Test fun reopenPresentsLocalPreviewBeforeThumbnailEvenWithFocusSlotOccupied() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val queue = MediaLoadQueue<String>(scope) { _, _, _ -> }
+        var memory: String? = null
+        var disk: String? = null
+        var requests = 0
+        val frames = mutableListOf<String>()
+        suspend fun open() {
+            val page = ViewerPreviewState(memory)
+            assertFalse(page.showThumbnail)
+            assertEquals(memory, page.image)
+            page.resolve { onMiss ->
+                queue.loadAsset("photo", 0, { yield(); disk }, onMiss) {
+                    assertTrue(page.showThumbnail)
+                    frames += "thumbnail"
+                    requests++
+                    "preview".also { disk = it }
+                }
+            }
+            if (requests == 1 && frames.isEmpty()) assertFalse(page.showThumbnail)
+            frames += requireNotNull(page.image)
+            memory = page.image
+        }
+        try {
+            open()
+            assertEquals(listOf("thumbnail", "preview"), frames)
+            val started = CompletableDeferred<Unit>()
+            scope.launch { queue.load("occupied", 0) { started.complete(Unit); awaitCancellation() } }
+            started.await()
+            repeat(2) { reopen ->
+                frames.clear()
+                if (reopen == 1) memory = null
+                withTimeout(1000) { open() }
+                assertEquals(listOf("preview"), frames)
+            }
+            assertEquals(1, requests)
+        } finally { scope.cancel() }
     }
 
     @Test fun previewAllowanceAndConcurrentWorkAreBounded() {

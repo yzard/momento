@@ -78,8 +78,10 @@ class MomentoAsyncImageInstrumentedTest {
         }
         val media = Media(987654, "fixture.png", "fixture.png", "image", width = 8, height = 2, createdAt = "")
         composeRule.setContent {
-            ProgressiveMomentoImage(media, repository, false, false, true, true,
+            androidx.compose.runtime.CompositionLocalProvider(LocalMediaOrigin provides "https://images.invalid") {
+                ProgressiveMomentoImage(media, repository, false, false, true, true,
                 androidx.compose.ui.layout.ContentScale.Fit, Modifier.size(80.dp).testTag("progressive"))
+            }
         }
         fun center() = composeRule.onNodeWithTag("progressive").captureToImage().let {
             it.toPixelMap()[it.width / 2, it.height / 2]

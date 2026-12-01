@@ -123,17 +123,29 @@ internal class MediaCacheInterceptor(
     private fun tee(response: Response, editor: CacheEditor, valid: () -> Boolean): Response {
         val responseBody = requireNotNull(response.body)
         val source = object : ForwardingSource(responseBody.source()) {
+            private val expected = responseBody.contentLength()
+            private var written = 0L
             private fun abortCache() { try { editor.abort() } catch (_: IOException) { /* Best-effort local cache. */ } }
             override fun read(sink: Buffer, byteCount: Long): Long {
                 val read = try { super.read(sink, byteCount) } catch (error: IOException) { abortCache(); throw error }
                 try {
                     if (!valid()) editor.abort()
                     else if (read == -1L) editor.complete()
-                    else editor.append(sink, sink.size - read, read)
+                    else {
+                        editor.append(sink, sink.size - read, read)
+                        written += read
+                        if (written == expected) editor.complete()
+                    }
                 } catch (_: IOException) { abortCache() }
                 return read
             }
-            override fun close() { try { super.close() } finally { abortCache() } }
+            override fun close() {
+                try { super.close() } finally {
+                    try {
+                        if (written == expected && valid()) editor.complete() else editor.abort()
+                    } catch (_: IOException) { abortCache() }
+                }
+            }
         }.buffer()
         return response.newBuilder().body(object : ResponseBody() {
             override fun contentType() = responseBody.contentType()

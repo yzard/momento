@@ -155,6 +155,22 @@ class MediaCacheTest {
         assertTrue(directory.listFiles()!!.sumOf { it.length() } <= 25_000)
     }
 
+    @Test fun previewCloseWithoutEofCommitsOnlyTheCompleteDeclaredBody() {
+        val preview = url.replace("thumbnail", "preview")
+        val content = "x".repeat(16_384)
+        for (count in listOf(8192, content.length)) {
+            val directory = temporary.newFolder()
+            val http = client(DiskMediaCache(directory, 1024 * 1024)) { response(it, content, 200, "tag") }
+            val request = Request.Builder().url(preview).header(MediaAssetRef.HEADER, "1;v1").build()
+            http.newCall(request).execute().use {
+                assertEquals(content.take(count), it.body!!.source().readUtf8(count.toLong()))
+            }
+            val reopened = client(DiskMediaCache(directory, 1024 * 1024)) { throw IOException("Offline") }
+            if (count == content.length) assertEquals(content, read(reopened, preview))
+            else assertThrows(IOException::class.java) { read(reopened, preview) }
+        }
+    }
+
     @Test fun cancelledOrOversizedDownloadsDoNotPublishPartialEntries() {
         val directory = temporary.newFolder()
         val cache = DiskMediaCache(directory, 240_000)

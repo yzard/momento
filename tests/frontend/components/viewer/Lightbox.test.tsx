@@ -1,3 +1,7 @@
+import 'fake-indexeddb/auto'
+import { Blob as NodeBlob } from 'node:buffer'
+import { activateNamespace } from '../../../../src/frontend/lib/mediaLoading/cache/namespace'
+import { scheduler } from '../../../../src/frontend/lib/mediaLoading/loadScheduler'
 import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
 useAssetFixture()
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -15,7 +19,7 @@ vi.mock('../../../../src/frontend/api/media', () => ({
     getBatch: mocks.getBatch,
     getPreviewURL: mocks.getPreviewURL,
     getFileStreamURL: mocks.getFileStreamURL,
-    getThumbnailURL: (id: number) => `/thumbnail/${id}`,
+    getThumbnailURL: (id: number, size: string) => `/thumbnail/${id}/${size}`,
   },
 }))
 
@@ -80,6 +84,59 @@ describe('Lightbox', () => {
     expect(thumbnail.style.objectFit).toBe('contain')
     expect(stage.querySelectorAll('img')).toHaveLength(1)
     expect(thumbnail.style.aspectRatio).toBe('4')
+  })
+
+  it('reopens a versioned photo directly from memory and IndexedDB without asset requests', async () => {
+    const id = 8101
+    activateNamespace(1, true)
+    vi.stubGlobal('Blob', NodeBlob)
+    const serveAsset = fetch
+    const lookup = vi.fn((url: RequestInfo | URL, init?: RequestInit) =>
+      String(url).endsWith('/normal')
+        ? Promise.reject(new Error('Normal thumbnail unavailable'))
+        : serveAsset(url, init)
+    )
+    vi.stubGlobal('fetch', lookup)
+    mocks.getBatch.mockResolvedValue([{ ...photo(id), assetVersion: 'A', width: 80, height: 40 }])
+    const open = () => render(viewer([id], 0))
+    const first = open()
+    const image = () => screen.getByRole('img', { name: `${id}.jpg` })
+    await waitFor(() => expect(image().style.objectFit).toBe('contain'))
+    await waitFor(() =>
+      expect(
+        first.container.querySelector('[aria-current="true"] img')?.getAttribute('src')
+      ).toBeTruthy()
+    )
+    first.unmount()
+
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockImplementation(() => new Promise(() => {}))
+    try {
+      for (const disk of [false, true]) {
+        if (disk) scheduler.clearMemory()
+        lookup.mockClear()
+        const frames: string[] = []
+        const observer = new MutationObserver(() => {
+          const photo = screen.queryByRole('img', { name: `${id}.jpg` })
+          if (photo) frames.push(photo.style.objectFit)
+        })
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+        try {
+          const reopened = open()
+          await waitFor(() => expect(image().style.objectFit).toBe('contain'))
+          expect(frames.length).toBeGreaterThan(0)
+          expect(new Set(frames)).toEqual(new Set(['contain']))
+          expect(lookup).not.toHaveBeenCalled()
+          expect(decode).not.toHaveBeenCalled()
+          reopened.unmount()
+        } finally {
+          observer.disconnect()
+        }
+      }
+    } finally {
+      scheduler.reset()
+    }
   })
 
   it('loads only the visible item in a large group and preserves the global position', async () => {
