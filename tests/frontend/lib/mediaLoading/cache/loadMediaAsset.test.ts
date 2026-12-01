@@ -122,3 +122,25 @@ it('falls back to memory when IndexedDB cannot open', async () => {
   ;(await loadMediaAsset(request)).release()
   expect(fetcher).toHaveBeenCalledOnce()
 })
+
+it('loads a marker tiny thumbnail from the representative unit without a second blob', async () => {
+  const ns = currentNamespace()!
+  const marker = {
+    id: 'cell',
+    lat: 1,
+    lng: 1,
+    count: 1,
+    representativeId: 71,
+    representativeAssetVersion: 'v',
+  }
+  ;(await load('v', 'tiny', '/media/71/thumbnail/tiny')).release()
+  scheduler.clearMemory()
+  await mediaCache.deleteMapTilesExcept(ns, 'm1', undefined)
+  await mediaCache.putMapTile(ns, 'm1', '10/1/1', [marker], Date.now())
+  const bytes = await mediaCache.usage()
+  const [cluster] = (await mediaCache.readMapTile(ns, 'm1', '10/1/1'))!.clusters
+  fetcher.mockClear()
+  ;(await load(cluster!.representativeAssetVersion!, 'tiny', '/media/71/thumbnail/tiny')).release()
+  expect(fetcher).not.toHaveBeenCalled()
+  expect(await mediaCache.usage()).toBe(bytes)
+})

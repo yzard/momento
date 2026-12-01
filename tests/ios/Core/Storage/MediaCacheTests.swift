@@ -185,3 +185,44 @@ final class MediaCacheTests: XCTestCase {
     }
 }
 
+
+extension MediaCacheTests {
+    func testTileAndMediaRecencyAcrossRestart() async throws {
+        for touch in [false,true] {
+            let f = try CacheFixture()
+            defer { f.cleanup() }
+            _ = try await f.cache.deleteMapTiles(except:"v",expected:nil)
+            try await f.cache.putMapTile(version:"v",id:"tile",clusters:[],now:Date())
+            for id in 1...12 {
+                _ = try await f.cache.data(ref:MediaAssetRef(Int64(id),"v",.tiny),rep:.tiny,api:f.api,priority:2)
+            }
+            if touch { _ = await f.cache.readMapTile(version:"v",id:"tile",now:Date()) }
+            let disk = try MediaCache(root:f.root,origin:f.session.origin,login:f.session.namespace,limit:65536)
+            let initial = await disk.usage
+            try await disk.setLimit(initial.bytes-1)
+            let tile = await disk.readMapTile(version:"v",id:"tile",now:Date())
+            let unit = await disk.cached(MediaAssetRef(1,"v",.tiny),rep:.tiny)
+            XCTAssertEqual(tile != nil,touch)
+            XCTAssertEqual(unit != nil,!touch)
+        }
+    }
+    @MainActor func testAppModelFollowsUsageAndClear() async throws {
+        let f = try CacheFixture(limit:4096)
+        defer { f.cleanup() }
+        let model = AppModel()
+        model.observeCache(f.cache)
+        CacheProtocol.state.withLock { $0[f.session.origin.host!,default:.init()].data = Data(repeating:1,count:32) }
+        _ = try await f.cache.deleteMapTiles(except:"v",expected:nil)
+        _ = try await f.cache.data(ref:MediaAssetRef(1,"v",.tiny),rep:.tiny,api:f.api,priority:2)
+        for i in 0..<4 { try await f.cache.putMapTile(version:"v",id:String(i),clusters:[],now:Date()) }
+        let usage = await f.cache.usage
+        XCTAssertEqual(usage.mapTiles,3)
+        for _ in 0..<100 where model.cacheUsage != usage { try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertEqual(model.cacheUsage,usage)
+        XCTAssertEqual(model.cacheUsage.secondary,"1 media · 3 map tiles")
+        try await f.cache.setLimit(8192)
+        try await f.cache.clear()
+        for _ in 0..<100 where model.cacheUsage.bytes != 0 { try await Task.sleep(for:.milliseconds(5)) }
+        XCTAssertEqual(model.cacheUsage,CacheUsage(bytes:0,mediaItems:0,mapTiles:0,budgetBytes:8192))
+    }
+}

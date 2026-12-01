@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { importApi, type ImportStatus } from '../../api/import'
 import { usePollingStatus } from '../../hooks/usePollingStatus'
 import { queryKeys } from '../../lib/queryKeys'
@@ -62,6 +63,18 @@ export default function ImportPanel() {
   }
 
   const isRunning = status?.status === 'running'
+  const queryClient = useQueryClient()
+  const previousImports = useRef(status?.successfulImports)
+  useEffect(() => {
+    if (
+      status &&
+      previousImports.current !== undefined &&
+      status.successfulImports !== previousImports.current
+    ) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion })
+    }
+    previousImports.current = status?.successfulImports
+  }, [status, queryClient])
   const metrics = [
     { label: 'Status', value: status?.status ?? null },
     { label: 'Imported', value: status?.successfulImports ?? null },

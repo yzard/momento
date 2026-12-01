@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useMediaCacheUsage } from '../hooks/useMediaCacheUsage'
+import { usageFormat } from '../lib/mediaLoading/cache/usageFormat'
 import {
   setSelectedLimit,
   limits,
@@ -71,21 +72,15 @@ function AppearanceSettings() {
 }
 
 function MediaCacheSettings() {
-  const [limit, setLimit] = useState(selectedLimit)
-  const [bytes, setBytes] = useState(0)
-  useEffect(() => {
-    void mediaCache.usage().then(setBytes)
-  }, [])
+  const limit = selectedLimit()
+  const usage = usageFormat(useMediaCacheUsage(), limits[limit] * 1048576)
   async function resize(value: CacheLimit) {
     setSelectedLimit(value)
-    setLimit(value)
     await mediaCache.resize()
-    setBytes(await mediaCache.usage())
   }
   async function clear() {
     scheduler.clearMemory()
     await mediaCache.clear()
-    setBytes(await mediaCache.usage())
   }
   return (
     <section aria-labelledby="media-cache-title">
@@ -106,9 +101,8 @@ function MediaCacheSettings() {
             ))}
           </select>
         </label>
-        <p className="text-footnote text-muted-foreground">
-          {(bytes / 1048576).toFixed(1)} MiB used
-        </p>
+        <p className="text-footnote text-muted-foreground">{usage.primary}</p>
+        <p className="text-footnote text-muted-foreground">{usage.secondary}</p>
         <button type="button" className="text-callout font-semibold" onClick={() => void clear()}>
           Clear media cache
         </button>

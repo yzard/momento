@@ -1,7 +1,7 @@
 # Android media cache
 
 Settings → Media cache offers 256 MiB, 512 MiB, 1 GiB, and 2 GiB. The default is 512 MiB.
-The limit covers media units, auxiliary entries, and reservations for active writes.
+The limit covers media units, map tiles, auxiliary entries, and reservations for active writes.
 
 ## Media units
 
@@ -29,18 +29,27 @@ A partial unit can serve every representation it already holds.
 
 A read or write of any representation refreshes the whole unit. Each unit can use up to one eighth of the selected limit.
 Eviction removes all its files and reservations and invalidates its writers. A late completion still supplies the viewer with bytes.
-Shrinking the limit trims least-recently-used units. Large previews can stream when they exceed the unit cap.
+Shrinking the limit trims the least recently used entries. Large previews can stream when they exceed the unit cap.
 Grid preview upgrades retain their 8 MiB limit and their session download allowance of one quarter of the budget.
 
 ## Auxiliary entries
 
 The auxiliary pool under `media-cache-v2/aux` holds offline browsing snapshots and face and place thumbnails.
 Its cap is one eighth of the budget. It evicts its own least-recently-used entries when it exceeds that cap.
-Media units use the remaining space and evict other units when they need room.
+Media units and map tiles share the remaining space.
 
-Face and place thumbnails validate after five minutes. Map snapshots keep their short freshness interval and mutation invalidation.
+Face and place thumbnails validate after five minutes. The auxiliary pool keeps offline snapshots for map/media.
 Other browsing snapshots use the complete request body as part of their key and prefer the server while online.
 Offline browsing can use previously fetched listings and their cached versions.
 Originals, APKs, uploads, authentication, and mutations bypass persistent media storage.
 
 The [client media cache design](../client_media_cache_design.md) describes the shared key, budgets, and client-specific playback behavior.
+
+
+## Map tiles and live usage
+
+Map clusters use versioned tile files in `media-cache-v2/tiles`. The first open removes the old auxiliary cluster snapshots.
+Tiles and media units share one recency list. When tiles exceed one quarter of the total budget, the cache evicts the oldest tiles first.
+Each tile costs its serialized cluster bytes plus 256 bytes. Marker thumbnails use the existing media units.
+Settings shows the accounted bytes, the selected limit, and the number of media units and tiles.
+A cache clear updates the displayed usage immediately.

@@ -153,11 +153,11 @@ persistent store.
 
 One disk budget has two pools:
 
-- **Aux pool** contains the offline JSON snapshots (timeline/album/…/map/capabilities) and the
+- **Aux pool** contains the offline JSON snapshots (timeline, album, map/media, and capabilities) and the
   non-unit images (§4.5). It is hard-capped at `budget / 8`. LRU within the pool trims it when
   it exceeds the cap. The aux pool is never trimmed to make room for media.
 - **Unit pool** gets everything else. When the total exceeds the budget, the cache evicts LRU
-  **units**.
+  **media units or map tiles**.
 
 As a result, snapshots can never hold more than 1/8 of the budget, and media can never squeeze
 snapshots below their actual usage up to that cap. Neither pool can starve the other without
@@ -170,6 +170,15 @@ limit. iOS uses the same split for its aux files. The web has no aux pool.
   They stay in the aux pool with the current Android freshness (5 min, then conditional
   request) and the current iOS/web behavior. They are not media thumbnails under R1.
 - **Tiny map thumbnails** are a rep (`tiny`) of the same unit. They are not an exception.
+
+**4.6 Map tiles (see `docs/map_cache_design.md`).** The cache is one LRU over two entry
+kinds: media units and map tiles. A map tile is keyed by
+`(namespace, mapVersion, precisionBits, x, y)`, holds only cluster data, and costs its
+serialized size plus 256 bytes. Map tiles never hold thumbnail bytes. Markers use the `tiny`
+and `thumbnail` reps of the representative's unit. `map/clusters` is no longer an aux or
+offline-snapshot path on Android. The aux `budget / 8` cap is unchanged for the remaining aux
+content. Total map-tile bytes are guarded at `budget / 4`. Settings show
+`used / limit` (IEC units) and `N media · M map tiles`, live, on every client.
 
 ## 5. Web
 
@@ -285,8 +294,7 @@ update.
     fall back to.
 - A media asset **without** the header (unversioned, §3.3) goes to the network and is never
   stored. The old per-URL media entries and `FRESH_MILLIS` for media are deleted. Faces/places
-  thumbnails and JSON snapshots keep the current aux logic, including map generation
-  invalidation and `MAP_FRESH_MILLIS`.
+  thumbnails and JSON snapshots keep the current aux logic.
 - The originals/APK/upload/auth/mutation policy is unchanged.
 
 ### 6.3 Hit path bypasses the queue

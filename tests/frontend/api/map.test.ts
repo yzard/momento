@@ -64,10 +64,14 @@ describe('mapApi', () => {
   it('sends normalized cluster bounds', async () => {
     await mapApi.getClusters({ east: 428, north: 100, south: -100, west: -428 }, 2)
 
-    expect(post).toHaveBeenCalledWith('/map/clusters', {
-      bounds: { east: 180, north: 90, south: -90, west: -180 },
-      zoom: 2,
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/map/clusters',
+      {
+        bounds: { east: 180, north: 90, south: -90, west: -180 },
+        zoom: 2,
+      },
+      { signal: undefined }
+    )
   })
 
   it('sends normalized media bounds without changing the geohash filter', async () => {

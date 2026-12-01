@@ -7,7 +7,7 @@ precision mapping remains authoritative. A stable dataset and precision therefor
 produce identical centers and counts while panning. A marker disappears when its
 center leaves the requested bounds, even if some members remain inside those bounds.
 
-Each pooled SQLite connection lazily caches up to four indexes keyed by user ID and
+Each pooled SQLite connection lazily caches up to sixteen indexes keyed by user ID and
 precision. Index construction and SQL aggregation run in the scheduled protected
 SQLite reader lane. SQL orders centers into one-degree latitude bands and sorts each
 band by longitude. Viewport lookup uses binary range searches on both bands and
@@ -35,6 +35,27 @@ cell membership, filtered through active access, regardless of the supplied view
 Without prefixes it remains a viewport media query. Existing bounded media response
 limits still apply. Web and Android share these server semantics; their map markers
 continue using tiny thumbnails.
+
+## Map version and client tile cache
+
+An authenticated POST to `/api/v1/map/version` accepts `{}` and returns `{ "mapVersion": "m1-…" }`.
+The clusters response includes the version of its own SQLite read snapshot.
+The digest covers each visible geotagged media ID in ascending order.
+It includes the geohash, coordinates, effective capture time, content hash, and artifact version.
+The server hashes length-prefixed fields with SHA-256 and encodes coordinates from their floating-point bits.
+The domain prefix is `momento-map\n{MAP_CLUSTER_ALGORITHM}\n`.
+The result starts with `m1-` followed by the first 16 digest bytes in hexadecimal.
+Change `MAP_CLUSTER_ALGORITHM` when the precision mapping or the cluster SQL changes.
+Each connection caches up to sixteen user versions under the same revision as its cluster indexes.
+An unrelated write can trigger a scan and still produce the same version.
+
+Clients cache eight-by-eight groups of cluster cells at each precision.
+They render available tiles first, request missing tiles after a 250 ms camera delay, and filter completed centers to the viewport.
+A version change replaces the tiles for that login. Older servers use a ten-minute lifetime for each tile.
+Map tiles share recency and storage space with media units. Markers read the representative's tiny or normal thumbnail from its unit.
+
+Native maps and the mobile web layout omit zoom buttons. Pinch zoom and Locate me remain available.
+Desktop web also offers zoom buttons.
 
 ## Device location
 

@@ -82,7 +82,10 @@ struct SettingsView: View {
                 Divider()
                 if let backup = model.backup { BackupSettingsView(backup: backup, available: model.capabilities?.backup.enabled == true) }
                 Divider()
-                SettingsControlRow(icon: "internaldrive", title: "Local Cache Limit") {
+                SettingsRow(icon: "internaldrive", title: "Local Cache Limit") {
+                    Text(model.cacheUsage.primary)
+                    Text(model.cacheUsage.secondary)
+                } actions: {
                     HStack(spacing: 12) {
                     Button("Clear", role: .destructive) {
                         clearingCache = true
@@ -101,12 +104,12 @@ struct SettingsView: View {
                                     model.cacheMB = limit
                                 } }
                             } label: {
-                                if model.cacheMB == limit { Label("\(limit) MiB", systemImage: "checkmark") }
-                                else { Text("\(limit) MiB") }
+                                if model.cacheMB == limit { Label(CacheUsage.size(limit * 1048576,limit:true), systemImage: "checkmark") }
+                                else { Text(CacheUsage.size(limit * 1048576,limit:true)) }
                             }
                         }
                     } label: {
-                        SettingsChoiceLabel(value: "\(model.cacheMB) MiB")
+                        SettingsChoiceLabel(value: CacheUsage.size(model.cacheMB * 1048576,limit:true))
                     }.disabled(clearingCache).accessibilityIdentifier("mediaCacheSettings")
                     }
                 }

@@ -194,7 +194,7 @@ class MediaCacheTest {
         cache.clear()
         pending.complete()
         assertNull(cache.snapshot("first", clock)); assertNull(cache.snapshot("second", clock)); assertNull(cache.snapshot("pending", clock))
-        assertTrue(directory.walkTopDown().none { it.isFile })
+        assertTrue(directory.walkTopDown().filter { it.isFile }.all { it.name == "map-tiles-v1" })
         assertNull(cache.begin("above-limit", 200_000, CachedMediaMetadata(null, null, null, clock)))
         put(cache, "fresh", "new media")
         cache.snapshot("fresh", clock)!!.use { assertEquals("new media", it.input.bufferedReader().readText()) }
@@ -276,56 +276,57 @@ class MediaCacheTest {
         assertNull(cache.snapshot("asset", clock))
         assertNull(cache.begin("overflow", Long.MAX_VALUE, CachedMediaMetadata(null, null, null, clock)))
     }
-    @Test fun mapClustersAreCachedOnDemandByViewportAndZoomAndRefreshAfterExpiry() {
+    @Test fun clusterReadsAlwaysProceedWithoutAuxEntriesOrMutationSignals() {
+        val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
+        var requests = 0
+        val http = client(cache) { requests++; response(it,"response-$requests",200,"") }
+        fun post(path: String) = http.newCall(Request.Builder().url("https://momento.example/api/v1/$path")
+            .post("{}".toRequestBody("application/json".toMediaType())).build()).execute().use { it.body!!.string() }
+        val sequence = MediaCacheInterceptor.mutationSequence.value
+        assertEquals("response-1",post("map/clusters"))
+        assertEquals("response-2",post("map/clusters"))
+        assertEquals("response-3",post("map/version"))
+        assertEquals(sequence,MediaCacheInterceptor.mutationSequence.value)
+        assertEquals(0L,cache.usage.value.bytes)
+        post("media/delete")
+        assertTrue(MediaCacheInterceptor.mutationSequence.value > sequence)
+    }
+
+    @Test fun firstOpenRemovesLegacyClusterSnapshotsAndKeepsOtherAuxiliaryData() {
         val directory = temporary.newFolder()
-        val cache = DiskMediaCache(directory, 1024 * 1024)
-        var requests = 0
-        val client = client(cache) { requests++; response(it, "clusters-$requests", 200, "") }
-        fun request(body: String) = Request.Builder().url("https://momento.example/api/v1/map/clusters")
-            .post(body.toRequestBody("application/json".toMediaType())).build()
-        fun fetch(body: String): String = client.newCall(request(body)).execute().use { it.body!!.string() }
-        assertEquals(0, requests)
-        assertEquals("clusters-1", fetch("viewport-a-zoom-6"))
-        assertEquals("clusters-1", fetch("viewport-a-zoom-6"))
-        assertEquals("clusters-2", fetch("viewport-a-zoom-7"))
-        assertEquals("clusters-3", fetch("viewport-b-zoom-6"))
-        assertEquals("clusters-1", fetch("viewport-a-zoom-6"))
-        clock += MediaCacheInterceptor.MAP_FRESH_MILLIS + 1
-        assertEquals("clusters-4", fetch("viewport-a-zoom-6"))
-        online = false
-        val reopened = client(DiskMediaCache(directory, 1024 * 1024)) { throw IOException("Offline") }
-        reopened.newCall(request("viewport-a-zoom-6")).execute().use { assertEquals("clusters-4", it.body!!.string()) }
-        namespace = "account-b"
-        assertThrows(IOException::class.java) { reopened.newCall(request("viewport-a-zoom-6")).execute() }
+        val aux = AuxDiskCache(File(directory,"aux"),131072)
+        for (key in listOf("map-old","mapMediaSnapshot")) {
+            val writer = aux.begin(key,1,CachedMediaMetadata(null,null,null,clock))!!
+            writer.append(Buffer().writeUtf8("a"),0,1)
+            writer.complete()
+        }
+        val cache = DiskMediaCache(directory,1048576)
+        assertNull(cache.snapshot("map-old",clock))
+        assertNotNull(cache.snapshot("mapMediaSnapshot",clock)?.use { it.length })
+        assertEquals(0,cache.usage.value.mapTiles)
+        assertTrue(cache.usage.value.bytes > 0)
     }
 
-    @Test fun successfulMutationsInvalidateMapResultsAndPendingResponses() {
-        val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
-        var requests = 0
-        val client = client(cache) { requests++; response(it, "response-$requests", 200, "") }
-        fun request(path: String) = Request.Builder().url("https://momento.example/api/v1/$path")
-            .post("{}".toRequestBody("application/json".toMediaType())).build()
-        val map = request("map/clusters")
-        client.newCall(map).execute().use { assertEquals("response-1", it.body!!.string()) }
-        client.newCall(map).execute().use { assertEquals("response-1", it.body!!.string()) }
-        clock += MediaCacheInterceptor.MAP_FRESH_MILLIS + 1
-        val pending = client.newCall(map).execute()
-        client.newCall(request("media/delete")).execute().close()
-        pending.use { assertEquals("response-2", it.body!!.string()) }
-        client.newCall(map).execute().use { assertEquals("response-4", it.body!!.string()) }
+    @Test fun evictsTilesAndUnitsInOneRecencyOrderAcrossRestart() {
+        for (touch in listOf(false,true)) {
+            val directory = temporary.newFolder()
+            val cache = DiskMediaCache(directory,1048576)
+            cache.deleteMapTilesExcept("ns","v",null)
+            cache.putMapTile("ns","v","tile",emptyList(),clock)
+            for (id in 1L..12L) {
+                val ticket = cache.prepare(id.toString(),id,"v")
+                val writer = cache.beginRep(ticket,MediaRep.tiny,1024,null)!!
+                writer.append(Buffer().write(ByteArray(1024)),0,1024)
+                writer.complete()
+                cache.discardEmpty(ticket)
+            }
+            if (touch) assertNotNull(cache.readMapTile("ns","v","tile",clock))
+            val reopened = DiskMediaCache(directory,1048576)
+            reopened.initialize()
+            reopened.resize(reopened.usage.value.bytes - 1)
+            assertEquals(touch,reopened.readMapTile("ns","v","tile",clock) != null)
+            assertEquals(!touch,reopened.readUnit("1",MediaRep.tiny,clock)?.use { true } == true)
+            assertEquals(1024L,reopened.readUnit("12",MediaRep.tiny,clock)?.use { it.length })
+        }
     }
-
-    @Test fun statusPollingDoesNotInvalidateFreshMapResults() {
-        val cache = DiskMediaCache(temporary.newFolder(), 1024 * 1024)
-        var requests = 0
-        val client = client(cache) { requests++; response(it, "response-$requests", 200, "") }
-        fun request(path: String) = Request.Builder().url("https://momento.example/api/v1/$path")
-            .post("{}".toRequestBody("application/json".toMediaType())).build()
-        val map = request("map/clusters")
-        client.newCall(map).execute().use { assertEquals("response-1", it.body!!.string()) }
-        client.newCall(request("metadata/status")).execute().close()
-        client.newCall(map).execute().use { assertEquals("response-1", it.body!!.string()) }
-        assertEquals(2, requests)
-    }
-
 }

@@ -10,6 +10,7 @@ use crate::routes::{render_json, CpuJson};
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/map/clusters", post(get_clusters))
+        .route("/map/version", post(get_version))
         .route("/map/media", post(get_media))
 }
 
@@ -54,6 +55,19 @@ async fn get_media(
             },
             geohash_prefixes: req.geohash_prefixes,
         })
+        .await?;
+    render_json(&state, response).await
+}
+
+async fn get_version(
+    State(state): State<AppState>,
+    current_user: CurrentUser,
+    CpuJson(_): CpuJson<crate::models::MapVersionRequest>,
+) -> AppResult<Response> {
+    let response = state
+        .executors
+        .sqlite
+        .load_map_version_request(current_user.id)
         .await?;
     render_json(&state, response).await
 }

@@ -1,3 +1,5 @@
+import { useMobileLayout } from '../../hooks/useMobileLayout'
+import { MAP_DEBOUNCE_MS } from '../../lib/map/tileGrid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCurrentLocation } from '../../hooks/useCurrentLocation'
 import {
@@ -5,6 +7,7 @@ import {
   CircleMarker,
   Pane,
   MapContainer,
+  ZoomControl,
   TileLayer,
   useMap,
   useMapEvents,
@@ -136,7 +139,7 @@ function MapViewportTracker({
         }),
         zoom: map.getZoom(),
       })
-    }, 200)
+    }, MAP_DEBOUNCE_MS)
   }, [map, onViewportChange])
 
   useMapEvents({ moveend: scheduleViewportUpdate, zoomend: scheduleViewportUpdate })
@@ -155,6 +158,7 @@ function MapViewportTracker({
 }
 
 export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) {
+  const mobile = useMobileLayout()
   const location = useCurrentLocation()
   const moved = useRef(false)
   const savedViewport = getSavedViewport()
@@ -187,7 +191,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
     onPhotoClick?.(representativeId, cluster.properties.representativeAssetVersion)
   }
 
-  if (error) {
+  if (error && !clusters.length) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-destructive gap-3">
         <p className="font-semibold">Failed to load map data</p>
@@ -207,11 +211,13 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
       <MapContainer
         center={initialCenter}
         zoom={initialZoom}
+        zoomControl={false}
         zoomAnimation
         markerZoomAnimation
         fadeAnimation
         style={{ height: '100%', width: '100%' }}
       >
+        {!mobile && <ZoomControl position="topleft" />}
         <MapViewportPersistence />
         <LocationOverlay fix={location.fix} moved={moved} />
         <MapViewportTracker onViewportChange={handleViewportChange} />

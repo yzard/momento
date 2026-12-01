@@ -167,9 +167,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/v1/duplicates/list":
             return self.reply(200, dict(groups=[dict(clusterId=1, items=MEDIA[:3])],
                 nextCursor=None, hasMore=False, totalGroups=1, totalMedia=3))
+        if self.path == "/api/v1/map/version":
+            return self.reply(200, {"mapVersion": "fixture-v1"})
         if self.path == "/api/v1/map/clusters":
-            return self.reply(200, dict(clusters=[dict(id="fixture", lat=40.7, lng=-74,
-                count=len(MEDIA), representativeId=1)], totalCount=len(MEDIA)))
+            marker = dict(id="fixture", lat=40.7, lng=-74, count=len(MEDIA), representativeId=1)
+            bounds = body["bounds"]
+            visible = bounds["south"] <= marker["lat"] <= bounds["north"] and bounds["west"] <= marker["lng"] <= bounds["east"]
+            return self.reply(200, dict(mapVersion="fixture-v1", clusters=[marker] if visible else [], totalCount=len(MEDIA) if visible else 0))
         if self.path == "/api/v1/map/media":
             return self.reply(200, dict(items=MEDIA))
         if self.path == "/api/v1/ai/status":

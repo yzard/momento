@@ -19,10 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,7 +46,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.yzard.momento.BuildConfig
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
-import io.github.yzard.momento.app.designsystem.MomentoFloatingButton
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
@@ -59,6 +54,8 @@ import io.github.yzard.momento.core.model.BoundingBox
 import io.github.yzard.momento.core.model.MapCluster
 import io.github.yzard.momento.core.model.Media
 import io.github.yzard.momento.core.media.loading.MediaPrefetcher
+import kotlinx.coroutines.flow.drop
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
@@ -204,6 +201,12 @@ fun NativeMapScreen(
 ) {
     var error by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val store = remember(context) { io.github.yzard.momento.core.cache.MediaCacheStore.get(context) }
+    val tiles = remember(repository,store,scope,repository.cacheNamespace()) {
+        MapTileRepository(scope,{store.disk},repository::mapNamespace,repository::mapVersion,repository::mapClusters,store::online)
+    }
+    DisposableEffect(tiles) { onDispose { tiles.close() } }
     val viewportRequests = remember { Channel<MapViewportRequest>(Channel.CONFLATED) }
     val viewportRequestTracker = remember { MapViewportRequestTracker() }
     val clusterSelections = remember { Channel<MapClusterSelection>(Channel.CONFLATED) }
@@ -268,79 +271,106 @@ fun NativeMapScreen(
         }
     }
 
-    LaunchedEffect(repository, mapView, libraryChange?.sequence) {
+    suspend fun checkVersion(throttled: Boolean) {
+        try {
+            if (tiles.check(throttled)) mapView.viewport()?.let(::requestViewport)
+        } catch (_: IOException) { /* The last adopted tiles remain available offline. */ }
+        catch (_: HttpException) { /* Retry the version on the next trigger. */ }
+        catch (_: SerializationException) { error = "The server returned an invalid map version" }
+    }
+    var lastLibrarySequence by remember(tiles) { mutableStateOf(libraryChange?.sequence) }
+    LaunchedEffect(tiles,libraryChange?.sequence) {
+        if (lastLibrarySequence != libraryChange?.sequence) {
+            lastLibrarySequence = libraryChange?.sequence
+            checkVersion(false)
+        }
+    }
+    LaunchedEffect(tiles) {
+        io.github.yzard.momento.core.cache.MediaCacheInterceptor.mutationSequence.drop(1).collect { checkVersion(false) }
+    }
+    LaunchedEffect(tiles,mapView) { tiles.adoptedVersion.collect { mapView.viewport()?.let(::requestViewport) } }
+    LaunchedEffect(tiles,lifecycleOwner) {
+        tiles.firstRead.await()
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            checkVersion(true)
+            while (true) { delay(300_000); checkVersion(false) }
+        }
+    }
+    val currentLibraryChange by rememberUpdatedState(libraryChange)
+    LaunchedEffect(tiles, mapView) {
         viewportRequests.receiveAsFlow().debounce(VIEWPORT_DEBOUNCE_MS).collectLatest { request ->
             val viewport = request.viewport
             mapView.position()?.let { position -> saveMapPosition(context, position) }
             try {
-                val clusters = repository.mapClusters(viewport.bounds, viewport.zoom).clusters
-                if (!viewportRequestTracker.isCurrent(request)) return@collectLatest
+                tiles.load(viewport.bounds,viewport.zoom) render@{ clusters ->
+                    if (!viewportRequestTracker.isCurrent(request)) return@render
 
-                val incomingClusters = clusters.associateBy { cluster -> cluster.representativeId }
-                val clustersNeedingThumbnails = clusters.filter { cluster ->
-                    renderedClusters[cluster.representativeId].let { existing ->
-                        mapClusterThumbnailChanged(existing?.cluster, cluster) ||
-                            existing?.thumbnail == null || existing.librarySequence != libraryChange?.sequence
+                    val incomingClusters = clusters.associateBy { cluster -> cluster.representativeId }
+                    val clustersNeedingThumbnails = clusters.filter { cluster ->
+                        renderedClusters[cluster.representativeId].let { existing ->
+                            mapClusterThumbnailChanged(existing?.cluster, cluster) ||
+                                existing?.thumbnail == null || existing.librarySequence != currentLibraryChange?.sequence
+                        }
                     }
-                }
-                val loadedThumbnails = mutableMapOf<Long, Bitmap?>()
-                clustersNeedingThumbnails.chunked(THUMBNAIL_LOAD_BATCH_SIZE).forEach { clusterBatch ->
-                    val loadedBatch = coroutineScope {
-                        clusterBatch.map { cluster ->
-                            async {
-                                cluster.representativeId to loadClusterThumbnail(
-                                    context,
-                                    repository,
-                                    tiny = true,
-                                    representativeId = cluster.representativeId,
-                                    version = cluster.representativeAssetVersion,
-                                )
-                            }
-                        }.awaitAll()
+                    val loadedThumbnails = mutableMapOf<Long, Bitmap?>()
+                    clustersNeedingThumbnails.chunked(THUMBNAIL_LOAD_BATCH_SIZE).forEach { clusterBatch ->
+                        val loadedBatch = coroutineScope {
+                            clusterBatch.map { cluster ->
+                                async {
+                                    cluster.representativeId to loadClusterThumbnail(
+                                        context,
+                                        repository,
+                                        tiny = true,
+                                        representativeId = cluster.representativeId,
+                                        version = cluster.representativeAssetVersion,
+                                    )
+                                }
+                            }.awaitAll()
+                        }
+                        if (!viewportRequestTracker.isCurrent(request)) return@render
+                        loadedThumbnails.putAll(loadedBatch)
                     }
-                    if (!viewportRequestTracker.isCurrent(request)) return@collectLatest
-                    loadedThumbnails.putAll(loadedBatch)
-                }
 
-                // Commit the new viewport only after its marker visuals are ready. A cancelled
-                // zoom request therefore leaves the previous complete marker set on screen.
-                if (!viewportRequestTracker.isCurrent(request)) return@collectLatest
-                removedMapMarkerIds(renderedClusters.keys, incomingClusters.keys).forEach { representativeId ->
-                    renderedClusters.remove(representativeId)?.let { renderedCluster ->
-                        mapView.overlays.remove(renderedCluster.marker)
+                    // Commit the new viewport only after its marker visuals are ready. A cancelled
+                    // zoom request therefore leaves the previous complete marker set on screen.
+                    if (!viewportRequestTracker.isCurrent(request)) return@render
+                    removedMapMarkerIds(renderedClusters.keys, incomingClusters.keys).forEach { representativeId ->
+                        renderedClusters.remove(representativeId)?.let { renderedCluster ->
+                            mapView.overlays.remove(renderedCluster.marker)
+                        }
                     }
-                }
 
-                incomingClusters.forEach { (representativeId, cluster) ->
-                    val existing = renderedClusters[representativeId]
-                    val marker = existing?.marker ?: Marker(mapView).also { newMarker ->
-                        newMarker.setAnchor(CLUSTER_MARKER_ANCHOR_X, CLUSTER_MARKER_ANCHOR_Y)
-                        mapView.overlays.add(newMarker)
+                    incomingClusters.forEach { (representativeId, cluster) ->
+                        val existing = renderedClusters[representativeId]
+                        val marker = existing?.marker ?: Marker(mapView).also { newMarker ->
+                            newMarker.setAnchor(CLUSTER_MARKER_ANCHOR_X, CLUSTER_MARKER_ANCHOR_Y)
+                            mapView.overlays.add(newMarker)
+                        }
+                        val thumbnail = loadedThumbnails[representativeId] ?: existing?.thumbnail
+                        marker.position = GeoPoint(cluster.lat, cluster.lng)
+                        marker.title = "${cluster.count} photos"
+                        if (existing == null || thumbnail !== existing.thumbnail) {
+                            marker.icon = clusterMarkerDrawable(context, thumbnail, cluster.count)
+                        } else if (existing.cluster.count != cluster.count) {
+                            (marker.icon as ClusterMarkerDrawable).updateCount(cluster.count)
+                        }
+                        marker.setOnMarkerClickListener { _, _ ->
+                            if (!viewportRequestTracker.isCurrent(request)) return@setOnMarkerClickListener true
+                            clusterSelections.trySend(
+                                MapClusterSelection(
+                                    cluster = cluster,
+                                    bounds = viewport.bounds,
+                                    viewportRequest = request,
+                                ),
+                            )
+                            true
+                        }
+                        val renderedCluster = RenderedMapCluster(cluster, marker, thumbnail, currentLibraryChange?.sequence)
+                        renderedClusters[representativeId] = renderedCluster
                     }
-                    val thumbnail = loadedThumbnails[representativeId] ?: existing?.thumbnail
-                    marker.position = GeoPoint(cluster.lat, cluster.lng)
-                    marker.title = "${cluster.count} photos"
-                    if (existing == null || thumbnail !== existing.thumbnail) {
-                        marker.icon = clusterMarkerDrawable(context, thumbnail, cluster.count)
-                    } else if (existing.cluster.count != cluster.count) {
-                        (marker.icon as ClusterMarkerDrawable).updateCount(cluster.count)
-                    }
-                    marker.setOnMarkerClickListener { _, _ ->
-                        if (!viewportRequestTracker.isCurrent(request)) return@setOnMarkerClickListener true
-                        clusterSelections.trySend(
-                            MapClusterSelection(
-                                cluster = cluster,
-                                bounds = viewport.bounds,
-                                viewportRequest = request,
-                            ),
-                        )
-                        true
-                    }
-                    val renderedCluster = RenderedMapCluster(cluster, marker, thumbnail, libraryChange?.sequence)
-                    renderedClusters[representativeId] = renderedCluster
+                    mapView.invalidate()
+                    error = null
                 }
-                mapView.invalidate()
-                error = null
             } catch (_: IOException) {
                 error = "Could not load map photos"
             } catch (_: HttpException) {
@@ -418,18 +448,7 @@ fun NativeMapScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CurrentLocation(mapView,moved)
-                MomentoFloatingButton(
-                    modifier = Modifier,
-                    onClick = { moved.value=true;mapView.controller.zoomIn() },
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Zoom in")
-                }
-                MomentoFloatingButton(
-                    modifier = Modifier,
-                    onClick = { moved.value=true;mapView.controller.zoomOut() },
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Zoom out")
-                }
+
             }
         }
 
@@ -626,7 +645,7 @@ private const val CLUSTER_MARKER_ANCHOR_X = 26f / CLUSTER_MARKER_WIDTH_DP
 private const val CLUSTER_MARKER_ANCHOR_Y = 34f / CLUSTER_MARKER_HEIGHT_DP
 private const val INITIAL_VIEWPORT_RETRIES = 20
 private const val INITIAL_VIEWPORT_RETRY_DELAY_MS = 50L
-private const val VIEWPORT_DEBOUNCE_MS = 300L
+private const val VIEWPORT_DEBOUNCE_MS = 250L
 private const val MAP_PREFERENCES_NAME = "momento_map"
 private const val MAP_POSITION_KEY = "viewport"
 private val DEFAULT_MAP_POSITION = MapPosition(latitude = 20.0, longitude = 0.0, zoom = 3)

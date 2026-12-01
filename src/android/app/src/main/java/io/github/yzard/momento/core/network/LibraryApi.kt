@@ -34,6 +34,7 @@ interface LibraryApi {
     @POST("api/v1/trash/restore") suspend fun restore(@Body request: MediaIdsRequest): MessageResponse
     @POST("api/v1/trash/delete") suspend fun deleteForever(@Body request: MediaIdsRequest): MessageResponse
     @POST("api/v1/trash/empty") suspend fun emptyTrash(): MessageResponse
+    @POST("api/v1/map/version") suspend fun mapVersion(@Body request: Map<String,String>): MapVersionResponse
     @POST("api/v1/map/clusters") suspend fun mapClusters(@Body request: MapClustersRequest): MapClustersResponse
     @POST("api/v1/map/media") suspend fun mapMedia(@Body request: MapMediaRequest): MapMediaResponse
 }

@@ -139,6 +139,7 @@ pub(crate) enum SqliteOperation {
     DeleteUser {
         user_id: i64,
     },
+    LoadMapVersion(i64),
     LoadMapClusters(MapClustersQuery),
     LoadMapMedia(MapMediaQuery),
     LoadDuplicateGroups(DuplicateGroupsQuery),
@@ -516,6 +517,7 @@ impl SqliteOperation {
             Self::LoadUserRecord { .. } => "load_user_record",
             Self::UpdateUser(_) => "update_user",
             Self::DeleteUser { .. } => "delete_user",
+            Self::LoadMapVersion(_) => "load_map_version",
             Self::LoadMapClusters(_) => "load_map_clusters",
             Self::LoadMapMedia(_) => "load_map_media",
             Self::LoadDuplicateGroups(_) => "load_duplicate_groups",
@@ -704,7 +706,8 @@ impl SqliteOperation {
                 maximum_temporary_bytes: 256 * 1024,
             }),
             Self::LoadUserRecord { .. } => user_read_spec(),
-            Self::LoadMapClusters(_)
+            Self::LoadMapVersion(_)
+            | Self::LoadMapClusters(_)
             | Self::LoadMapMedia(_)
             | Self::LoadDuplicateGroups(_)
             | Self::LoadPlaceCover(_)
@@ -776,6 +779,7 @@ impl SqliteOperation {
             | Self::LoadAdminId
             | Self::ListUsers
             | Self::LoadUserRecord { .. }
+            | Self::LoadMapVersion(_)
             | Self::LoadMapClusters(_)
             | Self::LoadMapMedia(_)
             | Self::LoadDuplicateGroups(_)
@@ -1101,6 +1105,7 @@ pub(crate) enum SqliteOutput {
     UserRecord(Option<UserRecord>),
     UserUpdated(UpdateUserOutcome),
     UserDeleted(DeleteUserOutcome),
+    MapVersion(crate::models::MapVersionResponse),
     MapClusters(MapClustersResponse),
     MapMedia(MapMediaListResponse),
     DuplicateGroups(DeduplicateGroupsResponse),
@@ -1271,6 +1276,7 @@ impl SqliteOutput {
             Self::UserRecord(_) => "user_record",
             Self::UserUpdated(_) => "user_updated",
             Self::UserDeleted(_) => "user_deleted",
+            Self::MapVersion(_) => "map_version",
             Self::MapClusters(_) => "map_clusters",
             Self::MapMedia(_) => "map_media",
             Self::DuplicateGroups(_) => "duplicate_groups",
@@ -1992,6 +1998,21 @@ impl SqliteExecutorHandle {
         }
     }
 
+    pub async fn load_map_version_request(
+        &self,
+        user_id: i64,
+    ) -> Result<crate::models::MapVersionResponse, ExecutorError> {
+        match self
+            .submit(
+                SqliteOperation::LoadMapVersion(user_id),
+                SubmissionMode::Request,
+            )
+            .await?
+        {
+            SqliteOutput::MapVersion(v) => Ok(v),
+            output => Err(output.mismatch("load_map_version")),
+        }
+    }
     pub async fn load_map_clusters_request(
         &self,
         request: MapClustersQuery,
@@ -6132,6 +6153,11 @@ fn execute_with_connection(
         SqliteOperation::DeleteUser { user_id } => operations::delete_user(connection, user_id)
             .map(SqliteOutput::UserDeleted)
             .map_err(|error| map_sqlite_error(operation_name, error)),
+        SqliteOperation::LoadMapVersion(user_id) => {
+            operations::load_map_version_request(connection, user_id)
+                .map(SqliteOutput::MapVersion)
+                .map_err(|error| map_sqlite_error(operation_name, error))
+        }
         SqliteOperation::LoadMapClusters(request) => connection
             .load_map_clusters(request)
             .map(SqliteOutput::MapClusters)

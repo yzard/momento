@@ -33,6 +33,13 @@ import Foundation
 final class MediaNetwork: Sendable {
     static let shared = MediaNetwork()
     private let monitor = NWPathMonitor()
-    private init() { monitor.start(queue: .global(qos: .utility)) }
+    static let networkChanged = Notification.Name("MomentoNetworkChanged")
+    private init() {
+        monitor.pathUpdateHandler = { _ in
+            Task { @MainActor in NotificationCenter.default.post(name:MediaNetwork.networkChanged,object:nil) }
+        }
+        monitor.start(queue: .global(qos: .utility))
+    }
+    var online: Bool { monitor.currentPath.status != .unsatisfied }
     var metered: Bool { monitor.currentPath.isExpensive || monitor.currentPath.isConstrained }
 }

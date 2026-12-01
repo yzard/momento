@@ -33,7 +33,8 @@ export function useCreateAlbum() {
     mutationFn: (data: { name: string; description?: string; mediaIds: number[] }) =>
       albumsApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
     },
   })
 }
@@ -44,7 +45,8 @@ export function useDeleteAlbum() {
   return useMutation({
     mutationFn: (albumId: number) => albumsApi.delete(albumId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
     },
   })
 }
@@ -71,6 +73,7 @@ export function useRemoveAlbumMedia() {
     mutationFn: ({ albumId, mediaIds }: { albumId: number; mediaIds: number[] }) =>
       albumsApi.removeMedia(albumId, mediaIds),
     onSuccess: (_, { albumId }) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mapVersion })
       void queryClient.invalidateQueries({ queryKey: queryKeys.albums.all })
       return queryClient.invalidateQueries({ queryKey: queryKeys.albums.detail(albumId) })
     },

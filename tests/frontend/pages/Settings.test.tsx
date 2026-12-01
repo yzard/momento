@@ -1,3 +1,7 @@
+import 'fake-indexeddb/auto'
+import { IdbUnitStore } from '../../../src/frontend/lib/mediaLoading/cache/idbUnitStore'
+import { mediaCache } from '../../../src/frontend/lib/mediaLoading/cache/mediaCache'
+import { unitIdentity } from '../../../src/frontend/lib/mediaLoading/cache/unitKey'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -103,4 +107,24 @@ describe('Settings', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true')
   })
+})
+
+it('shows live cache usage, changes from another tab, and an immediate clear', async () => {
+  await mediaCache.clear()
+  renderSettings()
+  expect(screen.getByText('0 MiB / 512 MiB')).toBeTruthy()
+  expect(screen.getByText('No cached items')).toBeTruthy()
+  const other = new IdbUnitStore(() => 512 * 1048576)
+  const writer = await other.begin(
+    unitIdentity('session', { mediaId: 1, assetVersion: 'v' })!,
+    'tiny'
+  )
+  await other.commit(writer!, new Blob([new Uint8Array(1048576)]))
+  await other.deleteMapTilesExcept('session', 'v', undefined)
+  await other.putMapTile('session', 'v', '10/0/0', [], Date.now())
+  await screen.findByText('1 media · 1 map tiles')
+  expect(screen.getByText('1.0 MiB / 512 MiB')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Clear media cache' }))
+  await screen.findByText('No cached items')
+  expect(screen.getByText('0 MiB / 512 MiB')).toBeTruthy()
 })

@@ -1,3 +1,19 @@
+macro_rules! map_source {
+    () => {
+        r#"FROM media AS m
+              JOIN media_access AS ma ON m.id = ma.media_id
+              JOIN media_metadata AS mm ON m.id = mm.media_id
+             WHERE ma.user_id = ?
+               AND ma.deleted_at IS NULL
+               AND mm.gps_latitude <> 0
+               AND mm.gps_longitude <> 0
+               AND mm.geohash IS NOT NULL
+               AND mm.gps_latitude BETWEEN -90 AND 90
+               AND mm.gps_longitude BETWEEN -180 AND 180"#
+    };
+}
+const MAP_SOURCE: &str = map_source!();
+pub const SELECT_MAP_VERSION_ROWS: &str = concat!("SELECT m.id, mm.geohash, mm.gps_latitude, mm.gps_longitude, COALESCE(mm.date_taken, m.created_at), m.content_hash, COALESCE(mm.artifact_version, 0) ", map_source!(), " ORDER BY m.id");
 pub const TOTAL_CHANGES: &str = "SELECT total_changes()";
 pub const LONGITUDE_CLAUSE_STANDARD: &str = "mm.gps_longitude BETWEEN ? AND ?";
 pub const LONGITUDE_CLAUSE_ANTIMERIDIAN: &str = "(mm.gps_longitude >= ? OR mm.gps_longitude <= ?)";
@@ -21,16 +37,7 @@ pub fn build_clusters_query(precision_bits: usize) -> String {
                  , AVG(mm.gps_latitude) AS center_lat
                  , AVG(mm.gps_longitude) AS center_lon
                  , MAX(COALESCE(mm.date_taken, m.created_at) || '_' || PRINTF('%020d', m.id)) AS latest
-              FROM media AS m
-              JOIN media_access AS ma ON m.id = ma.media_id
-              JOIN media_metadata AS mm ON m.id = mm.media_id
-             WHERE ma.user_id = ?
-               AND ma.deleted_at IS NULL
-               AND mm.gps_latitude <> 0
-               AND mm.gps_longitude <> 0
-               AND mm.geohash IS NOT NULL
-               AND mm.gps_latitude BETWEEN -90 AND 90
-               AND mm.gps_longitude BETWEEN -180 AND 180
+              {MAP_SOURCE}
               GROUP BY cell
         )
         SELECT c.cell

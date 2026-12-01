@@ -15,7 +15,34 @@ struct LibraryMapView: View {
     @State private var bounds = BoundingBox(north: 85, south: -85, east: 180, west: -180)
     @State private var gallery: MediaPresentation?
     @State private var request: Task<Void, Never>?
-    @State private var generation = UUID()
+    @State private var hasViewport = false
+    @State private var checkedOnOpen = false
+    @State private var zoom = 2
+    @Environment(\.scenePhase) private var scenePhase
+    private static let debounce: Duration = .milliseconds(250)
+    private func refresh() {
+        guard active, hasViewport, let store = model.mapTiles else { return }
+        request?.cancel()
+        request = Task {
+            do {
+                try await Task.sleep(for: Self.debounce)
+                try await store.load(bounds,zoom:zoom,afterCacheRead:{
+                    if !checkedOnOpen {
+                        checkedOnOpen = true
+                        Task { await check(throttled:false) }
+                    }
+                }) { clusters = $0 }
+            } catch is CancellationError {} catch { if !Task.isCancelled { model.error = error.localizedDescription } }
+        }
+    }
+    private func check(throttled: Bool) async {
+        guard active, let store = model.mapTiles else { return }
+        if (try? await store.check(throttled:throttled)) == true { refresh() }
+    }
+    private func longitude(_ value: Double) -> Double {
+        if (-180...180).contains(value) { return value }
+        return (value + 540).truncatingRemainder(dividingBy:360) - 180
+    }
     var body: some View {
         Map(position: $camera) {
             if let fix {
@@ -47,17 +74,32 @@ struct LibraryMapView: View {
             camera = .region(MKCoordinateRegion(center:fix.coordinate,span: MKCoordinateSpan(latitudeDelta:min(span.latitudeDelta,0.085),longitudeDelta:min(span.longitudeDelta,0.088))))
         }
         .onMapCameraChange(frequency: .onEnd) { context in
+            hasViewport = true
             let region = context.region
             span=region.span
             bounds = BoundingBox(north: min(90, region.center.latitude + region.span.latitudeDelta / 2), south: max(-90, region.center.latitude - region.span.latitudeDelta / 2),
-                east: min(180, region.center.longitude + region.span.longitudeDelta / 2), west: max(-180, region.center.longitude - region.span.longitudeDelta / 2))
-            let zoom = max(0, min(20, Int(log2(360 / max(region.span.longitudeDelta, 0.0001)))))
-            let token = UUID(); generation = token; request?.cancel()
-            request = Task { do {
-                let result: MapClustersResponse = try await model.api.call("map/clusters", MapClustersRequest(bounds: bounds, zoom: zoom))
-                if generation == token { clusters = result.clusters }
-            } catch is CancellationError { } catch { if generation == token { model.error = error.localizedDescription } } }
+                east: region.span.longitudeDelta >= 360 ? 180 : longitude(region.center.longitude + region.span.longitudeDelta / 2),
+                west: region.span.longitudeDelta >= 360 ? -180 : longitude(region.center.longitude - region.span.longitudeDelta / 2))
+            zoom = max(0, min(20, Int(log2(360 / max(region.span.longitudeDelta, 0.0001)))))
+            refresh()
         }
+        .task(id:"\(active)-\(model.mapTiles != nil)") {
+            guard active else { checkedOnOpen = false; request?.cancel(); model.mapTiles?.close(); return }
+            model.mapTiles?.onVersionChange = { refresh() }
+            refresh()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(300)) } catch { return }
+                if scenePhase == .active { await check(throttled:false); refresh() }
+            }
+        }
+        .onChange(of:scenePhase) { _,phase in
+            if phase == .active && checkedOnOpen { Task { await check(throttled:true); refresh() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:MediaNetwork.networkChanged)) { _ in
+            if checkedOnOpen && MediaNetwork.shared.online { Task { await check(throttled:true); refresh() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.mapLibraryChanged)) { _ in Task { await check(throttled:false) } }
+        .onDisappear { checkedOnOpen = false; request?.cancel(); model.mapTiles?.close() }
         .sheet(item: $gallery) { MapGallery(media: $0.media) }
     }
     private func open(_ cluster: MapCluster) async {

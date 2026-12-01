@@ -1,6 +1,9 @@
-import { randomId, type Rep, type UnitIdentity } from './unitKey'
+import type { Cluster } from '../../../api/map'
+import type { CacheUsage } from './usageFormat'
+import { digest, randomId, type Rep, type UnitIdentity } from './unitKey'
 
 interface Unit extends UnitIdentity {
+  kind?: 'unit'
   incarnation: string
   accessedAt: number
   bytes: number
@@ -8,6 +11,29 @@ interface Unit extends UnitIdentity {
   reservations: Record<string, number>
   uncacheable: Rep[]
 }
+export interface MapTile {
+  kind: 'mapTile'
+  unitKey: string
+  namespaceKey: string
+  mapVersion: string
+  tileId: string
+  precisionBits: number
+  x: number
+  y: number
+  clusters: Cluster[]
+  fetchedAt: number
+  accessedAt: number
+  bytes: number
+}
+type Entry = Unit | MapTile
+interface Totals {
+  bytes: number
+  units: number
+  mapTiles: number
+  tileBytes: number
+}
+export const mapTileKey = (ns: string, version: string, id: string) =>
+  digest([ns, 'map', version, id].join('\n'))
 export interface Writer {
   unitKey: string
   incarnation: string
@@ -26,6 +52,7 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
 }
 export class IdbUnitStore {
   private database?: Promise<IDBDatabase>
+  private memoryTiles = new Map<string, MapTile>()
   private reportedFailure = false
   private lastAccess = 0
   private accessedAt() {
@@ -37,7 +64,63 @@ export class IdbUnitStore {
   constructor(
     private readonly budget: () => number,
     private readonly name = 'momento-media-cache'
-  ) {}
+  ) {
+    this.snapshot = { bytes: 0, mediaItems: 0, mapTiles: 0, budgetBytes: budget() }
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel('momento.mediaCache')
+      this.channel.onmessage = (event) => {
+        if (event.data === 'usage-changed') {
+          this.memoryTiles.clear()
+          void this.refreshUsage()
+        }
+      }
+    }
+  }
+  private channel?: BroadcastChannel
+  private snapshot: CacheUsage
+  private listeners = new Set<() => void>()
+  private usageTimer?: ReturnType<typeof setTimeout>
+  private totals = new WeakMap<IDBTransaction, Totals>()
+  readonly usageSnapshot = () => this.snapshot
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    void this.refreshUsage()
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+  private publish(totals: Totals) {
+    this.snapshot = {
+      bytes: totals.bytes,
+      mediaItems: totals.units,
+      mapTiles: totals.mapTiles,
+      budgetBytes: this.budget(),
+    }
+    for (const listener of this.listeners) listener()
+  }
+  private async refreshUsage() {
+    const totals = await this.transaction('readonly', (tx) => this.readTotals(tx), undefined)
+    if (totals) this.publish(totals)
+  }
+  private async readTotals(tx: IDBTransaction): Promise<Totals> {
+    const saved = await result(tx.objectStore('meta').get('totals'))
+    if (saved?.units !== undefined) return saved
+    const totals: Totals = { bytes: 0, units: 0, mapTiles: 0, tileBytes: 0 }
+    if (!saved) return totals
+    let cursor = await result(tx.objectStore('units').openCursor())
+    while (cursor) {
+      const entry: Entry = cursor.value
+      totals.bytes += entry.bytes
+      if (entry.kind === 'mapTile') {
+        totals.mapTiles++
+        totals.tileBytes += entry.bytes
+      } else totals.units++
+      const request = cursor.request as IDBRequest<IDBCursorWithValue | null>
+      cursor.continue()
+      cursor = await result(request)
+    }
+    return totals
+  }
   private open() {
     return (this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(this.name, 1)
@@ -56,14 +139,29 @@ export class IdbUnitStore {
           db.close()
           this.database = undefined
         }
-        resolve(db)
+        const rebuild = db.transaction(stores, 'readwrite')
+        const meta = rebuild.objectStore('meta')
+        const lookup = meta.get('totals')
+        lookup.onsuccess = () => {
+          if (lookup.result && lookup.result.units === undefined) {
+            void this.readTotals(rebuild)
+              .then((totals) => meta.put(totals, 'totals'))
+              .catch(() => rebuild.abort())
+          }
+        }
+        rebuild.oncomplete = () => resolve(db)
+        rebuild.onabort = () => {
+          db.close()
+          reject(rebuild.error)
+        }
       }
     }))
   }
   private async transaction<T>(
     mode: IDBTransactionMode,
     work: (tx: IDBTransaction) => Promise<T>,
-    fallback: T
+    fallback: T,
+    immediate = false
   ): Promise<T> {
     try {
       const tx = (await this.open()).transaction(stores, mode)
@@ -72,7 +170,14 @@ export class IdbUnitStore {
         tx.onabort = tx.onerror = () => reject(tx.error)
       })
       const [value] = await Promise.all([
-        work(tx).catch((error) => {
+        (async () => {
+          if (mode === 'readwrite') this.totals.set(tx, await this.readTotals(tx))
+          const value = await work(tx)
+          const totals = this.totals.get(tx)
+          if (totals?.bytes) tx.objectStore('meta').put(totals, 'totals')
+          else if (totals) tx.objectStore('meta').delete('totals')
+          return value
+        })().catch((error) => {
           try {
             tx.abort()
           } catch {
@@ -82,6 +187,19 @@ export class IdbUnitStore {
         }),
         done,
       ])
+      if (mode === 'readwrite') {
+        const notify = () => {
+          this.usageTimer = undefined
+          this.channel?.postMessage('usage-changed')
+          void this.refreshUsage()
+        }
+        if (immediate) {
+          clearTimeout(this.usageTimer)
+          this.usageTimer = undefined
+          this.publish(this.totals.get(tx)!)
+          this.channel?.postMessage('usage-changed')
+        } else this.usageTimer ??= setTimeout(notify, 250)
+      }
       return value
     } catch (error) {
       if (!this.reportedFailure) console.debug('Media cache unavailable', error)
@@ -101,7 +219,7 @@ export class IdbUnitStore {
     this.touches.clear()
     const units = tx.objectStore('units')
     for (const [key, time] of touches) {
-      const unit: Unit | undefined = await result(units.get(key))
+      const unit: Entry | undefined = await result(units.get(key))
       if (unit && time > unit.accessedAt) units.put({ ...unit, accessedAt: time })
     }
   }
@@ -118,51 +236,157 @@ export class IdbUnitStore {
     if (record) this.touch(key)
     return record?.blob as Blob | undefined
   }
-  private async total(tx: IDBTransaction): Promise<number> {
-    return (await result(tx.objectStore('meta').get('totals')))?.bytes ?? 0
-  }
   usage() {
-    return this.transaction('readonly', (tx) => this.total(tx), 0)
+    return this.transaction('readonly', async (tx) => (await this.readTotals(tx)).bytes, 0)
   }
-  private remove(tx: IDBTransaction, unit: Unit) {
-    tx.objectStore('units').delete(unit.unitKey)
-    for (const rep of reps) tx.objectStore('reps').delete([unit.unitKey, rep])
-    this.touches.delete(unit.unitKey)
-  }
-  private async trim(tx: IDBTransaction, total: number) {
-    const units = tx.objectStore('units')
-    while (total > this.budget()) {
-      const cursor = await result(units.index('byAccess').openCursor())
-      if (!cursor) break
-      const unit: Unit = cursor.value
-      this.remove(tx, unit)
-      total -= unit.bytes
+  private remove(tx: IDBTransaction, entry: Entry) {
+    const totals = this.totals.get(tx)!
+    totals.bytes -= entry.bytes
+    if (entry.kind === 'mapTile') {
+      totals.mapTiles--
+      totals.tileBytes -= entry.bytes
+    } else {
+      totals.units--
+      for (const rep of reps) tx.objectStore('reps').delete([entry.unitKey, rep])
     }
-    if (total) tx.objectStore('meta').put({ bytes: total }, 'totals')
-    else tx.objectStore('meta').delete('totals')
+    this.memoryTiles.delete(entry.unitKey)
+    tx.objectStore('units').delete(entry.unitKey)
+    this.touches.delete(entry.unitKey)
+  }
+  private async trim(tx: IDBTransaction) {
+    const totals = this.totals.get(tx)!
+    const order = tx.objectStore('units').index('byAccess')
+    if (totals.tileBytes > this.budget() / 4) {
+      let cursor = await result(order.openCursor())
+      while (cursor && totals.tileBytes > this.budget() / 4) {
+        if (cursor.value.kind === 'mapTile') this.remove(tx, cursor.value)
+        const request = cursor.request as IDBRequest<IDBCursorWithValue | null>
+        cursor.continue()
+        cursor = await result(request)
+      }
+    }
+    while (totals.bytes > this.budget()) {
+      const cursor = await result(order.openCursor())
+      if (!cursor) break
+      this.remove(tx, cursor.value)
+    }
+  }
+  async readMapTile(namespace: string, version: string, tileId: string) {
+    const key = mapTileKey(namespace, version, tileId)
+    const memory = this.memoryTiles.get(key)
+    return this.transaction(
+      'readonly',
+      async (tx) => {
+        const entries = tx.objectStore('units')
+        // Another tab can evict a tile before its batched usage notification arrives.
+        if (memory && version !== 'legacy') {
+          if (await result(entries.getKey(key))) {
+            this.touch(key)
+            return memory
+          }
+          this.memoryTiles.delete(key)
+          return undefined
+        }
+        const tile: MapTile | undefined = await result(entries.get(key))
+        if (tile) {
+          this.touch(key)
+          this.memoryTiles.set(key, tile)
+        }
+        return tile
+      },
+      undefined
+    )
+  }
+  putMapTile(
+    namespaceKey: string,
+    mapVersion: string,
+    tileId: string,
+    clusters: Cluster[],
+    fetchedAt: number
+  ) {
+    return this.transaction(
+      'readwrite',
+      async (tx) => {
+        await this.applyTouches(tx)
+        const current = await result(tx.objectStore('meta').get('version/' + namespaceKey))
+        if (current !== mapVersion) return
+        const units = tx.objectStore('units')
+        const unitKey = mapTileKey(namespaceKey, mapVersion, tileId)
+        const old = await result(units.get(unitKey))
+        if (old) this.remove(tx, old)
+        const bytes = new TextEncoder().encode(JSON.stringify(clusters)).length + overhead
+        const [precisionBits, x, y] = tileId.split('/').map(Number) as [number, number, number]
+        const tile: MapTile = {
+          kind: 'mapTile',
+          precisionBits,
+          x,
+          y,
+          unitKey,
+          namespaceKey,
+          mapVersion,
+          tileId,
+          clusters,
+          fetchedAt,
+          bytes,
+          accessedAt: this.accessedAt(),
+        }
+        units.put(tile)
+        const totals = this.totals.get(tx)!
+        totals.mapTiles++
+        totals.tileBytes += bytes
+        totals.bytes += bytes
+        await this.trim(tx)
+      },
+      undefined
+    )
+  }
+  currentMapVersion(namespace: string): Promise<string | undefined> {
+    return this.transaction(
+      'readonly',
+      (tx) => result(tx.objectStore('meta').get('version/' + namespace)),
+      undefined
+    )
+  }
+  deleteMapTilesExcept(namespace: string, version: string, expected: string | undefined) {
+    return this.transaction(
+      'readwrite',
+      async (tx) => {
+        const meta = tx.objectStore('meta')
+        const current: string | undefined = await result(meta.get('version/' + namespace))
+        if (current && current !== expected) return current
+        const store = tx.objectStore('units')
+        const keys = await result(store.index('byNamespace').getAllKeys(namespace))
+        for (const key of keys) {
+          const entry: Entry = await result(store.get(key))
+          if (entry.kind === 'mapTile' && entry.mapVersion !== version) this.remove(tx, entry)
+        }
+        meta.put(version, 'version/' + namespace)
+        return version
+      },
+      version
+    )
   }
   async resize() {
     await this.transaction(
       'readwrite',
       async (tx) => {
         await this.applyTouches(tx)
-        let total = await this.total(tx)
         const units = tx.objectStore('units')
         // A smaller limit also applies to individual units.
         let cursor = await result(units.openCursor())
         while (cursor) {
-          const unit: Unit = cursor.value
-          if (unit.bytes > this.budget() / 8) {
+          const unit: Entry = cursor.value
+          if (unit.kind !== 'mapTile' && unit.bytes > this.budget() / 8) {
             this.remove(tx, unit)
-            total -= unit.bytes
           }
           const request = cursor.request as IDBRequest<IDBCursorWithValue | null>
           cursor.continue()
           cursor = await result(request)
         }
-        await this.trim(tx, total)
+        await this.trim(tx)
       },
-      undefined
+      undefined,
+      true
     )
   }
   async begin(identity: UnitIdentity, rep: Rep): Promise<Writer | undefined> {
@@ -186,7 +410,12 @@ export class IdbUnitStore {
         unit.reservations[id] = 0
         unit.accessedAt = this.accessedAt()
         units.put(unit)
-        await this.trim(tx, (await this.total(tx)) + (existing ? 0 : overhead))
+        if (!existing) {
+          const totals = this.totals.get(tx)!
+          totals.units++
+          totals.bytes += overhead
+        }
+        await this.trim(tx)
         return { unitKey: unit.unitKey, incarnation: unit.incarnation, rep, id }
       },
       undefined
@@ -229,10 +458,12 @@ export class IdbUnitStore {
           !Object.keys(unit.reservations).length &&
           !unit.uncacheable.length
         ) {
-          this.remove(tx, unit)
-          unit.bytes = 0
-        } else units.put(unit)
-        await this.trim(tx, (await this.total(tx)) + unit.bytes - before)
+          this.remove(tx, { ...unit, bytes: before })
+        } else {
+          units.put(unit)
+          this.totals.get(tx)!.bytes += unit.bytes - before
+        }
+        await this.trim(tx)
       },
       undefined
     )
@@ -254,15 +485,15 @@ export class IdbUnitStore {
         const keys = await result(
           namespace ? units.index('byNamespace').getAllKeys(namespace) : units.getAllKeys()
         )
-        let total = await this.total(tx)
         for (const key of keys) {
-          const unit: Unit = await result(units.get(key))
+          const unit: Entry = await result(units.get(key))
           this.remove(tx, unit)
-          total -= unit.bytes
         }
-        await this.trim(tx, total)
+        if (namespace) tx.objectStore('meta').delete('version/' + namespace)
+        await this.trim(tx)
       },
-      undefined
+      undefined,
+      true
     )
   }
 }
