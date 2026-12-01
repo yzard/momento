@@ -1,4 +1,24 @@
 import Foundation
+import UIKit
+
+// NSCache synchronizes its reads and writes. Each login owns one instance.
+private final class DecodedPreviews: @unchecked Sendable {
+    private let images = NSCache<NSString, UIImage>()
+    private let budget = 32 * 1024 * 1024
+    init() { images.totalCostLimit = budget }
+    func get(_ key: String) -> UIImage? { images.object(forKey: key as NSString) }
+    func decode(_ data: Data, key: String) -> UIImage? {
+        guard let original = UIImage(data: data) else { return nil }
+        let image = original.preparingForDisplay() ?? original
+        if let bitmap = image.cgImage {
+            let cost = bitmap.bytesPerRow * bitmap.height
+            if cost <= budget { images.setObject(image, forKey: key as NSString, cost: cost) }
+        }
+        return image
+    }
+    func clear() { images.removeAllObjects() }
+}
+
 
 actor MediaCache {
     private struct StoredRep: Codable {
@@ -86,7 +106,41 @@ actor MediaCache {
     private var index: [String: CacheEntry] = [:]
     private let recency = NSMutableOrderedSet()
     private let memo = NSCache<NSString, NSData>()
-    private var epoch = UUID()
+    private let decoded = DecodedPreviews()
+    private(set) var epoch = UUID()
+
+    nonisolated func previewInMemory(_ ref: MediaAssetRef) -> UIImage? {
+        decoded.get(ref.loadKey(.preview))
+    }
+
+    private func localPreview(_ ref: MediaAssetRef) -> UIImage? {
+        if let hit = previewInMemory(ref) {
+            if let key = ref.unitKey(namespace: namespace), self[media:key] != nil { touch(key) }
+            return hit
+        }
+        guard let bytes = cached(ref, rep: .preview) else { return nil }
+        return decoded.decode(bytes, key: ref.loadKey(.preview))
+    }
+
+    func viewerPreview(_ ref: MediaAssetRef, api: APIClient,
+                       onMiss: @MainActor @Sendable () -> Void) async throws -> (image: UIImage, cached: Bool) {
+        if let local = localPreview(ref) { return (local, true) }
+        try Task.checkCancellation()
+        await onMiss()
+        return (try await previewImage(ref, api: api, priority: 0), false)
+    }
+
+    func previewImage(_ ref: MediaAssetRef, api: APIClient, priority: Int) async throws -> UIImage {
+        let generation = epoch
+        let bytes = try await data(ref: ref, rep: .preview, api: api, priority: priority)
+        guard generation == epoch else { throw CancellationError() }
+        if let image = previewInMemory(ref) { return image }
+        guard let image = decoded.decode(bytes, key: ref.loadKey(.preview)) else {
+            throw ClientError.message("This image could not be decoded.")
+        }
+        return image
+    }
+
     private static let protection: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
 
     init(root: URL, origin: URL, login: String, limit: Int) throws {
@@ -308,23 +362,27 @@ actor MediaCache {
             if priority == 5 && hit.count > 8 * 1024 * 1024 { throw ClientError.message("Preview exceeds tile allowance.") }
             return hit
         }
-        let incarnation = try begin(ref,rep: rep)
         let generation = epoch
-        defer { finish(ref,incarnation: incarnation) }
         return try await api.loads.load(path: ref.loadKey(rep), priority: priority) {
-            try await self.fetch(ref: ref,rep: rep,api: api,priority: priority,incarnation: incarnation,generation: generation)
+            try await self.receive(ref, rep: rep, generation: generation) {
+                guard await api.currentSession()?.namespace == self.login else { throw CancellationError() }
+                return try await api.assetResponse(path: ref.path, priority: priority, headers: [:])
+            }
         }
     }
 
-    private func fetch(ref: MediaAssetRef, rep: MediaRep, api: APIClient, priority: Int, incarnation: UUID?, generation: UUID) async throws -> Data {
-        guard await api.currentSession()?.namespace == login else { throw CancellationError() }
+    func receive(_ ref: MediaAssetRef, rep: MediaRep, generation: UUID,
+                 read: @Sendable () async throws -> (Data, HTTPURLResponse)) async throws -> Data {
+        guard generation == epoch else { throw CancellationError() }
+        let incarnation = try begin(ref, rep: rep)
+        defer { finish(ref, incarnation: incarnation) }
         do {
-            let (data,http) = try await api.assetResponse(path: ref.path, priority: priority, headers: [:])
-            try Task.checkCancellation()
+            let (data, http) = try await read()
             if epoch == generation && http.statusCode == 200 {
                 if ref.assetVersion == nil { memo.setObject(data as NSData, forKey: ref.path as NSString,cost: data.count) }
                 else { try? store(ref,rep: rep,data: data,contentType: http.mimeType,incarnation: incarnation) }
             }
+            try Task.checkCancellation()
             return data
         } catch ClientError.http(let status, let message) {
             if [401,403,404,410].contains(status), let key = ref.unitKey(namespace: namespace), self[media:key]?.manifest.incarnation == incarnation {
@@ -336,6 +394,7 @@ actor MediaCache {
 
     func clear() throws {
         epoch = UUID()
+        decoded.clear()
         memo.removeAllObjects()
         for key in Array(index.keys) { try evict(unitKey:key) }
         usageTask?.cancel()

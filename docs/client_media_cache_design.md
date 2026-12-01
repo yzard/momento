@@ -355,10 +355,14 @@ All three clients change the session object to **lazy open**:
 - Hits never call `headers()`, `hint()`, or `ensureOpen`, so a screen whose items all hit sends
   no media-asset HTTP and no session traffic.
 
-Priorities, the thumbnail-then-preview order, viewer focus and neighbors, the preview
-concurrency of 2, P5 gating, and retained keys across `begin(keep)` apply to misses unchanged. A
-hit for the focused preview (P0) resolves immediately, so the neighbor follow-up
-(`ViewerPrefetcher` waits on the first job) starts sooner.
+The photo viewer checks preview memory first, then persistent storage. A hit displays the preview
+directly. Only a local miss starts the focused thumbnail and enables the mobile crossfade.
+Android and iOS keep decoded previews in a login-scoped memory cache with a 32 MiB budget.
+Neighbor previews use the same storage and completion rules as focused previews.
+
+A complete response belongs to the cache writer even if the viewer closes. Android commits
+known-length responses at the declared byte count. Unknown-length responses require an end-of-stream read.
+The existing unit budget and writer invalidation rules still apply.
 
 ## 9. File-level plan
 

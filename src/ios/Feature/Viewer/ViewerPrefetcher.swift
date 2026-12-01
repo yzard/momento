@@ -16,9 +16,17 @@ import Foundation
         guard !Task.isCancelled else { return }
         func start(_ entry: ViewerLoadPlan.Entry) {
             guard jobs[entry.key] == nil else { return }
-            jobs[entry.key] = Task { _ = try? await cache.data(ref: entry.ref,rep: entry.rep, api: api, priority: entry.priority) }
+            jobs[entry.key] = Task {
+                if entry.rep == .preview {
+                    if cache.previewInMemory(entry.ref) == nil {
+                        _ = try? await cache.previewImage(entry.ref, api: api, priority: entry.priority)
+                    }
+                } else {
+                    _ = try? await cache.data(ref: entry.ref, rep: entry.rep, api: api, priority: entry.priority)
+                }
+            }
         }
-        initial.filter { $0.priority < 4 }.forEach(start)
+        initial.filter { $0.priority < 4 && ($0.priority != 1 || items[index].mediaType == "video") }.forEach(start)
         let first = initial.first.flatMap { $0.priority == 0 ? jobs[$0.key] : nil }
         followup = Task {
             await first?.value

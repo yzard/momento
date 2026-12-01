@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { scheduler, type Priority } from '../lib/mediaLoading/loadScheduler'
-import { loadMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
+import { resolveMediaAsset } from '../lib/mediaLoading/cache/loadMediaAsset'
 import { allowUpgrade } from '../lib/mediaLoading/upgradePolicy'
 import { thumbnailSize } from '../lib/mediaLoading/loadSession'
 import type { Asset } from '../lib/mediaLoading/objectUrlCache'
@@ -40,26 +40,34 @@ export function useProgressiveImage<E extends HTMLElement>({
     observer.observe(node)
     return () => observer.disconnect()
   }, [rootMargin, focused, thumbnail])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focused && !visible) return
     const controller = new AbortController()
     const held: Asset[] = []
     let timer: ReturnType<typeof setTimeout>
     setImages({ mediaId, assetVersion, state: 'pending' })
     const load = async (path: string, p: Priority, large: boolean) => {
-      const asset = await loadMediaAsset({
-        ref: typeof mediaId === 'number' ? { mediaId, assetVersion } : null,
-        url: path,
-        rep: large ? 'preview' : 'thumbnail',
-        priority: p,
-        signal: controller.signal,
-      })
+      let miss = false
+      const result = resolveMediaAsset(
+        {
+          ref: typeof mediaId === 'number' ? { mediaId, assetVersion } : null,
+          url: path,
+          rep: large ? 'preview' : 'thumbnail',
+          priority: p,
+          signal: controller.signal,
+        },
+        () => {
+          miss = true
+          if (focused && large) startThumbnail()
+        }
+      )
+      const asset = result instanceof Promise ? await result : result
       if (controller.signal.aborted) {
         asset.release()
         return
       }
       held.push(asset)
-      if (large) {
+      if (large && (!focused || miss)) {
         const img = new Image()
         img.src = asset.url
         await img.decode()
@@ -96,21 +104,24 @@ export function useProgressiveImage<E extends HTMLElement>({
       if (!controller.signal.aborted && ++failed === expected)
         setImages((prev) => ({ ...prev, state: 'error' }))
     }
+    function startThumbnail() {
+      if (thumbnail)
+        void load(thumbnail, priority, false)
+          .then(() => {
+            if (!focused && preview && !controller.signal.aborted) {
+              upgrade()
+              scrolling = true
+              window.addEventListener('scroll', upgrade, true)
+            }
+          })
+          .catch(failure)
+    }
     if (focused && preview)
       void load(preview, 0, true).catch(() => {
         if (!controller.signal.aborted) setImages((prev) => ({ ...prev, previewFailed: true }))
         failure()
       })
-    if (thumbnail)
-      void load(thumbnail, priority, false)
-        .then(() => {
-          if (!focused && preview && !controller.signal.aborted) {
-            upgrade()
-            scrolling = true
-            window.addEventListener('scroll', upgrade, true)
-          }
-        })
-        .catch(failure)
+    else startThumbnail()
     return () => {
       controller.abort()
       clearTimeout(timer)

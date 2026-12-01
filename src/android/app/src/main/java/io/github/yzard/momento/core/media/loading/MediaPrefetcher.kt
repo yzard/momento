@@ -111,8 +111,11 @@ internal class MediaLoadQueue<T>(
         }
     }
 
-    suspend fun loadAsset(key: String, priority: Int, local: suspend () -> T?, network: suspend (Int) -> T): T =
-        local() ?: load(key,priority,network)
+    suspend fun loadAsset(key: String, priority: Int, local: suspend () -> T?, onMiss: () -> Unit, network: suspend (Int) -> T): T =
+        local() ?: run {
+            onMiss()
+            load(key, priority, network)
+        }
 
     suspend fun load(url: String, priority: Int, read: suspend (Int) -> T): T {
         val work = queue.getOrPut(url) { Work(url, priority, read) }
@@ -130,6 +133,17 @@ internal class MediaLoadQueue<T>(
 object MediaPrefetcher {
     private val decoded = lazy { LruCache<String, Bitmap>(24) }
     private val neighbors by decoded
+    private val decodedPreviews = lazy {
+        object : LruCache<String, Bitmap>(32 * 1024 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+        }
+    }
+    private val previews by decodedPreviews
+    private var epoch = 0L
+
+    fun previewInMemory(ref: MediaAssetRef, namespace: String?): Bitmap? =
+        previews.get(ref.loadKey(namespace))
+
     private val pending = lazy {
         MediaLoadQueue<Bitmap>(MediaLoadSession.scope) { path, priority, bitmap ->
             if (priority == 1 || priority == 3) neighbors.put(path, bitmap)
@@ -137,21 +151,40 @@ object MediaPrefetcher {
     }
     private val queue by pending
     internal val allowance = PreviewAllowance()
-    fun reset() { allowance.reset(); if (decoded.isInitialized()) neighbors.evictAll() }
+    fun reset() {
+        epoch++
+        allowance.reset()
+        if (decoded.isInitialized()) neighbors.evictAll()
+        if (decodedPreviews.isInitialized()) previews.evictAll()
+    }
     fun cancelExcept(keep: Set<String>) { if (pending.isInitialized()) queue.cancelExcept(keep) }
 
     suspend fun load(context: Context, repository: AuthenticatedMediaRepository, ref: MediaAssetRef,
-                     priority: Int, pixels: Int): Bitmap = withContext(Dispatchers.Main.immediate) {
+                     priority: Int, pixels: Int): Bitmap =
+        requireNotNull(loadBitmap(context, repository, ref, priority, pixels, localOnly = false) {})
+
+    suspend fun viewerPreview(context: Context, repository: AuthenticatedMediaRepository, ref: MediaAssetRef,
+                              focused: Boolean, onMiss: () -> Unit): Bitmap? =
+        loadBitmap(context, repository, ref, 0, 0, localOnly = !focused, onMiss = onMiss)
+
+    fun touch(context: Context, ref: MediaAssetRef, namespace: String?) {
+        val key = ref.unitKey(namespace) ?: return
+        MediaLoadSession.scope.launch(Dispatchers.IO) {
+            try { MediaCacheStore.get(context).disk.readUnit(key, ref.rep, System.currentTimeMillis())?.close() }
+            catch (_: IOException) { /* The decoded bitmap remains usable. */ }
+        }
+    }
+
+    private suspend fun loadBitmap(context: Context, repository: AuthenticatedMediaRepository, ref: MediaAssetRef,
+                                   priority: Int, pixels: Int, localOnly: Boolean, onMiss: () -> Unit): Bitmap? = withContext(Dispatchers.Main.immediate) {
         val namespace = repository.cacheNamespace()
         val key = ref.loadKey(namespace)
         val unitKey = ref.unitKey(namespace)
-        val memory = neighbors.get(key)
+        val generation = epoch
+        val fullPreview = priority == 0 || priority == 4
+        val memory = if (fullPreview) previews.get(key) else neighbors.get(key)
         if (memory != null && priority != 5) {
-            if (unitKey != null) withContext(Dispatchers.IO) {
-                try { MediaCacheStore.get(context).disk.readUnit(unitKey,ref.rep,System.currentTimeMillis())?.close() }
-                catch (_: IOException) { /* The decoded bitmap remains usable. */ }
-            }
-            if (namespace != repository.cacheNamespace()) throw CancellationException()
+            touch(context, ref, namespace)
             return@withContext memory
         }
         suspend fun decode(data: Any, actualPriority: Int): Bitmap {
@@ -166,23 +199,27 @@ object MediaPrefetcher {
                 is ErrorResult -> throw result.throwable
             }
         }
-        queue.loadAsset(key,priority,local = {
+        suspend fun local(): Bitmap? {
             val snapshot = unitKey?.let { withContext(Dispatchers.IO) {
                 try { MediaCacheStore.get(context).disk.readUnit(it,ref.rep,System.currentTimeMillis()) }
                 catch (_: IOException) { null }
             } }
-            snapshot?.use {
+            return snapshot?.use {
                 if (priority == 5 && it.length > 8L * 1024 * 1024) throw IOException("Cached preview exceeds the tile allowance")
                 val bitmap = decode(it.file,priority)
-                if (namespace != repository.cacheNamespace()) throw CancellationException()
-                if (priority == 1 || priority == 3) neighbors.put(key,bitmap)
+                if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
+                if (fullPreview) previews.put(key, bitmap)
+                else if (priority == 1 || priority == 3) neighbors.put(key,bitmap)
                 bitmap
             }
-        }) { actualPriority ->
-            if (namespace != repository.cacheNamespace()) throw CancellationException()
+        }
+        if (localOnly) return@withContext local().also { if (it == null) onMiss() }
+        queue.loadAsset(key, priority, ::local, onMiss) { actualPriority ->
+            if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
             decode(ref.url,actualPriority).also {
-                if (namespace != repository.cacheNamespace()) throw CancellationException()
-                if (unitKey == null) neighbors.put(key,it)
+                if (generation != epoch || namespace != repository.cacheNamespace()) throw CancellationException()
+                if (actualPriority == 0 || actualPriority == 4) previews.put(key, it)
+                else if (unitKey == null) neighbors.put(key,it)
             }
         }
     }

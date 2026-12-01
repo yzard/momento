@@ -32,7 +32,10 @@ class MediaCacheStore private constructor(context: Context) {
 
     internal suspend fun deleteNamespace(key: String) = withContext(Dispatchers.IO) { disk.deleteNamespace(key) }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { disk.clear() }
+    suspend fun clear() {
+        withContext(Dispatchers.IO) { disk.clear() }
+        withContext(Dispatchers.Main.immediate) { io.github.yzard.momento.core.media.loading.MediaPrefetcher.reset() }
+    }
 
     internal fun online(): Boolean {
         val network = connectivity.activeNetwork

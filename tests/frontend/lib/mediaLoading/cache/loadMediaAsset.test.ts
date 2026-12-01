@@ -78,6 +78,31 @@ it('fetches only missing reps and new versions; deletes the old login on logout'
   expect(fetcher).toHaveBeenCalledTimes(4)
   expect(await mediaCache.read(old.unitKey, 'thumbnail')).toBeUndefined()
 })
+it('commits a complete body when navigation cancels its last consumer', async () => {
+  const signal = new AbortController()
+  const body = new Blob(['complete'])
+  fetcher.mockImplementationOnce(async () => ({
+    ok: true,
+    status: 200,
+    headers: new Headers({ 'Content-Length': String(body.size) }),
+    blob: async () => {
+      signal.abort()
+      return body
+    },
+  }))
+  const ref = { mediaId: 71, assetVersion: 'received' }
+  const key = unitIdentity(currentNamespace()!, ref)!.unitKey
+  await expect(
+    loadMediaAsset({ ref, url: '/preview', priority: 4, rep: 'preview', signal: signal.signal })
+  ).rejects.toThrow('Load cancelled')
+  await vi.waitFor(async () =>
+    expect((await mediaCache.read(key, 'preview'))?.size).toBe(body.size)
+  )
+  scheduler.clearMemory()
+  ;(await load('received', 'preview', '/preview')).release()
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+
 it('does not republish an evicted unit after a delayed network body', async () => {
   let finish!: () => void
   const pending = new Promise<void>((resolve) => {

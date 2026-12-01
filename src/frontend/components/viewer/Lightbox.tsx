@@ -129,7 +129,11 @@ function useLightboxMedia(
 ) {
   const safeIndex = Math.max(0, Math.min(currentIndex, mediaIds.length - 1))
   const mediaId = mediaIds[safeIndex]
-  const [result, setResult] = useState<{ id: number; media: Media | undefined } | null>(null)
+  const [result, setResult] = useState<{
+    id: number
+    media: Media | undefined
+    startNeighbors?: () => void
+  } | null>(null)
   const [retryAttempt, setRetryAttempt] = useState(0)
 
   useEffect(() => () => scheduler.beginGeneration(), [])
@@ -148,7 +152,7 @@ function useLightboxMedia(
       .getBatch(ids, controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return
-        setResult({ id: mediaId, media: items.find((item) => item.id === mediaId) })
+        const media = items.find((item) => item.id === mediaId)
         const ordered = ids.map((id) => items.find((item) => item.id === id))
         const focus = ids.indexOf(mediaId)
         const load = (entry: ReturnType<typeof viewerLoadPlan>[number]) =>
@@ -156,10 +160,9 @@ function useLightboxMedia(
             .then((a) => a.release())
             .catch(() => undefined)
         const plan = viewerLoadPlan(ordered, focus, false, metered())
-        const focused = Promise.all(plan.filter((e) => e.priority === 0).map((e) => load(e)))
-        plan.filter((e) => e.priority === 1 || e.priority === 3).forEach((e) => void load(e))
-        void focused.then(() => {
-          if (controller.signal.aborted) return
+        plan.filter((e) => e.priority === 3).forEach((e) => void load(e))
+        const startNeighbors = () => {
+          if (controller.signal.aborted || idleTimer !== undefined) return
           plan.filter((e) => e.priority === 4).forEach((e) => void load(e))
           idleTimer = setTimeout(
             () =>
@@ -168,7 +171,9 @@ function useLightboxMedia(
                 .forEach((e) => void load(e)),
             1000
           )
-        })
+        }
+        setResult({ id: mediaId, media, startNeighbors })
+        if (media?.mediaType !== 'image') startNeighbors()
       })
       .catch(() => {
         if (controller.signal.aborted) return
@@ -187,6 +192,7 @@ function useLightboxMedia(
   const currentResult = result?.id === mediaId ? result : null
   return {
     currentMedia: currentResult?.media,
+    startNeighbors: currentResult?.startNeighbors,
     safeIndex,
     isLoading: mediaId !== undefined && currentResult === null,
     retry: () => setRetryAttempt((attempt) => attempt + 1),
@@ -319,6 +325,7 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
       ? stream.isStreamLoading
       : !previewUrl && !image.previewFailed && image.state !== 'error',
     aspect,
+    previewSettled: Boolean(image.previewUrl || image.previewFailed),
     showingThumbnail: !image.previewUrl,
     poster: image.thumbnailUrl ?? undefined,
     videoRef,
@@ -328,13 +335,22 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
 }
 
 interface LightboxStageProps {
+  startNeighbors?: () => void
   media: Media
   videoRef: RefObject<HTMLVideoElement>
   onVideoPausedChange: (paused: boolean) => void
 }
 
-function LightboxStage({ media, videoRef, onVideoPausedChange }: LightboxStageProps) {
+function LightboxStage({
+  media,
+  videoRef,
+  onVideoPausedChange,
+  startNeighbors,
+}: LightboxStageProps) {
   const displayed = useDisplayedMedia(media, videoRef)
+  useEffect(() => {
+    if (displayed.previewSettled) startNeighbors?.()
+  }, [displayed.previewSettled, startNeighbors])
   const zoom = useImageZoom(media.id)
   if (displayed.isLoading) {
     return (
@@ -594,6 +610,7 @@ export default function Lightbox({
             <LightboxStage
               key={mediaState.currentMedia.id}
               media={mediaState.currentMedia}
+              startNeighbors={mediaState.startNeighbors}
               videoRef={videoRef}
               onVideoPausedChange={setIsVideoPaused}
             />
@@ -610,7 +627,9 @@ export default function Lightbox({
         </div>
         <ThumbnailStrip
           versions={versions}
-          currentVersion={mediaState.currentMedia?.assetVersion}
+          currentVersion={
+            mediaState.currentMedia ? (mediaState.currentMedia.assetVersion ?? null) : undefined
+          }
           mediaIds={mediaIds}
           currentIndex={mediaState.safeIndex}
           onIndexChange={onIndexChange}
