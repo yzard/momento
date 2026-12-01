@@ -8,6 +8,13 @@ struct ViewerLoadPlan {
         var path: String { ref.path }
         var key: String { ref.loadKey(rep) }
     }
+    static func strip(items: [Media], focus: Int, radius: Int = 12) -> [Entry] {
+        guard items.indices.contains(focus) else { return [] }
+        return items[max(0, focus - radius)...min(items.count - 1, focus + radius)].map {
+            Entry(ref: MediaAssetRef($0.id, $0.assetVersion, .tiny), rep: .tiny, priority: 2)
+        }
+    }
+
     let entries: [Entry]
     init(items: [Media], focus: Int, idle: Bool, metered: Bool) {
         guard items.indices.contains(focus) else { entries = []; return }

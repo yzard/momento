@@ -160,12 +160,22 @@ fun ProgressiveMomentoImage(
     var bounds by remember { mutableStateOf(Rect.Zero) }
     var pixels by remember { mutableIntStateOf(0) }
     val visible = !bounds.isEmpty
-    var thumbnail by remember(media.assetVersion, media.id, repository, trashed, tiny) { mutableStateOf<Bitmap?>(null) }
     val origin = LocalMediaOrigin.current
     val namespace = repository.cacheNamespace()
     val previewRef = remember(origin, media.id, media.assetVersion, trashed) {
         val resource = if (trashed) "trash" else "media"
         MediaAssetRef("$origin/api/v1/$resource/${media.id}/preview", media.id, media.assetVersion, MediaRep.preview, CacheSubject.media)
+    }
+    val thumbnailRef = remember(previewRef, tiny) {
+        val isTiny = tiny && !trashed
+        previewRef.copy(url = previewRef.url.removeSuffix("preview") + if (isTiny) "thumbnail/tiny" else "thumbnail",
+            rep = if (isTiny) MediaRep.tiny else MediaRep.thumbnail)
+    }
+    var thumbnail by remember(repository, namespace, thumbnailRef) {
+        mutableStateOf(MediaPrefetcher.thumbnailInMemory(thumbnailRef, namespace))
+    }
+    var thumbnailPixels by remember(repository, namespace, thumbnailRef) {
+        mutableIntStateOf(thumbnail?.let { maxOf(it.width, it.height) } ?: 0)
     }
     val viewerPhoto = viewer && media.mediaType == "image"
     var tilePreview by remember(repository, namespace, previewRef) { mutableStateOf<Bitmap?>(null) }
@@ -175,8 +185,7 @@ fun ProgressiveMomentoImage(
     val preview = if (viewerPhoto) viewerState.image else tilePreview
     var failed by remember(media.assetVersion, media.id) { mutableStateOf(false) }
     var previewFailed by remember(media.assetVersion, media.id, repository, trashed) { mutableStateOf(false) }
-    suspend fun thumbnailPath() = if (trashed) repository.trashThumbnailUrl(media.id) else repository.thumbnailUrl(media.id, tiny)
-    suspend fun thumbnailRef() = MediaAssetRef(thumbnailPath(),media.id,media.assetVersion,if (tiny && !trashed) MediaRep.tiny else MediaRep.thumbnail,CacheSubject.media)
+
 
     LaunchedEffect(repository, namespace, previewRef, visible, focused, generation) {
         if (!viewerPhoto || !visible) return@LaunchedEffect
@@ -195,12 +204,13 @@ fun ProgressiveMomentoImage(
     }
     val allowThumbnail = !viewerPhoto || viewerState.showThumbnail || previewFailed
     LaunchedEffect(repository, namespace, previewRef, tiny, generation, pixels, visible, focused, allowThumbnail) {
-        if (!visible || pixels == 0) return@LaunchedEffect
+        if (!visible || pixels == 0 || thumbnail != null && (tiny || thumbnailPixels >= pixels)) return@LaunchedEffect
         failed = false
         if (!allowThumbnail) return@LaunchedEffect
         try {
             val priority = if (focused) 1 else if (viewer) 3 else 2
-            thumbnail = MediaPrefetcher.load(context, repository, thumbnailRef(), priority, pixels)
+            thumbnail = MediaPrefetcher.load(context, repository, thumbnailRef, priority, pixels)
+            thumbnailPixels = pixels
         } catch (error: CancellationException) { throw error } catch (_: Exception) { failed = true }
     }
     LaunchedEffect(media.assetVersion, media.id, bounds, generation, thumbnail, viewer) {
@@ -218,7 +228,7 @@ fun ProgressiveMomentoImage(
         } else {
             if (thumbnail == null && preview == null) MomentoImagePlaceholder(!failed)
             thumbnail?.let {
-                SubcomposeAsyncImage(model = it, imageLoader = imageLoader, contentDescription = media.originalFilename,
+                Image(bitmap = remember(it) { it.asImageBitmap() }, contentDescription = media.originalFilename,
                     contentScale = contentScale, modifier = Modifier.fillMaxSize())
             }
             preview?.let {

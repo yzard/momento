@@ -54,3 +54,18 @@ export function viewerLoadPlan(
       })
   return plan
 }
+
+export function viewerStripPlan(
+  ids: readonly number[],
+  versions: readonly (string | null | undefined)[],
+  focus: number,
+  radius = 12
+) {
+  const start = Math.max(0, focus - radius)
+  return ids.slice(start, focus + radius + 1).map((id, index) => ({
+    ref: { mediaId: id, assetVersion: versions[start + index] },
+    url: mediaApi.getThumbnailURL(id, 'tiny'),
+    priority: 3 as const,
+    rep: 'tiny' as const,
+  }))
+}

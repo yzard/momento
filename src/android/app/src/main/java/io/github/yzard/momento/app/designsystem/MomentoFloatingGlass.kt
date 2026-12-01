@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -81,8 +83,30 @@ fun MomentoFloatingTextButton(size: MomentoFloatingSize, label: String, onClick:
 
 @Composable
 fun MomentoFloatingGroup(size: MomentoFloatingSize, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    FloatingGroupRow(size, momentoFloatingGroupPadding, modifier, content)
+}
+
+@Composable
+fun MomentoFloatingSegmentedGroup(size: MomentoFloatingSize, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    FloatingGroupRow(size, momentoFloatingSegmentPadding, modifier.selectableGroup(), content)
+}
+
+@Composable
+fun BoxScope.MomentoFloatingBottomCorner(alignment: Alignment, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    require(alignment == Alignment.BottomStart || alignment == Alignment.BottomEnd)
+    Column(
+        modifier = modifier.align(alignment).windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = momentoFloatingEdgeInset, vertical = momentoFloatingInset),
+        horizontalAlignment = if (alignment == Alignment.BottomStart) Alignment.Start else Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(momentoFloatingControlGap, Alignment.Bottom),
+        content = content,
+    )
+}
+
+@Composable
+private fun FloatingGroupRow(size: MomentoFloatingSize, padding: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     MomentoFloatingGlassSurface(size, modifier.semantics { isTraversalGroup = true }) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+        Row(Modifier.padding(horizontal = padding), verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 

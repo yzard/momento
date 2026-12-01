@@ -136,9 +136,12 @@ struct TimelineView: View {
                                         if state.period != period { state.period = period; load(reset: true, direction: "older") }
                                     }.font(.subheadline.weight(.semibold)).frame(minWidth: FloatingGlass.height(.large), minHeight: FloatingGlass.height(.large))
                                         .background(state.period == period ? FloatingGlass.selected : .clear, in: .capsule)
+                                        .accessibilityIdentifier("timelinePeriod.\(period)")
                                         .accessibilityAddTraits(state.period == period ? .isSelected : [])
                                 }
-                            }.floatingGlassGroup(size: .large)
+                            }.floatingGlassSegmentedGroup(size: .large)
+                                .accessibilityElement(children: .contain)
+                                .accessibilityIdentifier("timelinePeriodGroup")
                         }
                         Spacer(minLength: 0)
                         Button(state.search.isEmpty ? "Search" : "Clear search", systemImage: state.search.isEmpty ? "magnifyingglass" : "xmark") {

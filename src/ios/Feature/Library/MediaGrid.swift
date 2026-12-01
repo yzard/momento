@@ -3,28 +3,70 @@ import SwiftUI
 struct RemoteImage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.pageActive) private var active
+    @Environment(\.displayScale) private var displayScale
     let ref: MediaAssetRef
     var tracksScroll = false
     @State private var visible = false
     var rep: MediaRep = .thumbnail
     @State private var image: UIImage?
+    @State private var loadedRef: MediaAssetRef?
+    @State private var loadedCache: MediaCache?
+    @State private var cancelledRevision: Int?
+    @State private var retry = 0
     @State private var failed = false
+    private struct LoadIdentity: Equatable {
+        let ref: MediaAssetRef
+        let rep: MediaRep
+        let cache: ObjectIdentifier?
+        let visible: Bool
+        let revision: Int
+    }
+
     var body: some View {
+        let revision = MediaLoadDisplay.shared.revision
+        let held = loadedRef == ref && loadedCache === model.cache ? image : nil
+        let shown = RemoteImage.displayedImage(held: held, ref: ref, rep: rep, cache: model.cache)
         ZStack {
             Rectangle().fill(.quaternary)
-            if let image { Image(uiImage: image).resizable().scaledToFill() }
+            if let shown { Image(uiImage: shown).resizable().scaledToFill() }
             else { Image(systemName: failed ? "photo.badge.exclamationmark" : "photo").foregroundStyle(.secondary) }
-        }.clipped().onScrollVisibilityChange(threshold: 0.01) { visible = $0 }.onChange(of: ref) { image = nil; failed = false }.task(id: "\(ref.path):\(ref.assetVersion ?? ""):\(model.cache != nil)-\(active)-\(!tracksScroll || visible)-\(MediaLoadDisplay.shared.revision)") {
+        }.clipped()
+        .onScrollVisibilityChange(threshold: 0.01) { visible = $0 }
+        .onChange(of: ref) { failed = false }
+        .onChange(of: revision) { _, next in
+            if let cancelledRevision, cancelledRevision != next {
+                self.cancelledRevision = nil
+                retry += 1
+            }
+        }
+        .task(id: LoadIdentity(ref: ref, rep: rep, cache: model.cache.map(ObjectIdentifier.init),
+                               visible: active && (!tracksScroll || visible), revision: rep == .tiny ? retry : revision)) {
             guard active, !tracksScroll || visible else { return }
             do {
                 if let cache = model.cache {
-                    let bytes = try await cache.data(ref: ref,rep: rep,api: model.api,priority: 2)
+                    if rep == .tiny, held != nil { return }
+                    let result: UIImage?
+                    if rep == .tiny {
+                        result = try await cache.tinyImage(ref, api: model.api, priority: 2, displayScale: displayScale)
+                    } else {
+                        let bytes = try await cache.data(ref: ref, rep: rep, api: model.api, priority: 2)
+                        result = UIImage(data: bytes)
+                    }
                     try Task.checkCancellation()
-                    image = UIImage(data: bytes)
+                    loadedRef = ref
+                    loadedCache = cache
+                    image = result
                 }
-            } catch is CancellationError { }
-            catch { failed = true }
+            } catch is CancellationError {
+                guard rep == .tiny, !Task.isCancelled else { return }
+                if revision == MediaLoadDisplay.shared.revision { cancelledRevision = revision }
+                else { retry += 1 }
+            } catch { failed = true }
         }
+    }
+
+    static func displayedImage(held: UIImage?, ref: MediaAssetRef, rep: MediaRep, cache: MediaCache?) -> UIImage? {
+        held ?? (rep == .tiny ? cache?.tinyInMemory(ref) : nil)
     }
 }
 

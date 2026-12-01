@@ -2,6 +2,15 @@ import Testing
 @testable import Momento
 
 struct ViewerLoadPlanTests {
+    @Test func stripKeepsTwelveNeighborsOnEachSide() {
+        let items = (0..<60).map { Media(id: Int64($0), filename: "item", originalFilename: "item", mediaType: "image", createdAt: "") }
+        for index in [0, 29, 59] {
+            let strip = ViewerLoadPlan.strip(items: items, focus: index)
+            #expect(strip.map(\.ref.mediaId) == items.filter { abs(Int($0.id) - index) <= 12 }.map(\.id))
+            #expect(strip.allSatisfy { $0.priority == 2 && $0.rep == .tiny })
+        }
+    }
+
     @Test func plansForwardFirstAndOnlyPrefetchesImagePreviews() {
         let items = (1...5).map { id in
             Media(id: Int64(id), filename: "asset", originalFilename: "asset", mediaType: id == 4 ? "video" : "image", createdAt: "")
