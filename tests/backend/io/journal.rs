@@ -1,4 +1,5 @@
 use momento_api::io::file::{NormalizedStoragePath, PathClaimMode, PathClaimScope, StorageRootId};
+use momento_api::io::journal::JournalMaintenancePhase;
 use momento_api::io::journal::{
     DirectoryCopyConstructionPlan, DirectoryCopyCursor, DirectoryCopyEntryCheckpoint,
     DirectoryCopyFinishedCheckpoint, FileEntryAction, FileEntryPlan, FileOperationPlan,
@@ -473,27 +474,24 @@ async fn terminal_journal_compaction_is_bounded_and_batched() {
     assert_eq!(
         executors
             .sqlite
-            .maintain_file_operation_journal_durable()
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
             .await
-            .unwrap()
             .compacted_groups,
         32
     );
     assert_eq!(
         executors
             .sqlite
-            .maintain_file_operation_journal_durable()
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
             .await
-            .unwrap()
             .compacted_groups,
         8
     );
     assert_eq!(
         executors
             .sqlite
-            .maintain_file_operation_journal_durable()
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
             .await
-            .unwrap()
             .compacted_groups,
         0
     );
@@ -501,19 +499,170 @@ async fn terminal_journal_compaction_is_bounded_and_batched() {
     assert_eq!(
         executors
             .sqlite
-            .maintain_file_operation_journal_durable()
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
             .await
-            .unwrap()
             .pruned_groups,
         32
     );
     assert_eq!(
         executors
             .sqlite
-            .maintain_file_operation_journal_durable()
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
             .await
-            .unwrap()
             .pruned_groups,
         8
     );
+}
+
+#[tokio::test]
+async fn maintenance_drains_backlog_and_retains_protected_receipts_and_groups() {
+    use momento_api::database::queries::file_operations as sql;
+    let pool = crate::test_utils::create_test_db();
+    let media = crate::test_utils::create_test_media(&pool, "receipt-backlog.jpg");
+    let executors = crate::test_utils::test_executor_handles(pool.clone());
+    let db = pool.get().unwrap();
+    db.execute_batch("
+        WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n < 2048)
+        INSERT INTO file_operation_groups(id,kind,owner_kind,owner_id,state,entry_count,terminal_at)
+        SELECT printf('g%04d',n), 'receive','llm_result',printf('%032x',n),
+               CASE WHEN n=1 THEN 'cleanup_pending' WHEN n%2=0 THEN 'rolled_back' ELSE 'cleaned' END,
+               1, datetime('now','-9 days') FROM numbers;
+    ").unwrap();
+    db.execute(
+        "INSERT INTO llm_jobs(id,media_id,task,status)
+                SELECT owner_id,?,'ocr','completed' FROM file_operation_groups WHERE id <= 'g0133'",
+        [media],
+    )
+    .unwrap();
+    db.execute_batch("INSERT INTO data_dir_space_reservations(id,class,owner_kind,owner_id,filesystem_id,reserved_peak_additional_bytes,state)
+                      SELECT id,'sqlite','llm_result',id,'test',0,'released' FROM llm_jobs").unwrap();
+    db.execute("INSERT INTO llm_result_receipts(job_id,attempt,job_version,media_id,task,result_status,
+                    encoding,record_count,byte_size,content_hash,journal_group_id,sqlite_reservation_id,
+                    inbox_path,receive_token,state,result_product_version,updated_at)
+                SELECT owner_id,1,1,?,'ocr','failed','momento-result-records-v1',1,24,printf('%064x',0),
+                       id,owner_id,'inbox',printf('%036d',0),
+                       CASE WHEN id='g0003' THEN 'receiving' WHEN id='g0004' THEN 'failed'
+                            WHEN id='g0005' THEN 'discarded' ELSE 'cleaned' END,1,
+                       CASE WHEN id='g0002' THEN datetime('now','-6 days') ELSE datetime('now','-8 days') END
+                  FROM file_operation_groups WHERE id <= 'g0133'", [media]).unwrap();
+
+    let plan = |sql: &str, value: &dyn rusqlite::ToSql| {
+        db.prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap()
+            .query_map([value], |r| r.get::<_, String>(3))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+            .join("\n")
+    };
+    let delete_plan = plan(sql::DELETE_EXPIRED_LLM_RESULT_RECEIPT, &"job");
+    assert!(
+        delete_plan.contains("SEARCH g") && !delete_plan.contains("LIST SUBQUERY"),
+        "{delete_plan}"
+    );
+    let select_plan = plan(sql::SELECT_EXPIRED_LLM_RESULT_RECEIPTS, &64);
+    assert!(
+        select_plan.contains("idx_llm_result_receipts_state")
+            && !select_plan.contains("TEMP B-TREE"),
+        "{select_plan}"
+    );
+
+    let mut totals = (0, 0, 0);
+    for pass in 0..=65 {
+        let page = executors
+            .sqlite
+            .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
+            .await;
+        assert!(page.failures.is_empty(), "{:?}", page.failures);
+        let counts = (
+            page.expired_result_receipts,
+            page.compacted_groups,
+            page.pruned_groups,
+        );
+        if pass == 0 {
+            assert_eq!(counts, (64, 32, 30));
+        }
+        totals.0 += counts.0;
+        totals.1 += counts.1;
+        totals.2 += counts.2;
+        if !page.has_full_page() {
+            break;
+        }
+        assert!(pass < 65, "maintenance did not drain");
+    }
+    assert_eq!(totals, (130, 2047, 2045));
+    let retained = db
+        .prepare("SELECT journal_group_id FROM llm_result_receipts ORDER BY journal_group_id")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(retained, ["g0001", "g0002", "g0003"]);
+    for group in &retained {
+        // Exercise the delete predicate directly as well as the page selector.
+        let deleted = db
+            .execute(
+                sql::DELETE_EXPIRED_LLM_RESULT_RECEIPT,
+                [db.query_row(
+                    "SELECT owner_id FROM file_operation_groups WHERE id=?",
+                    [group],
+                    |r| r.get::<_, String>(0),
+                )
+                .unwrap()],
+            )
+            .unwrap();
+        assert_eq!(deleted, 0);
+    }
+    let error = db.execute(sql::PRUNE_GROUP, ["g0002"]).unwrap_err();
+    assert_eq!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::ConstraintViolation)
+    );
+    assert!(error.to_string().contains("FOREIGN KEY"), "{error}");
+}
+
+#[tokio::test]
+async fn stale_compaction_version_rolls_back_detail_only_and_other_phases_commit() {
+    let pool = crate::test_utils::create_test_db();
+    let executors = crate::test_utils::test_executor_handles(pool.clone());
+    let db = pool.get().unwrap();
+    db.execute_batch("
+        INSERT INTO file_operation_groups(id,kind,owner_kind,owner_id,state,entry_count,terminal_at,detail_level)
+        VALUES ('compact','test','test','1','cleaned',1,datetime('now'),'full'),
+               ('prune','test','test','2','rolled_back',1,datetime('now','-9 days'),'compacted');
+        INSERT INTO file_operation_retry_requests(retry_request_id,group_id,expected_version,request_hash,response_state,response_version,expires_at)
+        VALUES ('expired','compact',1,zeroblob(32),'publishing',2,datetime('now','-1 day'));
+        INSERT INTO file_operation_entries(group_id,sequence,action,storage_root,source_path)
+        VALUES ('compact',0,'cleanup','journal','old');
+        CREATE TRIGGER inject_version_change AFTER DELETE ON file_operation_entries
+        BEGIN UPDATE file_operation_groups SET version=version+1 WHERE id=OLD.group_id; END;
+    ").unwrap();
+    let page = executors
+        .sqlite
+        .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
+        .await;
+    assert_eq!(page.failures.len(), 1);
+    assert_eq!(page.failures[0].0, JournalMaintenancePhase::CompactGroups);
+    assert_eq!(
+        (
+            page.expired_retry_receipts,
+            page.compacted_groups,
+            page.pruned_groups
+        ),
+        (1, 0, 1)
+    );
+    let persisted: (String,i64,i64,i64,i64) = db.query_row(
+        "SELECT detail_level,version,(SELECT COUNT(*) FROM file_operation_entries),
+         (SELECT COUNT(*) FROM file_operation_retry_requests),(SELECT COUNT(*) FROM file_operation_groups)
+         FROM file_operation_groups WHERE id='compact'", [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).unwrap();
+    assert_eq!(persisted, ("full".into(), 1, 1, 0, 1));
+    db.execute_batch("DROP TRIGGER inject_version_change")
+        .unwrap();
+    let retry = executors
+        .sqlite
+        .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
+        .await;
+    assert!(retry.failures.is_empty());
+    assert_eq!(retry.compacted_groups, 1);
 }

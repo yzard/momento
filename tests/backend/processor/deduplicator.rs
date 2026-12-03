@@ -615,3 +615,210 @@ async fn cancelled_generation_keeps_the_previous_complete_clusters() {
         (existing_cluster_id, "burst".to_string())
     );
 }
+
+#[test]
+fn durable_finalization_leaves_late_inputs_for_a_future_run() {
+    use momento_api::processor::deduplicator::{
+        load_finalization_work, DeduplicateFinalizationWork,
+    };
+    let pool = create_test_db();
+    let failed = create_test_media(&pool, "missing.jpg");
+    let late = create_test_media(&pool, "late.jpg");
+    let run_id = create_run(&pool, "manual", None).unwrap();
+    let connection = pool.get().unwrap();
+    connection
+        .execute(
+            "INSERT INTO llm_jobs(id,media_id,task,status,last_error,deduplicate_run_id)
+        VALUES('failed',?,'image_clustering','failed','missing prepared AI inputs',?)",
+            [failed, run_id],
+        )
+        .unwrap();
+    assert!(matches!(
+        load_finalization_work(&connection).unwrap(),
+        DeduplicateFinalizationWork::Progressed
+    ));
+    prepare_clustering_input(&pool, failed, "missing.jpg");
+    prepare_clustering_input(&pool, late, "late.jpg");
+    assert_eq!(queue_clustering_jobs(&pool, run_id).unwrap(), 0);
+    assert!(matches!(
+        load_finalization_work(&connection).unwrap(),
+        DeduplicateFinalizationWork::Progressed
+    ));
+    let jobs: (i64,String,i64) = connection.query_row(
+        "SELECT COUNT(*),MIN(status),(SELECT COUNT(*) FROM llm_job_inputs) FROM llm_jobs WHERE deduplicate_run_id=?",
+        [run_id], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    assert_eq!(jobs, (1, "failed".into(), 0));
+}
+
+struct SeedIndex {
+    vector: momento_api::processor::deduplicator::SimilarityVector,
+    bands: Vec<(i64, i64)>,
+    indexed: bool,
+}
+
+fn reference_candidates<'a>(
+    indexes: &'a [SeedIndex],
+    source: &'a SeedIndex,
+    kind: momento_api::processor::deduplicator::ClusterKind,
+) -> impl Iterator<Item = &'a SeedIndex> {
+    use momento_api::processor::deduplicator::ClusterKind;
+    indexes.iter().filter(move |candidate| {
+        candidate.indexed
+            && candidate.vector.media_id < source.vector.media_id
+            && match kind {
+                ClusterKind::NearDuplicate => candidate
+                    .bands
+                    .iter()
+                    .any(|band| source.bands.contains(band)),
+                ClusterKind::Burst => source
+                    .vector
+                    .capture_time_seconds
+                    .zip(candidate.vector.capture_time_seconds)
+                    .is_some_and(|(a, b)| a.abs_diff(b) <= 10),
+            }
+    })
+}
+
+#[derive(Default, Debug, PartialEq)]
+struct GenerationOutput {
+    pages: Vec<(i64, String, Vec<i64>, bool)>,
+    edges: Vec<(String, i64, i64, f32, u32)>,
+    members: Vec<(String, i64, i64, f32, u32)>,
+}
+
+fn compare_generation(
+    db: &rusqlite::Connection,
+    reference: Option<&[SeedIndex]>,
+) -> GenerationOutput {
+    use momento_api::processor::deduplicator::{
+        commit_cpu_result, compare_page, load_finalization_work, measure_group_page,
+        DeduplicateCpuResult, DeduplicateFinalizationWork,
+    };
+    let mut output = GenerationOutput::default();
+    loop {
+        let result = match load_finalization_work(db).unwrap() {
+            DeduplicateFinalizationWork::Idle => break,
+            DeduplicateFinalizationWork::Progressed => continue,
+            DeduplicateFinalizationWork::MeasureGroup(page) => measure_group_page(page).unwrap(),
+            DeduplicateFinalizationWork::Compare(mut page) => {
+                if let Some(indexes) = reference {
+                    let source = indexes
+                        .iter()
+                        .find(|s| s.vector.media_id == page.source.media_id)
+                        .unwrap();
+                    let cursor: i64 = db.query_row("SELECT candidate_cursor FROM media_similarity_finalizations WHERE run_id=?",
+                        [page.run_id],|r| r.get(0)).unwrap();
+                    page.candidates = reference_candidates(indexes, source, page.kind)
+                        .filter(|c| c.vector.media_id > cursor)
+                        .take(64)
+                        .map(|c| c.vector.clone())
+                        .collect();
+                    page.exhausted = page.candidates.len() < 64;
+                }
+                let kind = page.kind.as_str();
+                output.pages.push((
+                    page.source.media_id,
+                    kind.into(),
+                    page.candidates.iter().map(|c| c.media_id).collect(),
+                    page.exhausted,
+                ));
+                let comparison = compare_page(page).unwrap();
+                if let DeduplicateCpuResult::Comparison { edges, .. } = &comparison {
+                    output.edges.extend(edges.iter().map(|e| {
+                        (
+                            kind.into(),
+                            e.left_media_id,
+                            e.right_media_id,
+                            e.cosine_similarity,
+                            e.perceptual_hash_distance,
+                        )
+                    }));
+                }
+                comparison
+            }
+        };
+        commit_cpu_result(db, result).unwrap();
+    }
+    output.members = db.prepare("SELECT c.kind,c.representative_media_id,m.media_id,m.cosine_similarity,m.perceptual_hash_distance
+        FROM media_similarity_generation_state s JOIN media_similarity_clusters c ON c.generation_id=s.active_generation_id
+        JOIN media_similarity_cluster_members m ON m.cluster_id=c.id ORDER BY c.kind,c.representative_media_id,m.media_id").unwrap()
+        .query_map([],|r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).unwrap()
+        .collect::<Result<Vec<_>,_>>().unwrap();
+    output
+}
+
+#[test]
+fn indexed_pages_edges_and_published_clusters_match_brute_force_on_a_copy() {
+    use momento_api::processor::deduplicator::{ClusterKind, SimilarityVector};
+    use rusqlite::params;
+    let pool = create_test_db();
+    let db = pool.get().unwrap();
+    let mut indexes = Vec::new();
+    for n in 0..78_i64 {
+        let media_id = create_test_media(&pool, &format!("candidate-{n}.jpg"));
+        let embedding = if n % 5 == 0 {
+            vec![0., 1.]
+        } else {
+            vec![1., 0.]
+        };
+        let capture = match n {
+            70 => None,
+            71 => Some(1011),
+            72 => Some(1010),
+            _ => Some(1000),
+        };
+        let hash = if n % 13 == 0 { 0xffff } else { 0 };
+        let indexed = n != 68;
+        let bands = vec![(0, if n < 67 || n == 77 { 1 } else { 2 }), (1, n % 4)];
+        insert_similarity_index(&pool, media_id, "fixture", &embedding, bands[0].1, 1000);
+        db.execute(
+            queries::deduplicate::INSERT_BAND,
+            params![media_id, bands[1].0, bands[1].1],
+        )
+        .unwrap();
+        db.execute("UPDATE media_similarity_index SET capture_time_seconds=?, perceptual_hash=?, processing_status=? WHERE media_id=?",
+            params![capture,hash,if indexed {1} else {-1},media_id]).unwrap();
+        indexes.push(SeedIndex {
+            vector: SimilarityVector {
+                media_id,
+                embedding,
+                perceptual_hash: hash,
+                capture_time_seconds: capture,
+            },
+            bands,
+            indexed,
+        });
+    }
+    create_run(&pool, "manual", None).unwrap();
+    let directory = crate::temporary::tempdir().unwrap();
+    let copy_path = directory.path().join("reference.sqlite");
+    db.execute("VACUUM INTO ?", [copy_path.to_str().unwrap()])
+        .unwrap();
+    let copy = rusqlite::Connection::open(copy_path).unwrap();
+    copy.pragma_update(None, "foreign_keys", true).unwrap();
+    let expected = compare_generation(&copy, Some(&indexes));
+    let actual = compare_generation(&db, None);
+    assert!(!expected.edges.is_empty());
+    assert!(!expected.members.is_empty());
+    assert_eq!(actual.pages, expected.pages);
+    assert_eq!(actual.edges, expected.edges);
+    assert_eq!(actual.members, expected.members);
+    for kind in [ClusterKind::NearDuplicate, ClusterKind::Burst] {
+        assert!(actual
+            .pages
+            .iter()
+            .any(|(_, k, ids, done)| k == kind.as_str() && ids.len() == 64 && !done));
+        for source in indexes.iter().filter(|s| s.indexed) {
+            let ids = actual
+                .pages
+                .iter()
+                .filter(|(id, k, _, _)| *id == source.vector.media_id && k == kind.as_str())
+                .flat_map(|(_, _, ids, _)| ids.iter().copied())
+                .collect::<Vec<_>>();
+            let all = reference_candidates(&indexes, source, kind)
+                .map(|s| s.vector.media_id)
+                .collect::<Vec<_>>();
+            assert_eq!(ids, all, "source {} {kind:?}", source.vector.media_id);
+        }
+    }
+}

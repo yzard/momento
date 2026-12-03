@@ -174,22 +174,15 @@ pub async fn run_cronjobs_with_trash_interval(
 
         let now = Utc::now();
         if now >= next_trash_cleanup {
-            match scheduler
-                .acquire_durable(
-                    DurableSourceId::FileCleanup,
-                    SchedulerAdmissionKind::NewClaim,
-                )
-                .await
+            if let Err(error) = crate::routes::cleanup_expired_trash(
+                &sqlite,
+                &scheduler,
+                SchedulerAdmissionKind::NewClaim,
+            )
+            .await
             {
-                Ok(_admission) => {
-                    if let Err(error) =
-                        crate::routes::cleanup_expired_trash(&sqlite, &scheduler).await
-                    {
-                        warn!(error = %error, "Periodic expired trash cleanup deferred");
-                    }
-                }
-                Err(error) => {
-                    warn!(error, "Periodic expired trash cleanup stopped");
+                warn!(error = %error, "Periodic expired trash cleanup deferred");
+                if scheduler.state() != crate::runtime::SchedulerState::Running {
                     return;
                 }
             }

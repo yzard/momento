@@ -207,4 +207,105 @@ async fn trash_empty_skips_conflicting_row_via_savepoint_and_deletes_other_rows(
         .add_header(AUTHORIZATION, authorization)
         .await;
     second_empty.assert_status(axum::http::StatusCode::CONFLICT);
+
+    pool.get()
+        .unwrap()
+        .execute(
+            "UPDATE media_access SET deleted_at='2000-01-01T00:00:00Z' WHERE media_id=?",
+            [blocked_id],
+        )
+        .unwrap();
+    let executors = crate::test_utils::test_executor_handles(pool.clone());
+    let error = momento_api::routes::cleanup_expired_trash(
+        &executors.sqlite,
+        &executors.scheduler,
+        momento_api::runtime::SchedulerAdmissionKind::NewClaim,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, momento_api::error::AppError::Conflict(_)));
+    let retained: bool = pool.get().unwrap().query_row(
+        "SELECT EXISTS (SELECT 1 FROM media_access WHERE media_id=? AND user_id=? AND deleted_at IS NOT NULL)",
+        [blocked_id,user_id], |r| r.get(0)).unwrap();
+    assert!(retained);
+}
+
+#[tokio::test]
+async fn expired_cleanup_commits_eight_at_a_time_and_preserves_shared_access() {
+    use crate::test_utils::{create_test_db, create_test_media, test_executor_handles};
+    use momento_api::routes::cleanup_expired_trash;
+    use momento_api::runtime::SchedulerAdmissionKind;
+
+    let pool = create_test_db();
+    let owner = create_test_user(&pool, "owner", "owner@example.com");
+    let viewer = create_test_user(&pool, "viewer", "viewer@example.com");
+    let executors = test_executor_handles(pool.clone());
+    let db = pool.get().unwrap();
+    let mut ids = Vec::new();
+    for i in 0..20 {
+        let id = create_test_media(&pool, &format!("expired-{i}.jpg"));
+        grant_media_access(&pool, id, owner);
+        ids.push(id);
+    }
+    db.execute(
+        "UPDATE media_access SET deleted_at='2000-01-01T00:00:00Z' WHERE user_id=?",
+        [owner],
+    )
+    .unwrap();
+    grant_media_access(&pool, ids[18], viewer);
+    db.execute(
+        "UPDATE media_access SET deleted_at=datetime('now') WHERE media_id=?",
+        [ids[19]],
+    )
+    .unwrap();
+    db.execute_batch(
+        "CREATE TRIGGER fail_second_page BEFORE DELETE ON media WHEN OLD.filename='expired-8.jpg'
+                      BEGIN SELECT RAISE(ABORT,'second page'); END;",
+    )
+    .unwrap();
+    assert!(cleanup_expired_trash(
+        &executors.sqlite,
+        &executors.scheduler,
+        SchedulerAdmissionKind::RecoveryHandoff
+    )
+    .await
+    .is_err());
+    let cleanup_count = || {
+        db.query_row(
+        "SELECT COUNT(*) FROM file_operation_groups WHERE kind='media_delete_cleanup' AND state='cleanup_pending'",
+        [], |r| r.get::<_,usize>(0)).unwrap()
+    };
+    assert_eq!(cleanup_count(), 8);
+    db.execute_batch("DROP TRIGGER fail_second_page").unwrap();
+    assert_eq!(
+        cleanup_expired_trash(
+            &executors.sqlite,
+            &executors.scheduler,
+            SchedulerAdmissionKind::NewClaim
+        )
+        .await
+        .unwrap(),
+        11
+    );
+    assert_eq!(cleanup_count(), 18);
+    let remaining = db
+        .prepare(
+            "SELECT m.id,ma.user_id,ma.deleted_at IS NULL FROM media m
+        JOIN media_access ma ON ma.media_id=m.id ORDER BY m.id",
+        )
+        .unwrap()
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, bool>(2)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(
+        remaining,
+        [(ids[18], viewer, true), (ids[19], owner, false)]
+    );
 }

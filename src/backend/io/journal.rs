@@ -252,11 +252,47 @@ pub struct JournalCancellationStatus {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JournalMaintenancePhase {
+    ExpireRetryReceipts,
+    ExpireResultReceipts,
+    CompactGroups,
+    PruneGroups,
+}
+
+impl JournalMaintenancePhase {
+    pub const ALL: [Self; 4] = [
+        Self::ExpireRetryReceipts,
+        Self::ExpireResultReceipts,
+        Self::CompactGroups,
+        Self::PruneGroups,
+    ];
+
+    fn page_size(self) -> usize {
+        match self {
+            Self::ExpireRetryReceipts => 256,
+            Self::ExpireResultReceipts => 64,
+            Self::CompactGroups | Self::PruneGroups => 32,
+        }
+    }
+}
+
+#[derive(Debug, Default)]
 pub struct JournalMaintenanceOutcome {
     pub expired_retry_receipts: usize,
     pub expired_result_receipts: usize,
     pub compacted_groups: usize,
     pub pruned_groups: usize,
+    pub failures: Vec<(JournalMaintenancePhase, crate::executor::ExecutorError)>,
+}
+
+impl JournalMaintenanceOutcome {
+    pub fn has_full_page(&self) -> bool {
+        self.expired_retry_receipts == JournalMaintenancePhase::ExpireRetryReceipts.page_size()
+            || self.expired_result_receipts
+                == JournalMaintenancePhase::ExpireResultReceipts.page_size()
+            || self.compacted_groups == JournalMaintenancePhase::CompactGroups.page_size()
+            || self.pruned_groups == JournalMaintenancePhase::PruneGroups.page_size()
+    }
 }
 
 #[derive(Debug)]
@@ -1739,61 +1775,59 @@ pub(crate) fn load_file_operation_detail(
 
 pub(crate) fn maintain_file_operation_journal(
     connection: &mut Connection,
-) -> rusqlite::Result<JournalMaintenanceOutcome> {
-    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let expired_ids = {
-        let mut statement =
-            transaction.prepare(queries::file_operations::SELECT_EXPIRED_RETRY_RECEIPTS)?;
-        let mut rows = statement.query([])?;
-        let mut ids = Vec::new();
-        ids.try_reserve_exact(256)
-            .map_err(|_| rusqlite::Error::InvalidQuery)?;
-        while let Some(row) = rows.next()? {
-            if ids.len() >= 256 {
-                return Err(rusqlite::Error::InvalidQuery);
-            }
-            ids.push(row.get::<_, String>(0)?);
+    phase: JournalMaintenancePhase,
+) -> rusqlite::Result<usize> {
+    use queries::file_operations as sql;
+    let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let limit = phase.page_size();
+    let count = match phase {
+        JournalMaintenancePhase::ExpireRetryReceipts => delete_journal_page(
+            &tx,
+            sql::SELECT_EXPIRED_RETRY_RECEIPTS,
+            sql::DELETE_RETRY_RECEIPT,
+            limit,
+        )?,
+        JournalMaintenancePhase::ExpireResultReceipts => delete_journal_page(
+            &tx,
+            sql::SELECT_EXPIRED_LLM_RESULT_RECEIPTS,
+            sql::DELETE_EXPIRED_LLM_RESULT_RECEIPT,
+            limit,
+        )?,
+        JournalMaintenancePhase::CompactGroups => compact_journal_page(&tx, limit)?,
+        JournalMaintenancePhase::PruneGroups => {
+            delete_journal_page(&tx, sql::SELECT_PRUNE_PAGE, sql::PRUNE_GROUP, limit)?
         }
-        ids
     };
-    let mut expired_retry_receipts = 0usize;
-    for retry_id in expired_ids {
-        expired_retry_receipts = expired_retry_receipts
-            .checked_add(
-                transaction.execute(queries::file_operations::DELETE_RETRY_RECEIPT, [retry_id])?,
-            )
-            .ok_or(rusqlite::Error::InvalidQuery)?;
-    }
+    tx.commit()?;
+    Ok(count)
+}
 
-    let expired_result_ids = {
-        let mut statement =
-            transaction.prepare(queries::file_operations::SELECT_EXPIRED_LLM_RESULT_RECEIPTS)?;
-        let mut rows = statement.query([])?;
-        let mut ids = Vec::new();
-        ids.try_reserve_exact(64)
-            .map_err(|_| rusqlite::Error::InvalidQuery)?;
-        while let Some(row) = rows.next()? {
-            if ids.len() >= 64 {
-                return Err(rusqlite::Error::InvalidQuery);
-            }
-            ids.push(row.get::<_, String>(0)?);
-        }
-        ids
-    };
-    let mut expired_result_receipts = 0usize;
-    for job_id in expired_result_ids {
-        expired_result_receipts = expired_result_receipts
-            .checked_add(transaction.execute(
-                queries::file_operations::DELETE_EXPIRED_LLM_RESULT_RECEIPT,
-                [job_id],
-            )?)
-            .ok_or(rusqlite::Error::InvalidQuery)?;
+fn delete_journal_page(
+    transaction: &rusqlite::Transaction<'_>,
+    select: &str,
+    delete: &str,
+    limit: usize,
+) -> rusqlite::Result<usize> {
+    let mut statement = transaction.prepare_cached(select)?;
+    let ids = statement
+        .query_map([limit], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut delete = transaction.prepare_cached(delete)?;
+    let mut count = 0;
+    for id in ids {
+        count += delete.execute([id])?;
     }
+    Ok(count)
+}
 
+fn compact_journal_page(
+    transaction: &rusqlite::Transaction<'_>,
+    limit: usize,
+) -> rusqlite::Result<usize> {
     let candidates = {
         let mut statement =
             transaction.prepare(queries::file_operations::SELECT_COMPACTION_PAGE)?;
-        let rows = statement.query_map([], |row| {
+        let rows = statement.query_map([limit], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
@@ -1805,17 +1839,17 @@ pub(crate) fn maintain_file_operation_journal(
     let compacted_groups = candidates.len();
     for (group_id, state, version) in candidates {
         let action_summary = count_entry_values(
-            &transaction,
+            transaction,
             queries::file_operations::COUNT_ENTRY_ACTIONS,
             &group_id,
         )?;
         let state_summary = count_entry_values(
-            &transaction,
+            transaction,
             queries::file_operations::COUNT_ENTRY_STATES,
             &group_id,
         )?;
         let cleanup_summary = count_entry_values(
-            &transaction,
+            transaction,
             queries::file_operations::COUNT_CLEANUP_STATES,
             &group_id,
         )?;
@@ -1844,22 +1878,7 @@ pub(crate) fn maintain_file_operation_journal(
         }
     }
 
-    let expired_groups = {
-        let mut statement = transaction.prepare(queries::file_operations::SELECT_PRUNE_PAGE)?;
-        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()?
-    };
-    let mut pruned_groups = 0;
-    for group_id in expired_groups {
-        pruned_groups += transaction.execute(queries::file_operations::PRUNE_GROUP, [group_id])?;
-    }
-    transaction.commit()?;
-    Ok(JournalMaintenanceOutcome {
-        expired_retry_receipts,
-        expired_result_receipts,
-        compacted_groups,
-        pruned_groups,
-    })
+    Ok(compacted_groups)
 }
 
 fn count_entry_values(

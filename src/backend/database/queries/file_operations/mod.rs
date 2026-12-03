@@ -292,11 +292,35 @@ pub const LIST_GROUPS: &str = "SELECT id, kind, owner_kind, owner_id, state, pro
 pub const SELECT_GROUP_DETAIL: &str = "SELECT id, kind, owner_kind, owner_id, state, product_target, product_version, cancel_requested, completion_outcome, finalization_error_kind, finalization_error, rollback_error_kind, rollback_error, entry_count, version, created_at, updated_at, terminal_at, detail_level, entry_action_summary, entry_state_summary, cleanup_summary FROM file_operation_groups WHERE id = ?";
 pub const SELECT_GROUP_ENTRIES: &str = "SELECT sequence, action, storage_root, source_path, temporary_path, destination_path, tombstone_path, expected_size, expected_sha256, expected_version, state, cleanup_state, last_error_kind, last_error FROM file_operation_entries WHERE group_id = ? ORDER BY sequence";
 pub const SELECT_GROUP_CLAIMS: &str = "SELECT sequence, storage_root, relative_path, mode, scope, role, expected_version FROM file_operation_path_claims WHERE group_id = ? ORDER BY sequence";
-pub const SELECT_EXPIRED_RETRY_RECEIPTS: &str = "SELECT retry_request_id FROM file_operation_retry_requests WHERE expires_at <= datetime('now') ORDER BY expires_at, retry_request_id LIMIT 256";
+pub const SELECT_EXPIRED_RETRY_RECEIPTS: &str = "SELECT retry_request_id FROM file_operation_retry_requests WHERE expires_at <= datetime('now') ORDER BY expires_at, retry_request_id LIMIT ?1";
 pub const DELETE_RETRY_RECEIPT: &str = "DELETE FROM file_operation_retry_requests WHERE retry_request_id = ? AND expires_at <= datetime('now')";
-pub const SELECT_EXPIRED_LLM_RESULT_RECEIPTS: &str = "SELECT r.job_id FROM llm_result_receipts AS r JOIN file_operation_groups AS g ON g.id = r.journal_group_id WHERE r.state IN ('cleaned', 'discarded', 'failed') AND r.updated_at <= datetime('now', '-604800 seconds') AND g.state IN ('cleaned', 'rolled_back') ORDER BY r.updated_at, r.job_id LIMIT 64";
-pub const DELETE_EXPIRED_LLM_RESULT_RECEIPT: &str = "DELETE FROM llm_result_receipts WHERE job_id = ? AND state IN ('cleaned', 'discarded', 'failed') AND updated_at <= datetime('now', '-604800 seconds') AND journal_group_id IN (SELECT id FROM file_operation_groups WHERE state IN ('cleaned', 'rolled_back'))";
-pub const SELECT_COMPACTION_PAGE: &str = "SELECT id, state, version FROM file_operation_groups WHERE detail_level = 'full' AND state IN ('cleaned', 'rolled_back') AND terminal_at IS NOT NULL ORDER BY terminal_at, id LIMIT 32";
+pub const SELECT_EXPIRED_LLM_RESULT_RECEIPTS: &str = r#"
+    WITH eligible AS NOT MATERIALIZED (
+        SELECT r.job_id, r.updated_at, r.state
+          FROM llm_result_receipts AS r
+         WHERE r.updated_at <= datetime('now', '-604800 seconds')
+           AND EXISTS (
+               SELECT 1 FROM file_operation_groups AS g
+                WHERE g.id = r.journal_group_id AND g.state IN ('cleaned', 'rolled_back')
+           )
+    )
+    SELECT job_id, updated_at FROM eligible WHERE state = 'cleaned'
+    UNION ALL
+    SELECT job_id, updated_at FROM eligible WHERE state = 'discarded'
+    UNION ALL
+    SELECT job_id, updated_at FROM eligible WHERE state = 'failed'
+    ORDER BY updated_at, job_id LIMIT ?1
+"#;
+pub const DELETE_EXPIRED_LLM_RESULT_RECEIPT: &str = r#"
+    DELETE FROM llm_result_receipts AS r
+     WHERE r.job_id = ? AND r.state IN ('cleaned', 'discarded', 'failed')
+       AND r.updated_at <= datetime('now', '-604800 seconds')
+       AND EXISTS (
+           SELECT 1 FROM file_operation_groups AS g
+            WHERE g.id = r.journal_group_id AND g.state IN ('cleaned', 'rolled_back')
+       )
+"#;
+pub const SELECT_COMPACTION_PAGE: &str = "SELECT id, state, version FROM file_operation_groups WHERE detail_level = 'full' AND state IN ('cleaned', 'rolled_back') AND terminal_at IS NOT NULL ORDER BY terminal_at, id LIMIT ?1";
 pub const COUNT_ENTRY_ACTIONS: &str = "SELECT action, COUNT(*) FROM file_operation_entries WHERE group_id = ? GROUP BY action ORDER BY action";
 pub const COUNT_ENTRY_STATES: &str = "SELECT state, COUNT(*) FROM file_operation_entries WHERE group_id = ? GROUP BY state ORDER BY state";
 pub const COUNT_CLEANUP_STATES: &str = "SELECT cleanup_state, COUNT(*) FROM file_operation_entries WHERE group_id = ? GROUP BY cleanup_state ORDER BY cleanup_state";
@@ -305,7 +329,14 @@ pub const DELETE_DIRECTORY_COPY: &str =
     "DELETE FROM directory_copy_constructions WHERE group_id = ?";
 pub const DELETE_GROUP_CLAIMS: &str = "DELETE FROM file_operation_path_claims WHERE group_id = ?";
 pub const COMPACT_GROUP: &str = "UPDATE file_operation_groups SET detail_level = 'compacted', entry_action_summary = ?, entry_state_summary = ?, cleanup_summary = ?, version = version + 1, updated_at = datetime('now') WHERE id = ? AND state = ? AND version = ? AND detail_level = 'full'";
-pub const SELECT_PRUNE_PAGE: &str = "SELECT id FROM file_operation_groups WHERE detail_level = 'compacted' AND state IN ('cleaned', 'rolled_back') AND terminal_at <= datetime('now', '-604800 seconds') ORDER BY terminal_at, id LIMIT 32";
+pub const SELECT_PRUNE_PAGE: &str = r#"
+    SELECT g.id FROM file_operation_groups AS g
+     WHERE g.detail_level = 'compacted' AND g.state IN ('cleaned', 'rolled_back')
+       AND g.terminal_at <= datetime('now', '-604800 seconds')
+       AND NOT EXISTS (SELECT 1 FROM llm_result_receipts WHERE journal_group_id = g.id)
+       AND NOT EXISTS (SELECT 1 FROM metadata_clean_operations WHERE cleanup_group_id = g.id)
+     ORDER BY g.terminal_at, g.id LIMIT ?1
+"#;
 pub const PRUNE_GROUP: &str = "DELETE FROM file_operation_groups WHERE id = ? AND detail_level = 'compacted' AND state IN ('cleaned', 'rolled_back') AND terminal_at <= datetime('now', '-604800 seconds')";
 pub const SELECT_GROUP_FOR_CANCELLATION: &str =
     "SELECT state, version, cancel_requested FROM file_operation_groups WHERE id = ?";

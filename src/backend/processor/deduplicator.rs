@@ -224,14 +224,15 @@ pub fn request_cancel(connection: &Connection) -> AppResult<bool> {
 }
 
 pub fn queue_clustering_jobs(connection: &Connection, run_id: i64) -> AppResult<usize> {
-    let run_status: String =
-        connection.query_row(queries::deduplicate::SELECT_RUN_STATUS, [run_id], |row| {
-            row.get(0)
-        })?;
-    if run_status != "running" {
+    let transaction = connection.unchecked_transaction()?;
+    let accepts_jobs: bool = transaction.query_row(
+        queries::deduplicate::SELECT_RUN_ACCEPTS_JOBS,
+        [run_id],
+        |row| row.get(0),
+    )?;
+    if !accepts_jobs {
         return Ok(0);
     }
-    let transaction = connection.unchecked_transaction()?;
     let indexes_from_other_model: i64 = transaction.query_row(
         queries::deduplicate::COUNT_INDEXES_FROM_OTHER_MODEL,
         [IMAGE_CLUSTERING_MODEL_VERSION],
@@ -303,19 +304,19 @@ pub fn load_finalization_work(connection: &Connection) -> AppResult<DeduplicateF
         return Ok(DeduplicateFinalizationWork::Progressed);
     }
 
-    let transaction = connection.unchecked_transaction()?;
-    transaction.execute(queries::deduplicate::REQUEUE_MISSING_INPUT_JOBS, [run_id])?;
-    transaction.execute(queries::ai::jobs::SNAPSHOT_QUEUED_INPUTS, [])?;
-    transaction.commit()?;
-    let pending: i64 =
-        connection.query_row(queries::deduplicate::COUNT_PENDING_JOBS, [run_id], |row| {
-            row.get(0)
-        })?;
-    if pending != 0 {
-        return Ok(DeduplicateFinalizationWork::Idle);
-    }
-
     let Some(state) = load_finalization_state(connection, run_id)? else {
+        let transaction = connection.unchecked_transaction()?;
+        transaction.execute(queries::deduplicate::REQUEUE_MISSING_INPUT_JOBS, [run_id])?;
+        transaction.execute(queries::ai::jobs::SNAPSHOT_QUEUED_INPUTS, [])?;
+        transaction.commit()?;
+        let pending: i64 =
+            connection.query_row(queries::deduplicate::COUNT_PENDING_JOBS, [run_id], |row| {
+                row.get(0)
+            })?;
+        if pending != 0 {
+            return Ok(DeduplicateFinalizationWork::Idle);
+        }
+
         initialize_finalization(connection, run_id)?;
         return Ok(DeduplicateFinalizationWork::Progressed);
     };
@@ -638,7 +639,6 @@ fn load_comparison_work(
             &[
                 &source_media_id,
                 &state.candidate_cursor,
-                &source_media_id,
                 &(FINALIZATION_PAGE_SIZE as i64),
             ],
             map_similarity_vector,

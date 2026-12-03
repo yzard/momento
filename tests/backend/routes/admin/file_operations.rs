@@ -2,6 +2,7 @@ use axum::http::{header::AUTHORIZATION, StatusCode};
 use axum_test::TestServer;
 use momento_api::auth::create_access_token;
 use momento_api::config::Config;
+use momento_api::io::journal::JournalMaintenancePhase;
 use serde_json::{json, Value};
 
 use crate::test_utils::{create_test_app, create_test_user, test_executor_handles};
@@ -299,17 +300,39 @@ async fn maintenance_compacts_terminal_detail_prunes_old_groups_and_expires_rece
             rusqlite::params![media_id, "0".repeat(64)],
         )
         .expect("expired result receipt");
+    connection.execute_batch("
+        WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<256)
+        INSERT INTO file_operation_retry_requests(retry_request_id,group_id,expected_version,request_hash,response_state,response_version,expires_at)
+        SELECT printf('retry-%03d',n),'operation-expired-receipt',1,zeroblob(32),'publishing',2,datetime('now','-1 day') FROM ids
+    ").unwrap();
     drop(connection);
 
-    let outcome = test_executor_handles(pool.clone())
+    let executors = test_executor_handles(pool.clone());
+    let outcome = executors
         .sqlite
-        .maintain_file_operation_journal_durable()
-        .await
-        .expect("journal maintenance");
-    assert_eq!(outcome.expired_retry_receipts, 1);
+        .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
+        .await;
+    assert!(outcome.failures.is_empty(), "{:?}", outcome.failures);
+    assert_eq!(outcome.expired_retry_receipts, 256);
     assert_eq!(outcome.expired_result_receipts, 1);
     assert_eq!(outcome.compacted_groups, 1);
     assert_eq!(outcome.pruned_groups, 1);
+    assert!(outcome.has_full_page());
+    let next = executors
+        .sqlite
+        .maintain_file_operation_journal_durable(&JournalMaintenancePhase::ALL)
+        .await;
+    assert!(next.failures.is_empty());
+    assert_eq!(next.expired_retry_receipts, 1);
+    assert_eq!(
+        (
+            next.expired_result_receipts,
+            next.compacted_groups,
+            next.pruned_groups
+        ),
+        (0, 0, 0)
+    );
+    assert!(!next.has_full_page());
 
     let server = TestServer::new(app).expect("server");
     let response = server
