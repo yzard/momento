@@ -46,7 +46,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.activity.compose.LocalActivity
+import io.github.yzard.momento.core.ui.ViewerLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -322,7 +323,15 @@ fun ViewerScreen(
     }
 
     val index = pagerState.currentPage.coerceIn(0, items.lastIndex)
-    DisposableEffect(Unit) { onDispose { MediaLoadSession.begin() } }
+    val activity = LocalActivity.current
+    DisposableEffect(activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                MediaPrefetcher.retainViewerPreview(null)
+                MediaLoadSession.begin()
+            }
+        }
+    }
     LaunchedEffect(items,pagerState.settledPage,stripPixels){
         val position=pagerState.settledPage
         val metered=UpgradePolicy.metered(context)
@@ -334,6 +343,7 @@ fun ViewerScreen(
         val strip = ViewerLoadPlan.strip(items, position).map { entry ->
             MediaAssetRef(repository.thumbnailUrl(entry.id, true), entry.id, entry.assetVersion, MediaRep.tiny, CacheSubject.media)
         }
+        MediaPrefetcher.retainViewerPreview(plan.firstOrNull { it.first.priority == 0 }?.second?.loadKey(namespace))
         MediaLoadSession.begin((urls(true).map { it.second } + strip).map { it.loadKey(namespace) }.toSet())
         kotlinx.coroutines.coroutineScope {
             val focus=plan.filter{it.first.priority==0}.map{(entry,url)->launch {
@@ -743,7 +753,7 @@ private fun VideoViewer(
     val currentUrl = url
     if (currentUrl == null) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.onBackground)
+            ViewerLoadingIndicator(Modifier)
         }
         return
     }

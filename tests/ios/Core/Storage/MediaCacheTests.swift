@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import Synchronization
 import XCTest
@@ -56,6 +57,38 @@ struct CacheFixture {
 }
 
 final class MediaCacheTests: XCTestCase {
+    func testLargePreviewIsBoundedAndKeptInMemory() async throws {
+        let fixture = try CacheFixture(limit: 32 * 1024 * 1024)
+        defer { fixture.cleanup() }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: 6000, height: 4000)
+        let jpeg = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) {
+            $0.fill(CGRect(origin: .zero, size: size))
+        }
+        let ref = MediaAssetRef(81, "large", .preview)
+        let response = try XCTUnwrap(HTTPURLResponse(url: fixture.session.origin, statusCode: 200, httpVersion: nil, headerFields: nil))
+        _ = try await fixture.cache.receive(ref, rep: .preview, generation: fixture.cache.epoch) { (jpeg, response) }
+        let image = try await fixture.cache.viewerPreview(ref, api: fixture.api)
+        XCTAssertEqual(image.cgImage?.width, 4096)
+        XCTAssertTrue(image === fixture.cache.previewInMemory(ref))
+    }
+
+    func testPinnedPreviewSurvivesClearOfOtherEntries() throws {
+        let entries = NSCache<NSString, UIImage>()
+        let decoded = DecodedImages(budget: MediaCache.previewMemoryBytes, images: entries)
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"))
+        decoded.pin(key: "focus")
+        let image = try XCTUnwrap(decoded.decodePreview(png, key: "focus"))
+        _ = decoded.decodePreview(png, key: "neighbor")
+        entries.removeAllObjects()
+        XCTAssertNil(decoded.get("neighbor"))
+        XCTAssertTrue(decoded.get("focus") === image)
+        decoded.pin(key: nil)
+        XCTAssertNil(decoded.get("focus"))
+    }
+
     func testTinyUsesLocalNormalThumbnailAndIsolatesItsDecodedPixels() async throws {
         let fixture = try CacheFixture()
         let other = try CacheFixture()
@@ -92,11 +125,8 @@ final class MediaCacheTests: XCTestCase {
         do { _ = try await download.value; XCTFail("Expected delivery cancellation") }
         catch is CancellationError {}
         XCTAssertNil(f.cache.previewInMemory(ref))
-        let first = try await f.cache.viewerPreview(ref, api: f.api) {
-            XCTFail("Unexpected thumbnail on disk hit")
-        }
-        XCTAssertTrue(first.cached)
-        XCTAssertTrue(f.cache.previewInMemory(ref) === first.image)
+        let first = try await f.cache.viewerPreview(ref, api: f.api)
+        XCTAssertTrue(f.cache.previewInMemory(ref) === first)
         XCTAssertNil(f.cache.previewInMemory(MediaAssetRef(1, "next", .preview)))
         XCTAssertTrue(f.requests.isEmpty)
         try await f.cache.clear()

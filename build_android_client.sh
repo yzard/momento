@@ -166,7 +166,7 @@ cleanup_android_build() {
         cp "$build_dir/home/.android/debug.keystore" "$MOMENTO_BUILD_STATE/android/state/debug.keystore" || return 1
     fi
     local path
-    for path in reports test-results outputs/androidTest-results; do
+    for path in reports test-results outputs/androidTest-results outputs/connected_android_test_additional_output; do
         if [[ -d "$build_dir/workspace/src/android/app/build/$path" ]]; then
             mkdir -p "$reports_dir/$(dirname "$path")" || return 1
             cp -a "$build_dir/workspace/src/android/app/build/$path" "$reports_dir/$path" || return 1

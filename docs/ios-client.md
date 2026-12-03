@@ -85,9 +85,9 @@ Use `device` afterward to install the normal application build.
 | Check for Updates | Deliberately omitted on iOS |
 
 The viewer centers the largest frame that fits the available space and preserves the upright preview’s aspect ratio.
-The thumbnail shares this frame. Before the preview loads, the viewer uses the dimensions from the media record.
-Zoom and pan apply to the fitted image.
-The preview replaces the thumbnail with a short crossfade. Reduced motion skips the fade.
+Zoom and pan apply to the fitted image. The viewer displays a decoded preview immediately.
+During loading, a centered indicator appears on black. Only the filmstrip uses thumbnails in the photo viewer.
+The decoded preview cache holds 160 MiB and pins the focused photo. The long edge is at most 4096 pixels.
 
 The viewer uses a Photos-style black canvas: back on the upper left, a two-line
 place/date capsule in the center, and a more menu on the right. Its filmstrip sits

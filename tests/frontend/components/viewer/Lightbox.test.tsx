@@ -79,7 +79,7 @@ describe('Lightbox', () => {
     ).toBeTruthy()
   })
 
-  it('fits the upright preview after replacing a square thumbnail with landscape metadata', async () => {
+  it('shows the loader on a preview miss, then the contained preview, without requesting the thumbnail', async () => {
     mocks.getBatch.mockResolvedValue([{ ...photo(6701), width: 800, height: 200 }])
     let finish!: () => void
     HTMLImageElement.prototype.decode = vi.fn(
@@ -89,28 +89,33 @@ describe('Lightbox', () => {
         })
     )
     render(viewer([6701], 0))
-    const stage = await screen.findByRole('button', { name: 'Toggle zoom' })
-    const thumbnail = stage.querySelector('img')!
-    Object.defineProperties(thumbnail, {
-      naturalWidth: { configurable: true, value: 100 },
-      naturalHeight: { configurable: true, value: 100 },
-    })
-    fireEvent.load(thumbnail)
-    expect(thumbnail.style.aspectRatio).toBe('4')
-    expect(thumbnail.style.objectFit).toBe('cover')
-    const first = thumbnail.src
     await waitFor(() => expect(finish).toBeTypeOf('function'))
+    expect(screen.getByLabelText('Loading media')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: '6701.jpg' })).toBeNull()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain(
+      '/thumbnail/6701/normal'
+    )
     finish()
-    await waitFor(() => expect(thumbnail.src).not.toBe(first))
-    expect(thumbnail.style.objectFit).toBe('contain')
-    expect(stage.querySelectorAll('img')).toHaveLength(1)
-    Object.defineProperties(thumbnail, {
+    const image = await screen.findByRole<HTMLImageElement>('img', { name: '6701.jpg' })
+    expect(image.style.objectFit).toBe('contain')
+    Object.defineProperties(image, {
       naturalWidth: { value: 30 },
       naturalHeight: { value: 40 },
     })
-    fireEvent.load(thumbnail)
-    expect(thumbnail.style.aspectRatio).toBe('0.75')
-    expect(thumbnail.style.width).toBe('min(100cqw, 75cqh)')
+    fireEvent.load(image)
+    expect(image.style.aspectRatio).toBe('0.75')
+    expect(image.style.width).toBe('min(100cqw, 75cqh)')
+  })
+
+  it('shows the failure text when the preview fails without requesting a thumbnail', async () => {
+    mocks.getBatch.mockResolvedValue([{ ...photo(6703), width: 800, height: 200 }])
+    vi.mocked(HTMLImageElement.prototype.decode).mockRejectedValue(new Error('Invalid preview'))
+    render(viewer([6703], 0))
+    expect(await screen.findByText('Failed to load media')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: '6703.jpg' })).toBeNull()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain(
+      '/thumbnail/6703/normal'
+    )
   })
 
   it('enlarges a small landscape preview to fit the stage when dimensions are missing', async () => {

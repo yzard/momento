@@ -24,12 +24,22 @@ object MediaLoadSession {
         thumbnailSize = size
     }
     private var opened = false
+    private var plannedFocus: String? = null
+    private var viewerKeys = emptySet<String>()
     @Synchronized fun hint(): LoadGeneration? {
         if (!supported) return null
         opened = true
         return LoadGeneration(id,counter.get())
     }
     @Synchronized fun begin(keep: Set<String> = emptySet()) {
+        val focus = MediaPrefetcher.focusedPreviewKey
+        if (focus != null && focus == plannedFocus) {
+            // The Activity and the collection underneath the viewer also begin on recreation.
+            // Keep the server generation until the focused viewer changes its plan.
+            if (keep.isEmpty() || keep == viewerKeys) return
+        }
+        plannedFocus = focus
+        viewerKeys = keep
         MediaPrefetcher.cancelExcept(keep)
         if (counter.get() == 9_007_199_254_740_991L) {
             end()
@@ -49,6 +59,8 @@ object MediaLoadSession {
         }
     }
     @Synchronized fun end() {
+        plannedFocus = null
+        viewerKeys = emptySet()
         MediaPrefetcher.cancelExcept(emptySet())
         if (!opened || !supported) return
         opened = false
@@ -69,6 +81,8 @@ object MediaLoadSession {
         rotateIdentity()
     }
     @Synchronized fun rotateIdentity() {
+        plannedFocus = null
+        viewerKeys = emptySet()
         opened = false
         MediaPrefetcher.cancelExcept(emptySet())
         id = UUID.randomUUID().toString()

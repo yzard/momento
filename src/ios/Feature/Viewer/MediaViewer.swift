@@ -113,6 +113,8 @@ struct MediaViewer: View {
             }
             .task(id: current.map { MediaAssetRef($0.id,$0.assetVersion,.preview) }) {
                 if let cache=model.cache,let index=remaining.firstIndex(where:{$0.id==selected}){
+                    let item = remaining[index]
+                    cache.retainViewerPreview(item.mediaType == "image" ? MediaAssetRef(item.id, item.assetVersion, .preview) : nil)
                     await prefetcher.focus(items:remaining,index:index,cache:cache,api:model.api,displayScale:displayScale)
                 }
             }
@@ -129,7 +131,7 @@ struct MediaViewer: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { playback.pause() } }
-            .onDisappear { prefetcher.stop();playback.stop();cleanupShare(); Task{await model.api.loads.begin(api:model.api)} }
+            .onDisappear { model.cache?.retainViewerPreview(nil); prefetcher.stop();playback.stop();cleanupShare(); Task{await model.api.loads.begin(api:model.api)} }
         }
     }
 
@@ -222,6 +224,18 @@ enum ViewerImageLayout {
     }
 }
 
+enum ViewerContent {
+    case image(UIImage)
+    case loading
+    case failed(String)
+
+    static func state(image: UIImage?, error: String?) -> Self {
+        if let image { return .image(image) }
+        if let error { return .failed(error) }
+        return .loading
+    }
+}
+
 private struct MediaPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -230,71 +244,59 @@ private struct MediaPage: View {
     let playback: VideoPlayback
     let controls: Bool
     let toggleControls: () -> Void
-    @State private var thumbnail:UIImage?
     @State private var loadedPreview: UIImage?
-    @State private var localMiss = false
     private var previewRef: MediaAssetRef { MediaAssetRef(item.id, item.assetVersion, .preview) }
     private var image: UIImage? {
-        loadedPreview ?? (localMiss ? nil : model.cache?.previewInMemory(previewRef))
+        loadedPreview ?? model.cache?.previewInMemory(previewRef)
     }
     @State private var error: String?
     @State private var zoom: CGFloat = 1
     @GestureState private var magnification: CGFloat = 1
     var body: some View {
         GeometryReader { viewport in
-            let image = self.image
-            let aspect = ViewerImageLayout.aspect(preview: image?.size, width: item.width, height: item.height)
             ZStack {
                 if item.mediaType == "video" {
                     if active && playback.mediaID == item.id {
                         VideoPlaybackView(playback: playback, controls: controls, toggleControls: toggleControls)
                     } else { RemoteImage(ref: MediaAssetRef(item.id,item.assetVersion,.thumbnail)) }
-                } else if let aspect, image != nil || (localMiss && thumbnail != nil) {
-                    let fitted = ViewerImageLayout.fit(aspect, in: viewport.size)
-                    let width = fitted.width * zoom * magnification
-                    let height = fitted.height * zoom * magnification
-                    ScrollView([.horizontal, .vertical]) {
-                        Color.clear.frame(width: width, height: height)
-                            .overlay {
-                                ZStack {
-                                    if let image {
-                                        Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
-                                    } else if localMiss, let thumbnail {
-                                        Image(uiImage: thumbnail).resizable().scaledToFill().transition(.opacity)
-                                    }
+                } else {
+                    switch ViewerContent.state(image: image, error: error) {
+                    case .image(let image):
+                        let aspect = image.size.width / image.size.height
+                        let fitted = ViewerImageLayout.fit(aspect, in: viewport.size)
+                        let width = fitted.width * zoom * magnification
+                        let height = fitted.height * zoom * magnification
+                        ScrollView([.horizontal, .vertical]) {
+                            Color.clear.frame(width: width, height: height)
+                                .overlay {
+                                    Image(uiImage: image).resizable().scaledToFit()
+                                }.clipped()
+                                .frame(width: max(width, viewport.size.width), height: max(height, viewport.size.height))
+                                .accessibilityLabel("Media preview").accessibilityIdentifier("viewerImage")
+                                .gesture(MagnifyGesture().updating($magnification) { value, state, _ in state = value.magnification }.onEnded { zoom = min(5, max(1, zoom * $0.magnification)) })
+                                .onTapGesture(count: 2) {
+                                    if reduceMotion { zoom = zoom > 1 ? 1 : 2.5 }
+                                    else { withAnimation { zoom = zoom > 1 ? 1 : 2.5 } }
                                 }
-                            }.clipped()
-                            .frame(width: max(width, viewport.size.width), height: max(height, viewport.size.height))
-                            .accessibilityLabel("Media preview").accessibilityIdentifier("viewerImage")
-                            .gesture(MagnifyGesture().updating($magnification) { value, state, _ in state = value.magnification }.onEnded { zoom = min(5, max(1, zoom * $0.magnification)) })
-                            .onTapGesture(count: 2) {
-                                if reduceMotion { zoom = zoom > 1 ? 1 : 2.5 }
-                                else { withAnimation { zoom = zoom > 1 ? 1 : 2.5 } }
-                            }
-                    }.simultaneousGesture(TapGesture().onEnded(toggleControls))
-                } else if let error { Text(error).foregroundStyle(.white).padding() }
-                else { ProgressView().tint(.white) }
+                        }.simultaneousGesture(TapGesture().onEnded(toggleControls))
+                    case .failed(let message):
+                        Text(message).foregroundStyle(.white).padding().accessibilityIdentifier("viewerError")
+                    case .loading:
+                        ProgressView().progressViewStyle(.circular).controlSize(.large).tint(.white)
+                            .accessibilityLabel("Loading photo").accessibilityIdentifier("viewerLoading")
+                    }
+                }
             }.frame(width: viewport.size.width, height: viewport.size.height)
         }
-        .task(id: "\(active)-\(localMiss)-\(MediaLoadDisplay.shared.revision)") {
-            guard active, localMiss, loadedPreview == nil, let cache = model.cache else { return }
-            let ref = MediaAssetRef(item.id, item.assetVersion, .thumbnail)
-            if let bytes = try? await cache.data(ref: ref, rep: .thumbnail, api: model.api, priority: 1),
-               !Task.isCancelled { thumbnail = UIImage(data: bytes) }
-        }
         .task(id: "\(active)-\(MediaLoadDisplay.shared.revision)") {
-            guard active else { localMiss = false; thumbnail = nil; return }
-            guard item.mediaType != "video", loadedPreview == nil, let cache = model.cache else { return }
+            guard active, item.mediaType != "video", loadedPreview == nil, let cache = model.cache else { return }
+            error = nil
             do {
-                let result = try await cache.viewerPreview(previewRef, api: model.api) {
-                    if !Task.isCancelled { localMiss = true }
-                }
+                let image = try await cache.viewerPreview(previewRef, api: model.api)
                 try Task.checkCancellation()
-                let placeholderAspect = ViewerImageLayout.aspect(preview: nil, width: item.width, height: item.height)
-                let animate = !result.cached && thumbnail != nil && placeholderAspect != nil && !reduceMotion
-                withAnimation(animate ? .easeOut(duration: 0.15) : nil) { loadedPreview = result.image }
+                withTransaction(Transaction(animation: nil)) { loadedPreview = image }
             } catch is CancellationError { }
-            catch { self.error = error.localizedDescription }
+            catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         }
     }
 }

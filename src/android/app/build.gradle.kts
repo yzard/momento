@@ -127,6 +127,7 @@ dependencies {
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)
     androidTestImplementation(libs.androidx.test.ext)
+    androidTestImplementation(libs.mockwebserver)
     androidTestImplementation(libs.espresso)
     androidTestImplementation(libs.room.testing)
     debugImplementation(libs.compose.ui.tooling)
