@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -84,11 +84,22 @@ describe('TimelineView', () => {
     )
     const date = screen.getByRole('heading', { name: '2026' }).parentElement!
     const title = screen.getByRole('heading', { name: 'Timeline' })
-    expect(date.classList.contains('glass-header')).toBe(true)
+    expect(date.className).not.toMatch(/glass-header|sticky/)
     expect(date.closest('.overflow-y-auto')).toBe(title.closest('.overflow-y-auto'))
     Object.defineProperty(header!, 'offsetHeight', { value: 128 })
     act(() => resize())
     const viewport = date.closest<HTMLElement>('[style*="--timeline-header-height"]')
+    date.parentElement!.getBoundingClientRect = () => ({ bottom: 400 }) as DOMRect
+    const capsule = viewport!.querySelector('[data-timeline-date-capsule]')!
+    const scroll = date.closest('.overflow-y-auto')!
+    date.getBoundingClientRect = () => ({ bottom: 129 }) as DOMRect
+    fireEvent.scroll(scroll)
+    expect(capsule.classList.contains('invisible')).toBe(true)
+    date.getBoundingClientRect = () => ({ bottom: 128 }) as DOMRect
+    fireEvent.scroll(scroll)
+    expect(capsule.classList.contains('visible')).toBe(true)
+    expect(capsule.textContent).toBe('2026')
+    expect(capsule.getAttribute('aria-hidden')).toBe('true')
     expect(viewport?.style.getPropertyValue('--timeline-header-height')).toBe('128px')
   })
 

@@ -2,10 +2,8 @@ package io.github.yzard.momento.app.designsystem
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.res.painterResource
@@ -18,7 +16,7 @@ val momentoArtworkKnockoutWhite: ColorFilter = ColorFilter.colorMatrix(
             1f, 0f, 0f, 0f, 0f,
             0f, 1f, 0f, 0f, 0f,
             0f, 0f, 1f, 0f, 0f,
-            -1f, -1f, -1f, 0f, 765f,
+            -1f, -1f, -1f, 3f, 0f,
         ),
     ),
 )
@@ -28,6 +26,6 @@ fun MomentoBrandMark(size: Dp, modifier: Modifier) {
     Image(
         painter = painterResource(R.drawable.momento_brand),
         contentDescription = "Momento",
-        modifier = modifier.size(size).clip(RoundedCornerShape(size / 4)),
+        modifier = modifier.size(size),
     )
 }

@@ -12,7 +12,7 @@ struct NavigationDrawer: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36).clipShape(.rect(cornerRadius: 10)).accessibilityHidden(true)
+                Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
                 Text("Momento").font(.title.bold())
             }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
             ScrollView {

@@ -63,7 +63,7 @@ struct LoginView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
-                        Image("BrandMark").resizable().scaledToFit().frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 18)).accessibilityLabel("Momento")
+                        Image("BrandMark").resizable().scaledToFit().frame(width: 72, height: 72).accessibilityLabel("Momento")
                         Text("Your moments. Your home.").font(.largeTitle.bold())
                         Text("Connect to your Momento server to browse and back up your library.").foregroundStyle(.secondary)
                     }.padding(.vertical, 22)

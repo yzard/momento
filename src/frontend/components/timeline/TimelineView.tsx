@@ -23,6 +23,7 @@ import { FloatingStatus } from '../ui/FloatingGlass'
 import PageState from '../ui/PageState'
 import DateHeader from './DateHeader'
 import PhotoGrid, { type PhotoGridSelection } from './PhotoGrid'
+import TimelineDateCapsule from './TimelineDateCapsule'
 import TimelineScrubber from './TimelineScrubber'
 
 const EMPTY_MARKERS: TimelineMarker[] = []
@@ -87,7 +88,7 @@ function TimelineActivityIndicators({
   return (
     <>
       {isFetching && (
-        <FloatingStatus className="absolute right-4 top-4 z-chrome">
+        <FloatingStatus className="absolute right-4 top-2 z-chrome">
           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Updating timeline
         </FloatingStatus>
       )}
@@ -150,12 +151,8 @@ export default function TimelineView({
     loadNewer: requestNewer,
   } = timeline
 
-  const { activeMarkerIndex, setActiveMarkerIndex, updateActiveMarker } = useActiveTimelineMarker(
-    scrollRef,
-    markers,
-    timelineGroups,
-    headerHeight
-  )
+  const { pinnedGroupDate, activeMarkerIndex, setActiveMarkerIndex, updateActiveMarker } =
+    useActiveTimelineMarker(scrollRef, markers, timelineGroups, headerHeight)
   const paging = useTimelinePaging({
     scrollRef,
     contentKey: timelineGroups.flatMap((group) => group.media.map((media) => media.id)).join(','),
@@ -197,17 +194,6 @@ export default function TimelineView({
       className="relative min-h-0 flex-1"
       style={{ '--timeline-header-height': `${headerHeight}px` } as CSSProperties}
     >
-      {markers.length > 0 && !status && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-[var(--timeline-header-height)] z-chrome [&>aside]:pointer-events-auto">
-          <TimelineActivityIndicators isFetching={isFetching} isLoadingNewer={isLoadingNewer} />
-          <TimelineScrubber
-            markers={markers}
-            activeMarkerIndex={activeMarkerIndex}
-            onMarkerSelect={handleMarkerSelect}
-            onWheel={handleWheel}
-          />
-        </div>
-      )}
       <div
         ref={scrollRef}
         style={{ overflowAnchor: 'none' }}
@@ -253,6 +239,18 @@ export default function TimelineView({
             ))}
         </PageFrame>
       </div>
+      {markers.length > 0 && !status && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 top-[var(--timeline-header-height)] z-chrome [&>aside]:pointer-events-auto">
+          <TimelineDateCapsule date={pinnedGroupDate} groupBy={groupBy} isFetching={isFetching} />
+          <TimelineActivityIndicators isFetching={isFetching} isLoadingNewer={isLoadingNewer} />
+          <TimelineScrubber
+            markers={markers}
+            activeMarkerIndex={activeMarkerIndex}
+            onMarkerSelect={handleMarkerSelect}
+            onWheel={handleWheel}
+          />
+        </div>
+      )}
     </div>
   )
 }

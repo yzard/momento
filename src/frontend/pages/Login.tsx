@@ -43,7 +43,7 @@ export default function Login() {
       <div className="flex flex-1 items-center justify-center bg-background p-8 lg:p-16">
         <div className="w-full max-w-[360px] space-y-8 animate-fade-in">
           <div className="space-y-3">
-            <BrandMark className="h-16 w-16 rounded-md" alt="Momento" />
+            <BrandMark className="h-16 w-16" alt="Momento" />
             <div>
               <h1 className="text-large-title text-foreground">Momento</h1>
               <p className="mt-1 text-callout text-muted-foreground">
@@ -91,7 +91,7 @@ function LoginBrand() {
   return (
     <div className="hairline-r relative hidden items-center justify-center bg-muted p-12 lg:flex lg:w-1/2">
       <div className="relative z-content max-w-lg">
-        <BrandMark className="mb-8 h-24 w-24 rounded-lg" alt="Momento" />
+        <BrandMark className="mb-8 h-24 w-24" alt="Momento" />
         <p className="mb-6 text-large-title text-foreground">Momento.</p>
         <p className="max-w-md text-title2 font-normal text-muted-foreground">
           Your personal gallery.

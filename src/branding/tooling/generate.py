@@ -6,18 +6,73 @@
 
 Run with `uv run src/branding/tooling/generate.py` from any directory.
 """
+
 from io import BytesIO
 import json
 from pathlib import Path
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def png(image: Image.Image, size: int) -> bytes:
+PINWHEEL_TILE_RATIO = 0.72
+TILE_CORNER_RATIO = 0.2237
+ADAPTIVE_VISIBLE_RATIO = 72 / 108
+MASKABLE_SAFE_RATIO = 0.80
+PINWHEEL_THRESHOLD = 40
+
+
+def distance_from_white(image: Image.Image) -> Image.Image:
+    red, green, blue = ImageOps.invert(image).split()
+    return ImageChops.lighter(ImageChops.lighter(red, green), blue)
+
+
+def tile_master(image: Image.Image) -> Image.Image:
+    bbox = (
+        distance_from_white(image)
+        .point(lambda v: 255 if v > PINWHEEL_THRESHOLD else 0)
+        .getbbox()
+    )
+    if bbox is None:
+        raise ValueError("The brand master must contain a pinwheel")
+    left, top, right, bottom = bbox
+    if left == 0 or top == 0 or right == image.width or bottom == image.height:
+        raise ValueError("The pinwheel touches the edge of the brand master")
+    side = round((bottom - top) / PINWHEEL_TILE_RATIO)
+    tile = Image.new("RGB", (side, side), "white")
+    tile.paste(
+        image, (round((side - left - right) / 2), round((side - top - bottom) / 2))
+    )
+    return tile
+
+
+def resize(image: Image.Image, size: int) -> Image.Image:
+    return image.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def rounded(tile: Image.Image, size: int) -> Image.Image:
+    high = 4 * size
+    mask = Image.new("L", (high, high))
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, high - 1, high - 1), round(high * TILE_CORNER_RATIO), fill=255
+    )
+    icon = resize(tile, size)
+    icon.putalpha(resize(mask, size))
+    return icon
+
+
+def padded(tile: Image.Image, visible_ratio: float) -> Image.Image:
+    side = round(tile.width / visible_ratio)
+    canvas = Image.new("RGB", (side, side), "white")
+    offset = (side - tile.width) // 2
+    canvas.paste(tile, (offset, offset))
+    return canvas
+
+
+def png(image: Image.Image) -> bytes:
     output = BytesIO()
-    image.resize((size, size), Image.Resampling.LANCZOS).save(output, format="PNG", optimize=True)
+    image.save(output, format="PNG", optimize=True)
     return output.getvalue()
 
 
@@ -25,35 +80,53 @@ def assets(root: Path) -> dict[Path, bytes]:
     with Image.open(root / "src/branding/resources/momento.png") as source:
         if source.width != source.height:
             raise ValueError("The brand master must be square")
-        image = source.convert("RGB")
+        tile = tile_master(source.convert("RGB"))
     result = {}
+
     def add(path: str, content: bytes) -> None:
         result[root / path] = content
-    for size in [32, 180, 192, 512]:
-        add(f"src/frontend/public/brand/momento-{size}.png", png(image, size))
+
+    for size in (32, 192, 512):
+        add(f"src/frontend/public/brand/momento-{size}.png", png(rounded(tile, size)))
+    add("src/frontend/public/brand/momento-180.png", png(resize(tile, 180)))
+    add(
+        "src/frontend/public/brand/momento-maskable-512.png",
+        png(resize(padded(tile, MASKABLE_SAFE_RATIO), 512)),
+    )
     ico = BytesIO()
-    image.save(ico, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    rounded(tile, 64).save(
+        ico, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)]
+    )
     add("src/frontend/public/favicon.ico", ico.getvalue())
-    add("src/ios/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png", png(image, 1024))
-    add("src/ios/Resources/Assets.xcassets/BrandMark.imageset/BrandMark.png", png(image, 256))
-    add("src/ios/Resources/Assets.xcassets/BrandMark.imageset/Contents.json", json.dumps({
-        "images": [{"filename": "BrandMark.png", "idiom": "universal"}],
-        "info": {"author": "xcode", "version": 1}
-    }, indent=2).encode() + b"\n")
-    android = "src/android/app/src/main/res"
-    add(f"{android}/drawable-nodpi/momento_brand.png", png(image, 512))
-    add(f"{android}/drawable-nodpi/ic_launcher_foreground.png", png(image, 432))
-    # Android's themed-icon channel uses the identical silhouette without the white tile.
-    difference = ImageChops.difference(image, Image.new("RGB", image.size, "white"))
-    channels = difference.split()
-    mask = ImageChops.lighter(ImageChops.lighter(channels[0], channels[1]), channels[2])
-    mask = mask.point(lambda value: min(255, max(0, (value - 10) * 255 // 25)))
-    monochrome = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    monochrome.putalpha(mask)
-    add(f"{android}/drawable-nodpi/ic_launcher_monochrome.png", png(monochrome, 432))
-    for density, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
-        for name in ["ic_launcher", "ic_launcher_round"]:
-            add(f"{android}/mipmap-{density}/{name}.png", png(image, size))
+    add(
+        "src/ios/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+        png(resize(tile, 1024)),
+    )
+    add(
+        "src/ios/Resources/Assets.xcassets/BrandMark.imageset/BrandMark.png",
+        png(rounded(tile, 256)),
+    )
+    add(
+        "src/ios/Resources/Assets.xcassets/BrandMark.imageset/Contents.json",
+        json.dumps(
+            {
+                "images": [{"filename": "BrandMark.png", "idiom": "universal"}],
+                "info": {"author": "xcode", "version": 1},
+            },
+            indent=2,
+        ).encode()
+        + b"\n",
+    )
+    android = "src/android/app/src/main/res/drawable-nodpi"
+    add(f"{android}/momento_brand.png", png(rounded(tile, 512)))
+    foreground = resize(padded(tile, ADAPTIVE_VISIBLE_RATIO), 432)
+    add(f"{android}/ic_launcher_foreground.png", png(foreground))
+    alpha = distance_from_white(foreground).point(
+        lambda value: min(255, max(0, (value - 10) * 255 // 25))
+    )
+    monochrome = Image.new("RGBA", foreground.size)
+    monochrome.putalpha(alpha)
+    add(f"{android}/ic_launcher_monochrome.png", png(monochrome))
     return result
 
 

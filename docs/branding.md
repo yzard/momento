@@ -79,19 +79,24 @@ export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
 uv run --cache-dir build/tmp/brand-uv-cache src/branding/tooling/generate.py
 ```
 
-The master was generated with the built-in image generation tool, then resized into
-platform assets with Pillow (no additional image generation for individual platforms).
-Final image-generation prompt:
+The generator centers the original raster artwork and scales its height to 72% of the visible tile.
+The pinwheel keeps its original width-to-height ratio.
 
-> Use case: logo-brand. Asset type: production app icon for Momento, a private photo and memories library, shared across iOS, Android and web favicon. Create ONE original finished icon, square canvas, pure white opaque background edge to edge. Center a bold simple joyful multicolored photographic aperture / folded photo-ribbon symbol with a clean white negative-space center. Distinctive six interlocking curved geometric ribbons, with coral red, warm orange/yellow, vivid violet, sky blue and fresh mint, balanced saturated colors with subtle smooth tonal transitions. Refined minimal Apple-style brand craft; flat vector-like precision, gently rounded edges, extremely restrained dimensionality. Symbol occupies approximately 60 percent of canvas width, generous perfectly even white margin, clearly recognizable at tiny favicon sizes. No text, no lettering, no watermarks, no mockup, no multiple options, no surrounding frame, no outer rounded-square tile, no cast shadow outside the symbol, no camera body, no flowers or existing corporate logos. White background must remain white even at all corners. Return the actual single usable app-icon artwork.
+| Surface | Visible tile | Pinwheel height as a share of the canvas |
+| --- | --- | --- |
+| iOS AppIcon and Apple touch icon | Full opaque white square | 72% |
+| Web favicons, standard PWA icons and in-app brand marks | Full white tile with transparent corners, radius 22.37% | 72% |
+| Android adaptive foreground and monochrome silhouette | Center 72 dp of the 108 dp canvas | 48% |
+| PWA maskable icon, `/brand/momento-maskable-512.png` | Safe circle with a diameter of 80% of the canvas | 57.6% |
+
+Android uses the adaptive launcher on every supported API level. The generator omits unused legacy and round launcher variants.
+See [the icon geometry and output list](date_header_icon_design.md#8-target-geometry).
 
 ## Verification
 
-`tests/branding/tooling/test_generate.py` verifies exported files against the master,
-opaque white launcher corners, the Android silhouette and rejection of non-square
-artwork. Web palette tests verify neutral tokens and readable text contrast in both
-themes; theme tests cover browser chrome synchronization. Native tests cover iOS
-asset loading/adaptive accent and Android floating-surface contrast.
+The branding tests compare each exported file with the generator output.
+They measure the pinwheel height and center in every PNG and ICO frame.
+They also cover the Android safe zone, corners, alpha channels and invalid artwork.
 
 ## Verified delivery on 2026-11-07
 

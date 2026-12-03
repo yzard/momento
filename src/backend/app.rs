@@ -178,6 +178,7 @@ fn public_path_allowed(path: &str) -> bool {
             | "/brand/momento-180.png"
             | "/brand/momento-192.png"
             | "/brand/momento-512.png"
+            | "/brand/momento-maskable-512.png"
     ) {
         return true;
     }

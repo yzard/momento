@@ -58,6 +58,33 @@ describe('timeline navigation hooks', () => {
     expect(hook.result.current.activeMarkerIndex).toBe(1)
   })
 
+  it('tracks covered headers across section boundaries even without markers', () => {
+    const container = document.createElement('div')
+    let offset = 0
+    for (const [index, date] of ['2026-11-23', '2026-11-22'].entries()) {
+      const section = document.createElement('section')
+      section.dataset.timelineGroup = date
+      const header = document.createElement('header')
+      header.dataset.timelineDateHeader = ''
+      header.getBoundingClientRect = () => ({ bottom: 90 + index * 200 - offset }) as DOMRect
+      section.getBoundingClientRect = () => ({ bottom: 260 + index * 200 - offset }) as DOMRect
+      section.append(header)
+      container.append(section)
+    }
+    const hook = renderHook(() => useActiveTimelineMarker({ current: container }, [], [], 60))
+    for (const [scroll, pinned] of [
+      [0, null],
+      [30, '2026-11-23'],
+      [199, '2026-11-23'],
+      [200, null],
+      [230, '2026-11-22'],
+    ] as const) {
+      offset = scroll
+      act(() => hook.result.current.updateActiveMarker())
+      expect(hook.result.current.pinnedGroupDate).toBe(pinned)
+    }
+  })
+
   it('requests an older page before scrolling consumes the buffered viewports', () => {
     const container = document.createElement('div')
     Object.defineProperties(container, {

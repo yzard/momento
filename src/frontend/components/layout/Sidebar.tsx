@@ -342,7 +342,7 @@ export default function Sidebar({
           isCollapsed ? 'justify-center p-4 py-6' : 'p-6 pb-8'
         )}
       >
-        <BrandMark className="h-9 w-9 shrink-0 rounded-sm" alt={isCollapsed ? 'Momento' : ''} />
+        <BrandMark className="h-9 w-9 shrink-0" alt={isCollapsed ? 'Momento' : ''} />
         {!isCollapsed && <h2 className="animate-fade-in text-title3 text-foreground">Momento</h2>}
       </div>
 
