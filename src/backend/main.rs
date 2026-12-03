@@ -9,6 +9,7 @@ use momento_api::auth::{
 };
 use momento_api::config::{load_config_with_identity, save_default_config, ConfigManager};
 use momento_api::cronjob::run_cronjobs;
+use momento_api::io::journal::JournalMaintenancePhase;
 use momento_api::logging::{init_logging, install_panic_hook};
 use momento_api::processor::ai;
 use momento_api::processor::import::{recover_interrupted_imports, start_webdav_import_job};
@@ -83,18 +84,38 @@ fn start_background_tasks(
                     if let Err(error) = cleanup_refresh_tokens(&refresh_token_sqlite).await {
                         tracing::warn!("Refresh-token cleanup failed: {error}");
                     }
-                    if let Err(error) = refresh_token_sqlite
-                        .maintain_file_operation_journal_durable()
-                        .await
-                    {
-                        tracing::warn!("File-operation journal maintenance failed: {error}");
-                    }
                 }
                 Err(error) => {
                     tracing::warn!(error, "Refresh-token cleanup stopped");
                     return;
                 }
             }
+            let mut phases = JournalMaintenancePhase::ALL.to_vec();
+            let (mut retry_receipts, mut result_receipts, mut compacted, mut pruned) = (0, 0, 0, 0);
+            loop {
+                let Ok(_permit) = refresh_token_scheduler
+                    .acquire_durable(DurableSourceId::Maintenance, SchedulerAdmissionKind::NewClaim)
+                    .await
+                else {
+                    return;
+                };
+                let page = refresh_token_sqlite
+                    .maintain_file_operation_journal_durable(&phases)
+                    .await;
+                retry_receipts += page.expired_retry_receipts;
+                result_receipts += page.expired_result_receipts;
+                compacted += page.compacted_groups;
+                pruned += page.pruned_groups;
+                let has_more = page.has_full_page();
+                for (failed, error) in page.failures {
+                    tracing::warn!(phase = ?failed, %error, "Journal maintenance phase deferred");
+                    phases.retain(|phase| *phase != failed);
+                }
+                if !has_more {
+                    break;
+                }
+            }
+            tracing::info!(retry_receipts, result_receipts, compacted, pruned, "Journal maintenance pass finished");
             if let Err(error) = momento_api::io::recovery::reconcile_unreferenced_thumbnails(&maintenance_executors).await {
                 tracing::warn!(error = %error, "Old thumbnail reconciliation deferred; will retry on the next maintenance pass");
             }
@@ -111,17 +132,14 @@ fn start_background_tasks(
 
     scheduler
         .spawn_scheduler_control(async move {
-            if let Ok(_worker_permit) = cronjob_scheduler
-                .acquire_durable(
-                    DurableSourceId::FileCleanup,
-                    SchedulerAdmissionKind::RecoveryHandoff,
-                )
-                .await
+            if let Err(error) = cleanup_expired_trash(
+                &cleanup_sqlite,
+                &cronjob_scheduler,
+                SchedulerAdmissionKind::RecoveryHandoff,
+            )
+            .await
             {
-                if let Err(error) = cleanup_expired_trash(&cleanup_sqlite, &cronjob_scheduler).await
-                {
-                    tracing::warn!(error = %error, "Expired trash cleanup deferred");
-                }
+                tracing::warn!(error = %error, "Expired trash cleanup deferred");
             }
 
             run_cronjobs(

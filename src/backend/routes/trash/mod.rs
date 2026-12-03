@@ -15,8 +15,9 @@ use crate::database::operations::{
 use crate::error::{AppError, AppResult};
 use crate::models::{TrashDeleteRequest, TrashListResponse, TrashResponse, TrashRestoreRequest};
 use crate::routes::{render_json, CpuJson};
-use crate::runtime::HttpRequestAdmission;
+use crate::runtime::{DurableSourceId, HttpRequestAdmission, SchedulerAdmissionKind};
 
+const EXPIRED_TRASH_DELETE_PAGE_SIZE: u16 = 8;
 const TRASH_DELETE_PAGE_SIZE: u16 = 128;
 
 pub fn router() -> Router<AppState> {
@@ -181,14 +182,19 @@ async fn empty_trash(
 pub async fn cleanup_expired_trash(
     sqlite: &crate::executor::SqliteExecutorHandle,
     scheduler: &crate::runtime::SchedulerHandle,
+    admission: SchedulerAdmissionKind,
 ) -> AppResult<i64> {
     let cutoff_date = (Utc::now() - Duration::days(TRASH_RETENTION_DAYS)).to_rfc3339();
     let mut deleted_count = 0usize;
     loop {
+        let _permit = scheduler
+            .acquire_durable(DurableSourceId::FileCleanup, admission)
+            .await
+            .map_err(AppError::Unavailable)?;
         let outcome = sqlite
             .delete_expired_trash_page_durable(DeleteExpiredTrashPage {
                 cutoff: cutoff_date.clone(),
-                limit: TRASH_DELETE_PAGE_SIZE,
+                limit: EXPIRED_TRASH_DELETE_PAGE_SIZE,
             })
             .await?;
         let (affected, has_more) = apply_trash_deletion_outcome(scheduler, outcome)?;

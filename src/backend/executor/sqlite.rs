@@ -42,8 +42,8 @@ use crate::io::journal::{
     DirectoryCopyConstruction, DirectoryCopyConstructionPlan, DirectoryCopyEntryCheckpoint,
     DirectoryCopyFinishedCheckpoint, FileOperationPlan, JournalCancellationOutcome,
     JournalCancellationStatus, JournalCheckpointOutcome, JournalEntryCheckpoint,
-    JournalFailureStage, JournalMaintenanceOutcome, JournalMutationGrant, JournalRecoveryGroup,
-    JournalRecoveryScope, JournalRetryOutcome, PrepareJournalOutcome,
+    JournalFailureStage, JournalMaintenanceOutcome, JournalMaintenancePhase, JournalMutationGrant,
+    JournalRecoveryGroup, JournalRecoveryScope, JournalRetryOutcome, PrepareJournalOutcome,
 };
 use crate::models::{
     AiFeatureActionResult, AiFeatureScheduleResponse, AiStatusResponse, AlbumDetailResponse,
@@ -465,7 +465,7 @@ pub(crate) enum SqliteOperation {
         storage_root: StorageRootId,
         paths: Vec<NormalizedStoragePath>,
     },
-    MaintainFileOperationJournal,
+    MaintainFileOperationJournal(JournalMaintenancePhase),
     LoadFileOperationCancellationStatus {
         group_id: String,
     },
@@ -673,7 +673,7 @@ impl SqliteOperation {
             Self::ListFileOperations { .. } => "list_file_operations",
             Self::LoadFileOperationDetail { .. } => "load_file_operation_detail",
             Self::QueueUnreferencedThumbnails { .. } => "queue_unreferenced_thumbnails",
-            Self::MaintainFileOperationJournal => "maintain_file_operation_journal",
+            Self::MaintainFileOperationJournal(_) => "maintain_file_operation_journal",
             Self::LoadFileOperationCancellationStatus { .. } => {
                 "load_file_operation_cancellation_status"
             }
@@ -1068,7 +1068,7 @@ impl SqliteOperation {
             }
             Self::RetryFileOperation { .. } => bounded_api_write_spec(),
             Self::QueueUnreferencedThumbnails { .. }
-            | Self::MaintainFileOperationJournal
+            | Self::MaintainFileOperationJournal(_)
             | Self::RequestFileOperationCancellation { .. }
             | Self::RecordFileEntryRolledBack { .. } => bounded_api_write_spec(),
         })
@@ -1246,7 +1246,7 @@ pub(crate) enum SqliteOutput {
     FileOperationsListed(FileOperationListResponse),
     FileOperationDetail(Box<Option<FileOperationDetailResponse>>),
     UnreferencedThumbnailsQueued(usize),
-    FileOperationJournalMaintained(JournalMaintenanceOutcome),
+    FileOperationJournalMaintained(usize),
     FileOperationCancellationStatus(Option<JournalCancellationStatus>),
     FileOperationCancellationRequested(JournalCancellationOutcome),
     FileOperationRollbackVerified(Option<JournalMutationGrant>),
@@ -4352,17 +4352,34 @@ impl SqliteExecutorHandle {
 
     pub async fn maintain_file_operation_journal_durable(
         &self,
-    ) -> Result<JournalMaintenanceOutcome, ExecutorError> {
-        match self
-            .submit(
-                SqliteOperation::MaintainFileOperationJournal,
-                SubmissionMode::Durable,
-            )
-            .await?
-        {
-            SqliteOutput::FileOperationJournalMaintained(outcome) => Ok(outcome),
-            output => Err(output.mismatch("maintain_file_operation_journal")),
+        phases: &[JournalMaintenancePhase],
+    ) -> JournalMaintenanceOutcome {
+        let mut outcome = JournalMaintenanceOutcome::default();
+        for &phase in phases {
+            let result = self
+                .submit(
+                    SqliteOperation::MaintainFileOperationJournal(phase),
+                    SubmissionMode::Durable,
+                )
+                .await;
+            match result {
+                Ok(SqliteOutput::FileOperationJournalMaintained(count)) => match phase {
+                    JournalMaintenancePhase::ExpireRetryReceipts => {
+                        outcome.expired_retry_receipts = count
+                    }
+                    JournalMaintenancePhase::ExpireResultReceipts => {
+                        outcome.expired_result_receipts = count
+                    }
+                    JournalMaintenancePhase::CompactGroups => outcome.compacted_groups = count,
+                    JournalMaintenancePhase::PruneGroups => outcome.pruned_groups = count,
+                },
+                Ok(output) => outcome
+                    .failures
+                    .push((phase, output.mismatch("maintain_file_operation_journal"))),
+                Err(error) => outcome.failures.push((phase, error)),
+            }
         }
+        outcome
     }
 
     pub async fn request_file_operation_cancellation_durable(
@@ -7139,8 +7156,8 @@ fn execute_with_connection(
         } => operations::queue_unreferenced_thumbnails(connection, storage_root, paths)
             .map(SqliteOutput::UnreferencedThumbnailsQueued)
             .map_err(|error| map_sqlite_error(operation_name, error)),
-        SqliteOperation::MaintainFileOperationJournal => {
-            crate::io::journal::maintain_file_operation_journal(connection)
+        SqliteOperation::MaintainFileOperationJournal(phase) => {
+            crate::io::journal::maintain_file_operation_journal(connection, phase)
                 .map(SqliteOutput::FileOperationJournalMaintained)
                 .map_err(|error| map_sqlite_error(operation_name, error))
         }
