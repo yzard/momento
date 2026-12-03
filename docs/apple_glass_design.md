@@ -15,7 +15,7 @@ or screen layouts. If a value is missing here, use the nearest token. Do not add
 
 ### Goals
 
-1. Translucent chrome over photos. Toolbars, sticky date headers, docks, search, sheets, popovers,
+1. Translucent chrome over photos. Toolbars, floating date capsules, docks, search, sheets, popovers,
    and viewer overlays use a frosted material. The photo grid shows through them while it scrolls.
 2. SF-like typography. Apple platforms use San Francisco through system text styles. Web uses a
    system stack and one measured type scale. Android uses the system sans with the same scale.
@@ -200,7 +200,7 @@ smaller gap gives a continuous photo field, so the glass chrome reads correctly 
 
 | Material | Blur | Saturate | Fill alpha | Surfaces |
 |---|---|---|---|---|
-| `glass-chrome` | 24 px | 180% | `--glass-fill-alpha` | toolbars, sticky date header, docks, search, floating buttons, viewer overlays |
+| `glass-chrome` | 24 px | 180% | `--glass-fill-alpha` | toolbars, docks, search, floating buttons, viewer overlays |
 | `glass-thick` | 40 px | 180% | `--glass-thick-alpha` | sheets, dialogs, popovers, menus, mobile nav drawer |
 | `glass-solid` | none | none | `--glass-solid-alpha` | fallback for all of the above |
 
@@ -248,7 +248,7 @@ Tailwind `zIndex` keys:
 | Key | Value | Contents |
 |---|---|---|
 | `z-content` | 0 | page content |
-| `z-sticky` | 10 | sticky date header, in-page sticky toolbars |
+| `z-sticky` | 10 | in-page sticky toolbars |
 | `z-chrome` | 20 | page toolbar, mobile menu button, timeline scrubber |
 | `z-dock` | 30 | selection dock |
 | `z-nav-scrim` | 35 | mobile drawer scrim |
@@ -498,7 +498,7 @@ green, the 56 dp Android controls, and the selection mark.
 | Screen | Web | Android | iOS |
 |---|---|---|---|
 | **Login** | `Login.tsx`: the right panel holds the form, centered at 360 px, with no card. Brand mark at 64 px, then the `large-title` "Momento", then a `callout` subtitle. Inputs are 44 px `tinted` `radius-md`. Submit is a full-width `filled` Button. Remove the uppercase labels and use `footnote` 600 labels. The left panel keeps its artwork on `bg-muted`. No glass. | Thick glass card (`MomentoGlassSurface`, `THICK`) over decorative brand artwork (`momentoArtworkKnockoutWhite`); see [android_glass_plan.md](android_glass_plan.md). | No change beyond the text styles. |
-| **Timeline** | `Timeline.tsx` / `TimelineView.tsx` / `DateHeader.tsx`: the page header scrolls with the content. `DateHeader` becomes the single sticky `.glass-chrome` strip (`z-sticky`, 56 px, `title3` date, `footnote` count in `glass-secondary`, no pill, `hairline-b`), full bleed over the grid. The search, filters, and Select controls sit in the page header. The "Updating timeline" chip becomes a glass capsule. The scrubber label becomes a `filled` capsule with `caption` tabular text and the track becomes a hairline. Remove the radial dot pattern from `Layout.tsx`. | `TimelineScreen.kt` / `ShellOverlay.kt`: the date, Select, menu, period, and search controls become glass (56 dp is kept). Grid gap 2 dp. | Already glass. Replace the tile badge material (§5.1) and group the toolbar capsules in a `GlassEffectContainer`. |
+| **Timeline** | `Timeline.tsx` / `TimelineView.tsx` / `DateHeader.tsx`: the page title bar stays sticky. Each date scrolls with its section. The floating `TimelineDateCapsule` shows the date when the section heading passes under the title bar. See [the date header design](date_header_icon_design.md). The search, filters, and Select controls sit in the page header. The "Updating timeline" chip becomes a glass capsule. The scrubber label becomes a `filled` capsule with `caption` tabular text and the track becomes a hairline. Remove the radial dot pattern from `Layout.tsx`. | `TimelineScreen.kt` / `ShellOverlay.kt`: the date, Select, menu, period, and search controls become glass (56 dp is kept). Grid gap 2 dp. | Already glass. Replace the tile badge material (§5.1) and group the toolbar capsules in a `GlassEffectContainer`. |
 | **Albums** | `AlbumList.tsx`: a grid of `CollectionCard`s. "New album" is a `filled` Button in the header. `AlbumView.tsx`: a grid of `MediaTile`s with drag ordering kept, header with back as a `plain` icon, `title` name, `footnote` count, and the `SelectionBar`. | `AlbumsScreen.kt`: `MomentoCollectionCard` and the glass dock. | `CollectionsView.swift`: keep `.glass`. Use the text styles. |
 | **Places** | `Places.tsx`: `CollectionCard aspect="landscape"`, count at the bottom right (branding). The detail view reuses `MediaTile`. Pagination status uses `footnote` in `muted-foreground`. | `PlacesScreen.kt`: the card keeps the two-line region wrap. | Text styles only. |
 | **Faces** | Split `Faces.tsx` (690 lines) into `pages/faces/FaceGroupList.tsx` and `pages/faces/FaceGroupDetail.tsx` with a thin `pages/Faces.tsx` route, and move its tests to match (C12). The group cards are `CollectionCard` with `selected` for merge mode. The merge actions use `SelectionBar`. | `FacesScreen.kt` / `FaceSelectionPanel.kt`: the selection panel becomes a glass dock. | Text styles only. |
@@ -636,7 +636,7 @@ Do not commit or deploy unless the user asks.
 Apply the `PageHeader` and `PageState` typography. Remove the uppercase tracking labels. Apply
 the named `zIndex` keys everywhere. Visually check the light and dark themes.
 
-**Phase 3: web chrome and glass.** Make the sticky `DateHeader` glass. Apply the sidebar and
+**Phase 3: web chrome and glass.** Use in-flow date headings and the floating `TimelineDateCapsule`. Apply the sidebar and
 mobile drawer, the floating `SelectionBar` dock, the search, the Leaflet controls, and the
 lightbox chrome with auto-hide and an opaque canvas. Apply the §8 media queries. Check every
 signal manually in the browser DevTools rendering emulation (`prefers-reduced-transparency`,

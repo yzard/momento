@@ -92,6 +92,7 @@ async fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {
         ("brand/momento-180.png", "image/png"),
         ("brand/momento-192.png", "image/png"),
         ("brand/momento-512.png", "image/png"),
+        ("brand/momento-maskable-512.png", "image/png"),
         ("site.webmanifest", "application/manifest+json"),
     ];
     std::fs::create_dir(static_directory.join("brand")).unwrap();

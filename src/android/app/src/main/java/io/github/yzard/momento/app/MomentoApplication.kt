@@ -492,7 +492,7 @@ private fun AuthFormLayout(content: @Composable ColumnScope.() -> Unit) {
     val authBackdrop = rememberMomentoBackdrop()
     val dark = LocalMomentoDarkTheme.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val artworkSize = minOf(maxWidth, maxHeight) * 1.2f
+        val artworkSize = minOf(maxWidth, maxHeight) * 0.982f
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -500,7 +500,7 @@ private fun AuthFormLayout(content: @Composable ColumnScope.() -> Unit) {
                 .background(MaterialTheme.colorScheme.background),
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
+                painter = painterResource(R.drawable.momento_brand),
                 contentDescription = null,
                 modifier = Modifier
                     .align(Alignment.Center)

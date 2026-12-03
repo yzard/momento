@@ -17,13 +17,20 @@ export function useActiveTimelineMarker(
   headerHeight: number
 ) {
   const [activeMarkerIndex, setActiveMarkerIndex] = useState(0)
+  const [pinnedGroupDate, setPinnedGroupDate] = useState<string | null>(null)
   const updateActiveMarker = useCallback(() => {
     const container = scrollRef.current
-    if (!container || markers.length === 0) return
+    if (!container) return
     const viewportTop = container.getBoundingClientRect().top + headerHeight
     const firstSection = Array.from(
       container.querySelectorAll<HTMLElement>('[data-timeline-group]')
-    ).find((section) => section.getBoundingClientRect().bottom > viewportTop + 1)
+    ).find((section) => section.getBoundingClientRect().bottom > viewportTop)
+    const header = firstSection?.querySelector('[data-timeline-date-header]')
+    const date = firstSection?.dataset.timelineGroup
+    setPinnedGroupDate(
+      header && date && header.getBoundingClientRect().bottom <= viewportTop ? date : null
+    )
+    if (markers.length === 0) return
     const firstGroup = groups.find((group) => group.date === firstSection?.dataset.timelineGroup)
     const firstMediaDate = firstGroup?.media[0]?.dateTaken
     if (!firstMediaDate) return
@@ -38,7 +45,7 @@ export function useActiveTimelineMarker(
     return () => cancelAnimationFrame(frame)
   }, [groups, updateActiveMarker])
 
-  return { activeMarkerIndex, setActiveMarkerIndex, updateActiveMarker }
+  return { pinnedGroupDate, activeMarkerIndex, setActiveMarkerIndex, updateActiveMarker }
 }
 
 interface TimelinePagingOptions {
