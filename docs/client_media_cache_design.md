@@ -356,9 +356,12 @@ All three clients change the session object to **lazy open**:
   no media-asset HTTP and no session traffic.
 
 The photo viewer checks preview memory first, then persistent storage. A hit displays the preview
-directly. Only a local miss starts the focused thumbnail and enables the mobile crossfade.
-Android and iOS keep decoded previews in a login-scoped memory cache with a 32 MiB budget.
+directly. While the preview loads, the viewer shows a centered indicator on black. A failed preview shows an error.
+The main photo never uses a thumbnail. Android and iOS pin the focused preview in a login-scoped 160 MiB cache.
+They decode viewer previews with a maximum long edge of 4096 pixels.
 Neighbor previews use the same storage and completion rules as focused previews.
+During Android recreation, the restored viewer keeps the current server generation when its focus and plan match.
+Backgrounding the app or closing the viewer still ends or replaces its work.
 
 A complete response belongs to the cache writer even if the viewer closes. Android commits
 known-length responses at the declared byte count. Unknown-length responses require an end-of-stream read.

@@ -62,6 +62,6 @@ Settings shows the accounted bytes, the selected limit, and `N media · M map ti
 A cache clear updates the displayed usage immediately.
 
 The viewer centers the largest frame that fits the available space and preserves the upright preview’s aspect ratio.
-The thumbnail shares this frame. Before the preview loads, the viewer uses the dimensions from the media record.
-Zoom and pan apply to the fitted image.
-The thumbnail fades out after the preview paints. With reduced motion, it disappears immediately.
+Zoom and pan apply to the fitted image. The viewer displays a decoded preview immediately.
+During loading, a centered indicator appears on black. Only the filmstrip uses thumbnails in the photo viewer.
+The decoded preview cache holds 160 MiB and pins the focused photo. The long edge is at most 4096 pixels.

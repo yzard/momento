@@ -20,14 +20,14 @@ class MediaPrefetcherTest {
             MediaLoadSession.rotateIdentity()
             MediaLoadSession.configure(api,true,400)
             MediaLoadSession.begin()
-            assertEquals(42,queue.loadAsset("unit#thumbnail",2,{42},{ error("Unexpected miss") }) { error("Network on a hit") })
+            assertEquals(42,queue.loadAsset("unit#thumbnail",2,{42}) { error("Network on a hit") })
             MediaLoadSession.end()
             assertEquals(0,queued)
             assertEquals(0,calls)
         } finally { MediaLoadSession.supported = false; scope.cancel() }
     }
 
-    @Test fun reopenPresentsLocalPreviewBeforeThumbnailEvenWithFocusSlotOccupied() = runBlocking {
+    @Test fun missShowsNoThumbnailAndReopenPresentsLocalPreview() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         val queue = MediaLoadQueue<String>(scope) { _, _, _ -> }
         var memory: String? = null
@@ -36,23 +36,19 @@ class MediaPrefetcherTest {
         val frames = mutableListOf<String>()
         suspend fun open() {
             val page = ViewerPreviewState(memory)
-            assertFalse(page.showThumbnail)
             assertEquals(memory, page.image)
-            page.resolve { onMiss ->
-                queue.loadAsset("photo", 0, { yield(); disk }, onMiss) {
-                    assertTrue(page.showThumbnail)
-                    frames += "thumbnail"
+            page.resolve {
+                queue.loadAsset("photo", 0, { yield(); disk }) {
                     requests++
                     "preview".also { disk = it }
                 }
             }
-            if (requests == 1 && frames.isEmpty()) assertFalse(page.showThumbnail)
             frames += requireNotNull(page.image)
             memory = page.image
         }
         try {
             open()
-            assertEquals(listOf("thumbnail", "preview"), frames)
+            assertEquals(listOf("preview"), frames)
             val started = CompletableDeferred<Unit>()
             scope.launch { queue.load("occupied", 0) { started.complete(Unit); awaitCancellation() } }
             started.await()
@@ -64,6 +60,50 @@ class MediaPrefetcherTest {
             }
             assertEquals(1, requests)
         } finally { scope.cancel() }
+    }
+
+    @Test fun pinnedFocusedPreviewSurvivesNeighborEvictionAndReset() {
+        val cache = ViewerPreviewCache<Int>(2) { 1 }
+        cache.retainViewerPreview("focused")
+        cache.put("focused", 7)
+        repeat(3) { cache.put("neighbor$it", it) }
+        assertEquals(7, cache.get("focused"))
+        cache.retainViewerPreview(null)
+        assertNull(cache.get("focused"))
+        cache.retainViewerPreview("neighbor2")
+        cache.reset()
+        assertNull(cache.get("neighbor2"))
+    }
+
+    @Test fun concurrentLocalPreviewReadsDecodeOnce() = runBlocking {
+        val reads = LocalPreviewReads<Int>(this)
+        val gate = CompletableDeferred<Int>()
+        var calls = 0
+        suspend fun read() = reads.load("preview") { calls++; gate.await() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { read() }
+        val second = async(start = CoroutineStart.UNDISPATCHED) { read() }
+        first.cancelAndJoin()
+        gate.complete(42)
+        assertEquals(42, second.await())
+        assertEquals(1, calls)
+    }
+
+    @Test fun lastLocalReaderCancelsDecodeAndNextOpenCanReadAgain() = runBlocking {
+        val reads = LocalPreviewReads<Int>(this)
+        val started = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val reader = launch {
+            reads.load("preview") {
+                started.complete(Unit)
+                try { awaitCancellation() } finally { stopped.complete(Unit) }
+            }
+        }
+        withTimeout(1000) {
+            started.await()
+            reader.cancelAndJoin()
+            stopped.await()
+            assertEquals(42, reads.load("preview") { 42 })
+        }
     }
 
     @Test fun previewAllowanceAndConcurrentWorkAreBounded() {

@@ -328,17 +328,13 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
     assetVersion: currentMedia?.assetVersion,
     mediaId: currentMedia?.id ?? 0,
     variants: {
-      thumbnail: currentMedia ? mediaApi.getThumbnailURL(currentMedia.id, 'normal') : null,
+      thumbnail: isVideo ? mediaApi.getThumbnailURL(currentMedia.id, 'normal') : null,
       preview: currentMedia && !isVideo ? mediaApi.getPreviewURL(currentMedia.id) : null,
     },
     priority: 1,
     rootMargin: '0px',
   })
-  const aspect =
-    currentMedia?.width && currentMedia.height && currentMedia.width > 0 && currentMedia.height > 0
-      ? currentMedia.width / currentMedia.height
-      : undefined
-  const previewUrl = image.previewUrl ?? (aspect ? image.thumbnailUrl : undefined)
+  const previewUrl = image.previewUrl ?? undefined
 
   const handleVideoError = () => {
     videoResumeTimeRef.current = videoRef.current?.currentTime ?? 0
@@ -356,9 +352,7 @@ function useDisplayedMedia(currentMedia: Media | undefined, videoRef: RefObject<
     isLoading: isVideo
       ? stream.isStreamLoading
       : !previewUrl && !image.previewFailed && image.state !== 'error',
-    aspect,
     previewSettled: Boolean(image.previewUrl || image.previewFailed),
-    showingThumbnail: !image.previewUrl,
     poster: image.thumbnailUrl ?? undefined,
     videoRef,
     handleVideoError,
@@ -385,11 +379,7 @@ function LightboxStage({
   }, [displayed.previewSettled, startNeighbors])
   const zoom = useImageZoom(media.id)
   const [decoded, setDecoded] = useState<{ url: string; aspect: number }>()
-  const aspect = displayed.showingThumbnail
-    ? displayed.aspect
-    : decoded && decoded.url === displayed.displayedUrl
-      ? decoded.aspect
-      : undefined
+  const aspect = decoded && decoded.url === displayed.displayedUrl ? decoded.aspect : undefined
   if (displayed.isLoading) {
     return (
       <Loader2
@@ -440,16 +430,11 @@ function LightboxStage({
           aspectRatio: aspect,
           width: aspect ? `min(100cqw, ${100 * aspect}cqh)` : '100%',
           height: aspect ? 'auto' : '100%',
-          objectFit: displayed.showingThumbnail ? 'cover' : 'contain',
+          objectFit: 'contain',
         }}
         onLoad={({ currentTarget }) => {
           const { naturalWidth, naturalHeight } = currentTarget
-          if (
-            !displayed.showingThumbnail &&
-            displayed.displayedUrl &&
-            naturalWidth > 0 &&
-            naturalHeight > 0
-          ) {
+          if (displayed.displayedUrl && naturalWidth > 0 && naturalHeight > 0) {
             setDecoded({ url: displayed.displayedUrl, aspect: naturalWidth / naturalHeight })
           }
         }}

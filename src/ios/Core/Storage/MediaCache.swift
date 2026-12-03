@@ -1,27 +1,69 @@
 import Foundation
 import UIKit
 
-// NSCache synchronizes its reads and writes. Each login owns one instance.
-private final class DecodedImages: @unchecked Sendable {
-    private let images = NSCache<NSString, UIImage>()
+final class DecodedImages: @unchecked Sendable {
+    private let images: NSCache<NSString, UIImage>
     private let budget: Int
-    init(budget: Int) {
+    private let lock = NSLock()
+    private var pinnedKey: String?
+    private var pinned: UIImage?
+
+    init(budget: Int, images: NSCache<NSString, UIImage> = NSCache()) {
         self.budget = budget
+        self.images = images
         images.totalCostLimit = budget
     }
-    func get(_ key: String) -> UIImage? { images.object(forKey: key as NSString) }
-    func decode(_ data: Data, key: String, fitting size: CGSize? = nil) -> UIImage? {
-        guard let original = UIImage(data: data) else { return nil }
-        let image = size.flatMap { original.preparingThumbnail(of: $0) } ?? original.preparingForDisplay() ?? original
-        if let bitmap = image.cgImage {
-            let cost = bitmap.bytesPerRow * bitmap.height
-            if cost <= budget { images.setObject(image, forKey: key as NSString, cost: cost) }
+
+    func pin(key: String?) {
+        lock.withLock {
+            guard key != pinnedKey else { return }
+            pinnedKey = key
+            pinned = key.flatMap { images.object(forKey: $0 as NSString) }
+        }
+    }
+
+    func get(_ key: String) -> UIImage? {
+        lock.withLock { key == pinnedKey ? pinned : images.object(forKey: key as NSString) }
+    }
+
+    private func store(_ image: UIImage?, key: String) -> UIImage? {
+        guard let image, let bitmap = image.cgImage else { return image }
+        let cost = bitmap.bytesPerRow * bitmap.height
+        if cost <= budget {
+            lock.withLock {
+                images.setObject(image, forKey: key as NSString, cost: cost)
+                if key == pinnedKey { pinned = image }
+            }
         }
         return image
     }
-    func clear() { images.removeAllObjects() }
-}
 
+    func decode(_ data: Data, key: String, fitting size: CGSize?) -> UIImage? {
+        guard let original = UIImage(data: data) else { return nil }
+        return store(size.flatMap { original.preparingThumbnail(of: $0) } ?? original.preparingForDisplay() ?? original, key: key)
+    }
+
+    func decodePreview(_ data: Data, key: String) -> UIImage? {
+        guard let original = UIImage(data: data) else { return nil }
+        let size = original.size
+        let edge = max(size.width, size.height) * original.scale
+        if edge > MediaCache.viewerPreviewMaxEdge {
+            let ratio = MediaCache.viewerPreviewMaxEdge / max(size.width, size.height)
+            let fitted = CGSize(width: max(1, (size.width * ratio).rounded()),
+                                height: max(1, (size.height * ratio).rounded()))
+            return store(original.preparingThumbnail(of: fitted), key: key)
+        }
+        return store(original.preparingForDisplay() ?? original, key: key)
+    }
+
+    func clear() {
+        lock.withLock {
+            pinnedKey = nil
+            pinned = nil
+            images.removeAllObjects()
+        }
+    }
+}
 
 actor MediaCache {
     private struct StoredRep: Codable {
@@ -109,7 +151,9 @@ actor MediaCache {
     private var index: [String: CacheEntry] = [:]
     private let recency = NSMutableOrderedSet()
     private let memo = NSCache<NSString, NSData>()
-    private let decoded = DecodedImages(budget: 32 * 1024 * 1024)
+    static let previewMemoryBytes = 160 * 1024 * 1024
+    static let viewerPreviewMaxEdge: CGFloat = 4096
+    private let decoded = DecodedImages(budget: MediaCache.previewMemoryBytes)
     private let tinies = DecodedImages(budget: 8 * 1024 * 1024)
 
     nonisolated func tinyInMemory(_ ref: MediaAssetRef) -> UIImage? {
@@ -144,21 +188,23 @@ actor MediaCache {
         decoded.get(ref.loadKey(.preview))
     }
 
+    nonisolated func retainViewerPreview(_ ref: MediaAssetRef?) {
+        decoded.pin(key: ref?.loadKey(.preview))
+    }
+
     private func localPreview(_ ref: MediaAssetRef) -> UIImage? {
         if let hit = previewInMemory(ref) {
             if let key = ref.unitKey(namespace: namespace), self[media:key] != nil { touch(key) }
             return hit
         }
         guard let bytes = cached(ref, rep: .preview) else { return nil }
-        return decoded.decode(bytes, key: ref.loadKey(.preview))
+        return decoded.decodePreview(bytes, key: ref.loadKey(.preview))
     }
 
-    func viewerPreview(_ ref: MediaAssetRef, api: APIClient,
-                       onMiss: @MainActor @Sendable () -> Void) async throws -> (image: UIImage, cached: Bool) {
-        if let local = localPreview(ref) { return (local, true) }
+    func viewerPreview(_ ref: MediaAssetRef, api: APIClient) async throws -> UIImage {
+        if let local = localPreview(ref) { return local }
         try Task.checkCancellation()
-        await onMiss()
-        return (try await previewImage(ref, api: api, priority: 0), false)
+        return try await previewImage(ref, api: api, priority: 0)
     }
 
     func previewImage(_ ref: MediaAssetRef, api: APIClient, priority: Int) async throws -> UIImage {
@@ -166,7 +212,7 @@ actor MediaCache {
         let bytes = try await data(ref: ref, rep: .preview, api: api, priority: priority)
         guard generation == epoch else { throw CancellationError() }
         if let image = previewInMemory(ref) { return image }
-        guard let image = decoded.decode(bytes, key: ref.loadKey(.preview)) else {
+        guard let image = decoded.decodePreview(bytes, key: ref.loadKey(.preview)) else {
             throw ClientError.message("This image could not be decoded.")
         }
         return image

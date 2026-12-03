@@ -1,9 +1,6 @@
 package io.github.yzard.momento.core.ui
 
-import android.animation.ValueAnimator
 import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -18,8 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -141,11 +138,8 @@ fun ScheduledThumbnail(
 internal class ViewerPreviewState<T>(memory: T?) {
     var image by mutableStateOf(memory)
         private set
-    var showThumbnail by mutableStateOf(false)
-        private set
-
-    suspend fun resolve(load: suspend (() -> Unit) -> T?) {
-        if (image == null) image = load { showThumbnail = true }
+    suspend fun resolve(load: suspend () -> T?) {
+        if (image == null) image = load()
     }
 }
 
@@ -179,7 +173,7 @@ fun ProgressiveMomentoImage(
     }
     val viewerPhoto = viewer && media.mediaType == "image"
     var tilePreview by remember(repository, namespace, previewRef) { mutableStateOf<Bitmap?>(null) }
-    val viewerState = remember(repository, namespace, previewRef, viewerPhoto, focused) {
+    val viewerState = remember(repository, namespace, previewRef, viewerPhoto) {
         ViewerPreviewState(if (viewerPhoto) MediaPrefetcher.previewInMemory(previewRef, namespace) else null)
     }
     val preview = if (viewerPhoto) viewerState.image else tilePreview
@@ -195,18 +189,16 @@ fun ProgressiveMomentoImage(
         }
         previewFailed = false
         try {
-            viewerState.resolve { onMiss ->
-                MediaPrefetcher.viewerPreview(context, repository, previewRef, focused, onMiss)
+            viewerState.resolve {
+                MediaPrefetcher.viewerPreview(context, repository, previewRef, focused)
             }
         } catch (error: CancellationException) { throw error } catch (_: Exception) {
             previewFailed = true
         }
     }
-    val allowThumbnail = !viewerPhoto || viewerState.showThumbnail || previewFailed
-    LaunchedEffect(repository, namespace, previewRef, tiny, generation, pixels, visible, focused, allowThumbnail) {
-        if (!visible || pixels == 0 || thumbnail != null && (tiny || thumbnailPixels >= pixels)) return@LaunchedEffect
+    LaunchedEffect(repository, namespace, previewRef, tiny, generation, pixels, visible, focused, viewerPhoto) {
+        if (viewerPhoto || !visible || pixels == 0 || thumbnail != null && (tiny || thumbnailPixels >= pixels)) return@LaunchedEffect
         failed = false
-        if (!allowThumbnail) return@LaunchedEffect
         try {
             val priority = if (focused) 1 else if (viewer) 3 else 2
             thumbnail = MediaPrefetcher.load(context, repository, thumbnailRef, priority, pixels)
@@ -223,8 +215,8 @@ fun ProgressiveMomentoImage(
         pixels = maxOf(it.size.width, it.size.height)
         bounds = it.boundsInWindow()
     }) {
-        if (viewer && contentScale == ContentScale.Fit) {
-            ViewerImageLayers(media, thumbnail.takeIf { allowThumbnail }, preview, failed, previewFailed)
+        if (viewerPhoto && contentScale == ContentScale.Fit) {
+            ViewerPreviewImage(media, preview, previewFailed)
         } else {
             if (thumbnail == null && preview == null) MomentoImagePlaceholder(!failed)
             thumbnail?.let {
@@ -254,55 +246,41 @@ internal fun viewerFitSize(viewport: IntSize, aspect: Float): IntSize {
 }
 
 @Composable
-private fun ViewerImageLayers(
-    media: Media,
-    thumbnail: Bitmap?,
-    preview: Bitmap?,
-    thumbnailFailed: Boolean,
-    previewFailed: Boolean,
-) {
-    val aspect = viewerImageAspect(preview?.let { IntSize(it.width, it.height) }, media.width, media.height)
-    if (aspect == null || (thumbnail == null && preview == null)) {
-        MomentoImagePlaceholder(loading = !(previewFailed && (aspect == null || thumbnailFailed)))
-        return
-    }
-    // Keep only the thumbnail that was already visible when this preview arrived.
-    val previous = remember(preview) {
-        thumbnail.takeIf { viewerImageAspect(null, media.width, media.height) != null }
-    }
-    val placeholder = if (preview == null) thumbnail else previous
-    var painted by remember(preview) { mutableStateOf(false) }
-    val opacity = remember(preview) { Animatable(1f) }
-    val reduceMotion = !ValueAnimator.areAnimatorsEnabled()
-    LaunchedEffect(painted, reduceMotion) {
-        if (painted && previous != null && !reduceMotion) opacity.animateTo(0f, tween(150))
-    }
+internal fun ViewerLoadingIndicator(modifier: Modifier) {
+    CircularProgressIndicator(
+        modifier = modifier.testTag("viewerLoading").semantics { contentDescription = "Loading photo" },
+        color = MaterialTheme.colorScheme.onBackground,
+        trackColor = Color.Transparent,
+    )
+}
+
+@Composable
+private fun ViewerLoadFailure() {
+    Icon(
+        Icons.Outlined.ImageNotSupported, contentDescription = "Photo unavailable",
+        modifier = Modifier.size(48.dp).testTag("viewerError"), tint = Color.White.copy(alpha = 0.6f),
+    )
+}
+
+@Composable
+private fun ViewerPreviewImage(media: Media, preview: Bitmap?, failed: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (preview == null) {
+            if (failed) ViewerLoadFailure() else ViewerLoadingIndicator(Modifier.align(Alignment.Center))
+            return@Box
+        }
+        val aspect = requireNotNull(viewerImageAspect(IntSize(preview.width, preview.height), media.width, media.height))
         Box(Modifier.layout { measurable, constraints ->
             val size = viewerFitSize(IntSize(constraints.maxWidth, constraints.maxHeight), aspect)
             val layers = measurable.measure(Constraints.fixed(size.width, size.height))
             layout(size.width, size.height) { layers.place(0, 0) }
         }.clipToBounds()) {
-            if (preview != null) {
-                Image(
-                    bitmap = preview.asImageBitmap(),
-                    contentDescription = media.originalFilename,
-                    modifier = Modifier.fillMaxSize().drawWithContent {
-                        drawContent()
-                        if (!painted) painted = true
-                    },
-                    contentScale = ContentScale.Fit,
-                )
-            }
-            if (placeholder != null && opacity.value > 0f && !(reduceMotion && preview != null)) {
-                Image(
-                    bitmap = placeholder.asImageBitmap(),
-                    contentDescription = if (preview == null) media.originalFilename else null,
-                    modifier = Modifier.fillMaxSize().testTag("viewerPlaceholder"),
-                    contentScale = ContentScale.Crop,
-                    alpha = opacity.value,
-                )
-            }
+            Image(
+                bitmap = remember(preview) { preview.asImageBitmap() },
+                contentDescription = media.originalFilename,
+                modifier = Modifier.fillMaxSize().testTag("viewerImage"),
+                contentScale = ContentScale.Fit,
+            )
         }
     }
 }

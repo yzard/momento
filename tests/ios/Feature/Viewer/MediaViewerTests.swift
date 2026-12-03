@@ -1,8 +1,20 @@
+import UIKit
 import Foundation
 import Testing
 @testable import Momento
 
 struct MediaViewerTests {
+    @Test func testViewerContentStateNeverOffersThumbnail() {
+        let preview = UIImage()
+        guard case .loading = ViewerContent.state(image: nil, error: nil),
+              case .failed("Failed") = ViewerContent.state(image: nil, error: "Failed"),
+              case .image(let shown) = ViewerContent.state(image: preview, error: "Failed") else {
+            Issue.record("Expected loading, failure, and the available preview")
+            return
+        }
+        #expect(shown === preview)
+    }
+
     @Test func chromeUsesLocalDateAndOnlyWidensTheSelectedThumbnail() {
         let date = Date(timeIntervalSince1970: 0)
         let day = date.formatted(date: .abbreviated, time: .omitted)

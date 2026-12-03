@@ -1,33 +1,21 @@
 package io.github.yzard.momento.core.ui
 
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import android.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoTheme
-import io.github.yzard.momento.core.data.EncryptedTokenStore
-import io.github.yzard.momento.core.data.MomentoRepository
-import io.github.yzard.momento.core.data.SettingsStore
-import io.github.yzard.momento.core.data.ThemePreference
+import io.github.yzard.momento.core.data.*
 import io.github.yzard.momento.core.network.NetworkClient
-import android.graphics.Bitmap
-import android.graphics.Color
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onNodeWithTag
-import coil.ImageLoader
-import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
-import io.github.yzard.momento.core.model.Media
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okhttp3.MediaType.Companion.toMediaType
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import io.github.yzard.momento.feature.viewer.ViewerPreviewFixture
+import io.github.yzard.momento.feature.viewer.centerPixel
+import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
@@ -52,52 +40,80 @@ class MomentoAsyncImageInstrumentedTest {
         composeRule.onNodeWithContentDescription("Memory preview").fetchSemanticsNode()
     }
 
-    @Test fun focusedThumbnailStaysVisibleUntilPreviewCompletes() {
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
-        val permitPreview = CountDownLatch(1)
-        fun png(color: Int): ByteArray {
-            val bitmap = Bitmap.createBitmap(if (color == Color.BLUE) 8 else 2, 2, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(color)
-            return ByteArrayOutputStream().use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-                it.toByteArray()
-            }
-        }
-        val http = OkHttpClient.Builder().addInterceptor { chain ->
-            val preview = chain.request().url.encodedPath.endsWith("/preview")
-            if (preview) check(permitPreview.await(15, TimeUnit.SECONDS))
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .body(png(if (preview) Color.BLUE else Color.RED).toResponseBody("image/png".toMediaType())).build()
-        }.build()
-        val loader = ImageLoader.Builder(context).okHttpClient(http).diskCache(null).memoryCache(null).build()
-        val repository = object : AuthenticatedMediaRepository {
-            override fun cacheNamespace(): String? = null
-            override suspend fun thumbnailUrl(mediaId: Long, tiny: Boolean) = "https://images.invalid/api/v1/media/$mediaId/thumbnail"
-            override suspend fun trashThumbnailUrl(mediaId: Long) = error("Unexpected trash request")
-            override fun authenticatedImageLoader(context: android.content.Context) = loader
-        }
-        val media = Media(987654, "fixture.png", "fixture.png", "image", width = 8, height = 2, createdAt = "")
+    private val stage get() = composeRule.onNodeWithTag("progressive")
+
+    private fun show(fixture: ViewerPreviewFixture, focused: () -> Boolean) {
         composeRule.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(LocalMediaOrigin provides "https://images.invalid") {
-                ProgressiveMomentoImage(media, repository, false, false, true, true,
-                androidx.compose.ui.layout.ContentScale.Fit, Modifier.size(80.dp).testTag("progressive"))
+            fixture.Content {
+                ProgressiveMomentoImage(fixture.media, fixture.repository, false, false, true, focused(),
+                    ContentScale.Fit, Modifier.size(240.dp, 320.dp)
+                        .background(androidx.compose.ui.graphics.Color.Black).testTag("progressive"))
             }
         }
-        fun center() = composeRule.onNodeWithTag("progressive").captureToImage().let {
-            it.toPixelMap()[it.width / 2, it.height / 2]
+    }
+
+    @Test fun cacheMissShowsLoaderThenPreviewAndNeverThumbnail() {
+        ViewerPreviewFixture().use { fixture ->
+            show(fixture) { true }
+            composeRule.waitUntil(10000) { fixture.previewRequests.get() == 1 }
+            val pending = stage.centerPixel("miss_pending")
+            composeRule.onNodeWithTag("viewerLoading").assertExists()
+            assertEquals(Color.BLACK, pending)
+            assertEquals(0, fixture.thumbnailRequests.get())
+            fixture.permitPreview.countDown()
+            composeRule.waitUntil(10000) { stage.centerPixel() == Color.BLUE }
+            assertEquals(Color.BLUE, stage.centerPixel("miss_preview"))
+            composeRule.onNodeWithTag("viewerLoading").assertDoesNotExist()
+            composeRule.onNodeWithTag("viewerError").assertDoesNotExist()
+            assertEquals(0, fixture.thumbnailRequests.get())
         }
-        try {
-            composeRule.waitUntil(10000) { center().let { it.red > 0.95f && it.blue < 0.05f } }
-            fun outsideIsClear() = composeRule.onNodeWithTag("progressive").captureToImage().let { image ->
-                val pixel = image.toPixelMap()[image.width / 2, image.height / 8]
-                pixel.red < 0.95f || pixel.green > 0.05f
+    }
+
+    @Test fun cacheHitPaintsPreviewOnFirstFrame() {
+        ViewerPreviewFixture().use { fixture ->
+            fixture.seed()
+            fixture.warmNeighbors()
+            composeRule.mainClock.autoAdvance = false
+            show(fixture) { true }
+            val colors = List(6) { frame ->
+                composeRule.mainClock.advanceTimeByFrame()
+                stage.centerPixel("cached_open_frame$frame")
             }
-            org.junit.Assert.assertTrue(outsideIsClear())
-            permitPreview.countDown()
-            composeRule.waitUntil(10000) { center().let { it.blue > 0.95f && it.red < 0.05f } }
-            org.junit.Assert.assertTrue(outsideIsClear())
-            composeRule.onNodeWithTag("viewerPlaceholder", useUnmergedTree = true).assertDoesNotExist()
-        } finally { permitPreview.countDown(); loader.shutdown() }
+            assertEquals(List(6) { Color.BLUE }, colors)
+            composeRule.onNodeWithTag("viewerLoading").assertDoesNotExist()
+            assertEquals(0, fixture.thumbnailRequests.get())
+            assertEquals(1, fixture.previewRequests.get())
+        }
+    }
+
+    @Test fun focusChangeKeepsDecodedPreview() {
+        ViewerPreviewFixture().use { fixture ->
+            fixture.seed()
+            val focused = mutableStateOf(false)
+            show(fixture) { focused.value }
+            composeRule.waitUntil(10000) { stage.centerPixel() == Color.BLUE }
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle { focused.value = true }
+            repeat(3) {
+                composeRule.mainClock.advanceTimeByFrame()
+                assertEquals(Color.BLUE, stage.centerPixel())
+                composeRule.onNodeWithTag("viewerLoading").assertDoesNotExist()
+            }
+            assertEquals(1, fixture.previewRequests.get())
+        }
+    }
+
+    @Test fun previewFailureShowsErrorNotThumbnail() {
+        ViewerPreviewFixture(500).use { fixture ->
+            fixture.permitPreview.countDown()
+            show(fixture) { true }
+            composeRule.waitUntil(10000) {
+                composeRule.onAllNodesWithTag("viewerError").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("viewerLoading").assertDoesNotExist()
+            assertNotEquals(Color.RED, stage.centerPixel())
+            assertEquals(0, fixture.thumbnailRequests.get())
+        }
     }
 
     private fun testRepository(): MomentoRepository {

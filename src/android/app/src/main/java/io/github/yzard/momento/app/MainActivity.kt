@@ -1,5 +1,6 @@
 package io.github.yzard.momento.app
 
+import io.github.yzard.momento.core.media.loading.MediaPrefetcher
 import io.github.yzard.momento.core.media.loading.MediaLoadSession
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,7 +19,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        MediaLoadSession.end()
+        if (!isChangingConfigurations || MediaPrefetcher.focusedPreviewKey == null) MediaLoadSession.end()
         super.onStop()
     }
 
