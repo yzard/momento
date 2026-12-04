@@ -4,8 +4,44 @@ import io.github.yzard.momento.core.ui.ViewerPreviewState
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
+import kotlinx.coroutines.test.*
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MediaPrefetcherTest {
+    @get:org.junit.Rule val mainDispatcher = MainDispatcherRule()
+
+    @Test fun pendingPreviewRetriesBeyondSixAttemptsUntilImage() = runTest {
+        var requests = 0
+        val queue = MediaLoadQueue<String>(backgroundScope) { _, _, _ -> }
+        val image = async { queue.load("preview", 0) {
+            if (++requests <= 10) throw PendingPreview(1)
+            "image"
+        } }
+        advanceTimeBy(10000)
+        runCurrent()
+        assertEquals("image", image.await())
+        assertEquals(11, requests)
+    }
+
+    @Test fun pendingPreviewAtTilePriorityFailsImmediately() = runTest {
+        val queue = MediaLoadQueue<Int>(backgroundScope) { _, _, _ -> }
+        var requests = 0
+        val error = runCatching { queue.load("tile", 5) { requests++; throw PendingPreview(2) } }.exceptionOrNull()
+        assertTrue(error is PendingPreview)
+        assertEquals(1, requests)
+    }
+
+    @Test fun cancelExceptStopsPendingPreviewPolling() = runTest {
+        val queue = MediaLoadQueue<Int>(backgroundScope) { _, _, _ -> }
+        var requests = 0
+        val image = async { queue.load("neighbor", 4) { requests++; throw PendingPreview(1) } }
+        advanceTimeBy(1500)
+        queue.cancelExcept(emptySet())
+        advanceTimeBy(20000)
+        assertTrue(image.isCancelled)
+        assertEquals(2, requests)
+    }
+
     @Test fun localUnitBypassesPendingWorkAndLeavesLoadSessionClosed() = runBlocking {
         val scope = CoroutineScope(coroutineContext + SupervisorJob())
         var queued = 0

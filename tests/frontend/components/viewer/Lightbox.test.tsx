@@ -81,6 +81,12 @@ describe('Lightbox', () => {
 
   it('shows the loader on a preview miss, then the contained preview, without requesting the thumbnail', async () => {
     mocks.getBatch.mockResolvedValue([{ ...photo(6701), width: 800, height: 200 }])
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'preview_not_ready' }), {
+        status: 409,
+        headers: { 'Retry-After': '1' },
+      })
+    )
     let finish!: () => void
     HTMLImageElement.prototype.decode = vi.fn(
       () =>
@@ -89,7 +95,10 @@ describe('Lightbox', () => {
         })
     )
     render(viewer([6701], 0))
-    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(screen.getByLabelText('Loading media')).toBeTruthy()
+    expect(screen.queryByText('Photo unavailable')).toBeNull()
+    await waitFor(() => expect(finish).toBeTypeOf('function'), { timeout: 4000 })
     expect(screen.getByLabelText('Loading media')).toBeTruthy()
     expect(screen.queryByRole('img', { name: '6701.jpg' })).toBeNull()
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain(

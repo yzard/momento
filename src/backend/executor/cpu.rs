@@ -139,6 +139,11 @@ pub(crate) enum CpuOperation {
         feature_name: &'static str,
         cron_expression: String,
     },
+    ReadPreviewBackfillLimit {
+        current: std::sync::Arc<crate::config::Config>,
+        identity: ConfigFileIdentity,
+        contents: String,
+    },
     PrepareConfigEdit {
         edit: crate::config::ConfigEdit,
         identity: ConfigFileIdentity,
@@ -199,6 +204,7 @@ impl CpuOperation {
             Self::HashPassword { .. } => "hash_password",
             Self::VerifyPassword { .. } => "verify_password",
             Self::PrepareLlmCronUpdate { .. } => "prepare_llm_cron_update",
+            Self::ReadPreviewBackfillLimit { .. } => "read_preview_backfill_limit",
             Self::PrepareConfigEdit { .. } => "prepare_config_edit",
             Self::InitializeReverseGeocoder => "initialize_reverse_geocoder",
             Self::ComputeCronCatchUpPage { .. } => "compute_cron_catch_up_page",
@@ -326,15 +332,19 @@ impl CpuOperation {
                 maximum_temporary_bytes: 2 * crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
                     as usize,
             },
-            Self::PrepareConfigEdit { .. } => OperationSpec {
-                domain: ExecutorDomain::Cpu,
-                maximum_input_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES as usize
-                    + crate::runtime::config_bootstrap::MAX_CONFIG_PATH_BYTES,
-                maximum_output_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES as usize
-                    + 256 * 1024,
-                maximum_temporary_bytes: 2 * crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
-                    as usize,
-            },
+            Self::ReadPreviewBackfillLimit { .. } | Self::PrepareConfigEdit { .. } => {
+                OperationSpec {
+                    domain: ExecutorDomain::Cpu,
+                    maximum_input_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
+                        as usize
+                        + crate::runtime::config_bootstrap::MAX_CONFIG_PATH_BYTES,
+                    maximum_output_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
+                        as usize
+                        + 256 * 1024,
+                    maximum_temporary_bytes: 2 * crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
+                        as usize,
+                }
+            }
             Self::InitializeReverseGeocoder => OperationSpec {
                 domain: ExecutorDomain::Cpu,
                 maximum_input_bytes: 0,
@@ -409,6 +419,7 @@ pub(crate) enum CpuOutput {
         contents: String,
         config: Box<crate::config::Config>,
     },
+    PreviewBackfillLimit(usize, bool),
     ConfigEdited {
         contents: String,
         config: Box<crate::config::Config>,
@@ -444,6 +455,7 @@ impl CpuOutput {
             Self::PasswordHash(_) => "password_hash",
             Self::PasswordVerified(_) => "password_verified",
             Self::LlmCronUpdate { .. } => "llm_cron_update",
+            Self::PreviewBackfillLimit(..) => "preview_backfill_limit",
             Self::ConfigEdited { .. } => "admin_password_reset_update",
             Self::ReverseGeocoderInitialized(_) => "reverse_geocoder_initialized",
             Self::CronCatchUpPage(_) => "cron_catch_up_page",
@@ -973,6 +985,30 @@ impl CpuExecutorHandle {
         {
             CpuOutput::LlmCronUpdate { contents, config } => Ok((contents, *config)),
             output => Err(output.mismatch("prepare_llm_cron_update")),
+        }
+    }
+
+    pub(crate) async fn read_preview_backfill_limit_durable(
+        &self,
+        contents: String,
+        identity: ConfigFileIdentity,
+        current: std::sync::Arc<crate::config::Config>,
+    ) -> Result<(usize, bool), ExecutorError> {
+        match self
+            .submit(
+                CpuOperation::ReadPreviewBackfillLimit {
+                    current,
+                    identity,
+                    contents,
+                },
+                SubmissionMode::Durable,
+            )
+            .await?
+        {
+            CpuOutput::PreviewBackfillLimit(limit, only_limit_changed) => {
+                Ok((limit, only_limit_changed))
+            }
+            output => Err(output.mismatch("read_preview_backfill_limit")),
         }
     }
 
@@ -1634,6 +1670,25 @@ fn execute(operation: CpuOperation) -> Result<CpuOutput, ExecutorError> {
                 ExecutorErrorKind::InvalidInput,
                 "prepare_llm_cron_update",
                 error.to_string(),
+            )
+        }),
+        CpuOperation::ReadPreviewBackfillLimit {
+            current,
+            identity,
+            contents,
+        } => crate::config::read_preview_backfill_limit(
+            &identity.canonical_path,
+            &contents,
+            &current,
+        )
+        .map(|(limit, only_limit_changed)| {
+            CpuOutput::PreviewBackfillLimit(limit, only_limit_changed)
+        })
+        .map_err(|_| {
+            ExecutorError::new(
+                ExecutorErrorKind::InvalidInput,
+                "read_preview_backfill_limit",
+                "Invalid preview backfill configuration",
             )
         }),
         CpuOperation::PrepareConfigEdit {

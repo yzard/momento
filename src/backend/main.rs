@@ -154,6 +154,17 @@ fn start_background_tasks(
         })
         .expect("failed to register scheduler-owned AI timers");
 
+    let backfill_config = config_manager.clone();
+    let backfill_scheduler = scheduler.clone();
+    let backfill_sqlite = sqlite.clone();
+    scheduler.spawn_control(async move {
+        momento_api::processor::metadata::preview_backfill::run(
+            backfill_config,
+            backfill_scheduler,
+            backfill_sqlite,
+        )
+        .await;
+    });
     let metadata_config = config_manager.clone();
     let metadata_executors = executors.clone();
     let metadata_scheduler = scheduler.clone();

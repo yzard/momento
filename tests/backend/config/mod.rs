@@ -1176,3 +1176,21 @@ fn generation_limits_validate_override_ids_and_the_startup_default() {
     .unwrap();
     assert_eq!(config.media_process.effective_generation_concurrency(7), 1);
 }
+
+#[test]
+fn preview_backfill_window_defaults_to_two_and_requires_at_most_half_the_workers() {
+    let directory = crate::temporary::tempdir().unwrap();
+    for (extra, expected) in [
+        ("", Some(2)),
+        ("[metadata]\npreview_backfill_concurrency=0", Some(0)),
+        ("[metadata]\npreview_backfill_concurrency=5", None),
+    ] {
+        let path = write_config(&directory, extra);
+        assert_eq!(
+            load_config(&path)
+                .ok()
+                .map(|c| c.metadata.preview_backfill_concurrency),
+            expected
+        );
+    }
+}

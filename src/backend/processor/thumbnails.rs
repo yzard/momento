@@ -357,6 +357,13 @@ async fn generate_image_variant(
             OsString::from(size),
         ]),
         ImageVariant::AspectRatioPreview => arguments.extend([
+            "-background".into(),
+            "white".into(),
+            "-alpha".into(),
+            "remove".into(),
+            "-alpha".into(),
+            "off".into(),
+            "+repage".into(),
             OsString::from("-resize"),
             OsString::from(format!("{size}>")),
         ]),
@@ -365,8 +372,11 @@ async fn generate_image_variant(
         OsString::from("-strip"),
         OsString::from("-quality"),
         OsString::from(spec.quality.to_string()),
-        OsString::from("jpg:/proc/self/fd/11"),
     ]);
+    if matches!(spec.variant, ImageVariant::AspectRatioPreview) {
+        arguments.extend(["-sampling-factor", "4:2:0", "-interlace", "none"].map(OsString::from));
+    }
+    arguments.push("jpg:/proc/self/fd/11".into());
     run_generated_tool_for_mode(
         executors,
         source,

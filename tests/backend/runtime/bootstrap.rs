@@ -152,7 +152,7 @@ fn runtime_builder_publishes_named_executor_and_network_workers() {
     let config_path = directory.path().join("config.toml");
     crate::test_utils::write_test_config(
         &config_path,
-        "[media_process]\nuser_generation_concurrency=1\n[thread_pool]\ncpu_workers=1\nnetwork_io_workers = 3\nstorage_io_workers = 2\nsqlite_workers=2\n",
+        "[metadata]\npreview_backfill_concurrency=0\n[media_process]\nuser_generation_concurrency=1\n[thread_pool]\ncpu_workers=1\nnetwork_io_workers = 3\nstorage_io_workers = 2\nsqlite_workers=2\n",
     );
     let loaded_config =
         momento_api::config::load_config_with_identity(&config_path).expect("load config identity");

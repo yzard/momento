@@ -15,8 +15,7 @@ device does the same thing. Wanted behavior:
    No blur-up, no crossfade, no thumbnail first.
 
 "Large image" here is the viewer image: the `/api/v1/{media|trash}/:id/preview` representation
-(`MediaRep.preview`). The backend serves an upright, full-resolution JPEG preview or the
-original (`docs/architecture/media-pipeline.md`), so a typical phone photo is 12 MP or more.
+(`MediaRep.preview`). The backend serves an upright, full-resolution JPEG preview (`docs/architecture/media-pipeline.md`), so a typical phone photo is 12 MP or more.
 
 This reverses **t44u / 1.0.20 thumbnail-first on a local miss** for the full-screen viewer only.
 Grid tiles, the filmstrip, map/face/place thumbnails, and the tile preview upgrade keep their

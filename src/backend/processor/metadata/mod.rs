@@ -69,6 +69,8 @@ pub struct ExtractedMediaMetadata {
 
 #[derive(Debug, thiserror::Error)]
 pub enum MetadataGenerationError {
+    #[error("Image metadata is missing its JPEG preview")]
+    MissingImagePreview,
     #[error("{0}")]
     Retryable(String),
     #[error("decoder_unsupported: {0}; automatic retry disabled; update the decoder before explicitly generating metadata again")]
@@ -124,6 +126,7 @@ pub async fn generate_media_metadata(
 }
 
 mod generation;
+pub mod preview_backfill;
 pub mod reverse_geocoding;
 mod video_preview;
 

@@ -22,6 +22,8 @@ use crate::processor::thumbnails::{
 };
 use crate::runtime::ExecutorHandles;
 
+pub(crate) const IMAGE_PREVIEW_JPEG_QUALITY: u8 = 90;
+
 pub async fn generate_media_metadata(
     executors: &ExecutorHandles,
     media_id: i64,
@@ -177,12 +179,7 @@ pub async fn generate_media_metadata(
         .join(format!("v{artifact_version}-{claim_token}"))
         .join("thumbnail.jpg");
     let video_preview = video_plan.as_ref().is_some_and(|plan| plan.required);
-    let preview_relative = if video_preview
-        || (media_type == "image"
-            && crate::constants::requires_jpeg_preview(
-                std::path::Path::new(&file_path),
-                media.mime_type.as_deref(),
-            )) {
+    let preview_relative = if video_preview || media_type == "image" {
         let preview_path = PathBuf::from("media")
             .join(media_id.to_string())
             .join(format!("v{artifact_version}-{claim_token}"))
@@ -387,7 +384,7 @@ async fn generate_metadata_artifact_batch(
                 executors,
                 original,
                 &preview,
-                90,
+                IMAGE_PREVIEW_JPEG_QUALITY,
                 output_limits[2],
                 &config.media_process,
                 cancellation,

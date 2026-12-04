@@ -500,7 +500,24 @@ pub(crate) async fn serve_preview(
     if deleted && media.preview_path.is_none() {
         return Err(AppError::NotFound("Trash preview is unavailable".into()));
     }
-    let (storage_root, path, content_type) = resolve_preview_path(&media)?;
+    let (storage_root, path, content_type) = match resolve_preview_path(&media) {
+        Err(AppError::PreviewNotReady) => {
+            let _wake = if media.metadata_job_status.as_deref() == Some("completed") {
+                state
+                    .executors
+                    .sqlite
+                    .queue_preview_conversion_request(media_id, user_id, state.scheduler.clone())
+                    .await?
+            } else {
+                None
+            };
+            if let Some(hint) = super::media_load::hint::LoadHint::parse(headers) {
+                hint.register(state, user_id, media_id);
+            }
+            return Err(AppError::PreviewNotReady);
+        }
+        result => result?,
+    };
     serve_media_artifact(
         state,
         BinaryMediaQuery {
@@ -710,6 +727,12 @@ fn resolve_preview_path(
 ) -> AppResult<(StorageRootId, NormalizedStoragePath, String)> {
     // Metadata's content probe owns this decision, never the filename/MIME.
     if media.preview_path.is_none() {
+        if media.media_type == "image" {
+            return Err(match media.metadata_job_status.as_deref() {
+                Some("queued" | "processing" | "completed") => AppError::PreviewNotReady,
+                _ => AppError::NotFound(crate::error::PREVIEW_UNAVAILABLE.into()),
+            });
+        }
         let relative_path = NormalizedStoragePath::parse(&media.file_path)
             .map_err(|_| AppError::NotFound("Media file path is invalid".to_string()))?;
         return Ok((

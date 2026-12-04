@@ -69,6 +69,22 @@ class MomentoAsyncImageInstrumentedTest {
         }
     }
 
+    @Test fun pendingPreviewShowsLoaderThenImage() {
+        ViewerPreviewFixture(pendingResponses = 3).use { fixture ->
+            show(fixture) { true }
+            composeRule.waitUntil(15000) { fixture.previewRequests.get() == 4 }
+            composeRule.onNodeWithTag("viewerLoading").assertExists()
+            composeRule.onNodeWithTag("viewerError").assertDoesNotExist()
+            stage.centerPixel("pending_409_loader")
+            assertEquals(0, fixture.thumbnailRequests.get())
+            fixture.permitPreview.countDown()
+            composeRule.waitUntil(10000) { stage.centerPixel() == Color.BLUE }
+            assertEquals(Color.BLUE, stage.centerPixel("pending_409_image"))
+            composeRule.onNodeWithTag("viewerLoading").assertDoesNotExist()
+            assertEquals(0, fixture.thumbnailRequests.get())
+        }
+    }
+
     @Test fun cacheHitPaintsPreviewOnFirstFrame() {
         ViewerPreviewFixture().use { fixture ->
             fixture.seed()

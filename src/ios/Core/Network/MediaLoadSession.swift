@@ -103,6 +103,11 @@ actor MediaLoadSession {
         return priority != 5 || !jobs.contains { $0.priority == 2 }
     }
     private func retryDelay(error: Error, at index: Int) -> Double? {
+        if case APIClient.AssetWait.previewPending(let seconds) = error,
+           [0, 4].contains(jobs[index].priority) {
+            guard let seconds, seconds.isFinite else { return 2 }
+            return min(10, max(1, seconds))
+        }
         if case APIClient.AssetWait.pending(let seconds) = error, jobs[index].pendingAttempts < 6 {
             let backoff = Double(min(30, 2 << jobs[index].pendingAttempts))
             jobs[index].pendingAttempts += 1

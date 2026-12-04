@@ -32,6 +32,11 @@ the seven `[llm].*_cron` fields this way; active cron loops subscribe to the man
 immediately without restarting Momento. Other configuration fields remain startup-only until their
 runtime owners explicitly subscribe to changes.
 
+The preview backfill reads `[metadata].preview_backfill_concurrency` from the current snapshot at each step.
+Its default is 2. The allowed range is zero through half the configured CPU workers, rounded down.
+Edit this value in the running configuration to change the limit. Zero pauses new backfill work.
+A paused driver checks for a new limit every ten seconds. An exhausted pass checks again after one hour.
+
 Momento has no `[admin]` configuration section. An empty database creates `admin` / `admin` with a
 required password change. Setting `[server].reset_admin_password = true` is a one-start recovery
 request: startup atomically writes it back to `false`, keeps the stored password unchanged, and

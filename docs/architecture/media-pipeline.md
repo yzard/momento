@@ -136,10 +136,11 @@ streams are transcoded. Pixel dimensions are not scaled or padded; odd dimension
 encoded as yuv420p and fail explicitly. Stream-copy preserves rotation metadata; transcoding
 uses FFmpeg's automatic orientation. Failures retain source context and do not publish partial output.
 The fragmented MP4 supports immediate playback and HTTP
-Range seeking. Image viewing and video playback both use `/preview`: the backend serves the
-published preview when `preview_path` exists, otherwise the original, without client-side
-format decisions. Invalid paths or missing published files return errors rather than silently
-falling back. Preview tickets are scoped to that media's `preview` resource, never `original`.
+Range seeking. Viewers request images and videos through `/preview`.
+Each image uses a quality-90 baseline JPEG with the original pixel dimensions.
+The encoder rotates the first frame upright, flattens transparency onto white, and strips embedded metadata.
+Only compatible videos use the original file for playback.
+Preview tickets are scoped to that media's `preview` resource, never `original`.
 Browser sessions and Android Bearer authentication also work on the same preview endpoint.
 Download Original requests `original` and always receives the immutable original bytes;
 AI frame extraction also still uses the original.
@@ -149,7 +150,7 @@ transcoding additionally reserves duration-based video/audio output headroom,
 bounded by the executor's 32 GiB child-output ceiling. Empty input or remux failure
 does not publish a partial preview. Existing completed metadata needs regeneration to gain it.
 
-Generate Metadata queues ordinary incomplete work. A compatible original uses no generated preview.
+Generate Metadata queues ordinary incomplete work. A compatible video uses its original for playback.
 If an authorized request finds a published video preview or thumbnail missing, the API can queue
 one repair for that generation. The original must exist. The metadata worker regenerates both
 thumbnail sizes, the required playback preview, and any missing prepared video frame.
@@ -220,6 +221,16 @@ Expiration skips active chunk writes. Completion or abandonment wakes session ma
 Failed chunks and status polling do not renew the deadline. Restart recovery releases interrupted writes before checking expiration.
 
 ## Requests for missing artifacts
+
+While an image awaits conversion, the API returns HTTP 409 with code `preview_not_ready`,
+`Retry-After: 2`, and `Cache-Control: no-store`.
+A viewer polls for its focused photo and retained neighbors. A tile keeps its thumbnail.
+A completed image without a preview can rejoin the queue when fewer than eight metadata jobs are active.
+A failed or cancelled image without a preview returns HTTP 404. Download Original still serves the source file.
+
+The background pass starts 60 seconds after recovery. It queues eligible completed images in ID order,
+once per second, up to the configured number of active jobs. It waits during metadata cleanup.
+After a restart, the scan begins at zero and skips images with published previews.
 
 When a published image or video artifact is missing, the writer can requeue its completed metadata job.
 The original must exist. The recorded path, active access, and clean-operation guards must still match.

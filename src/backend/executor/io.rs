@@ -54,6 +54,9 @@ pub(crate) enum FileOperation {
     Probe {
         sequence: u64,
     },
+    ReadChangedConfig {
+        expected: ConfigFileIdentity,
+    },
     ReadConfig {
         expected: ConfigFileIdentity,
     },
@@ -154,6 +157,7 @@ impl FileOperation {
     fn is_read_only(&self) -> bool {
         match self {
             Self::Probe { .. }
+            | Self::ReadChangedConfig { .. }
             | Self::ReadConfig { .. }
             | Self::OpenStorageReadSession { .. }
             | Self::OpenStorageDirectorySession { .. }
@@ -181,6 +185,7 @@ impl FileOperation {
     fn name(&self) -> &'static str {
         match self {
             Self::Probe { .. } => "file_probe",
+            Self::ReadChangedConfig { .. } => "read_changed_config",
             Self::ReadConfig { .. } => "read_config",
             Self::ReplaceConfig { .. } => "replace_config",
             Self::PublishJournalEntry { .. } => "publish_journal_entry",
@@ -213,11 +218,13 @@ impl FileOperation {
                 maximum_output_bytes: MAX_PROBE_OUTPUT_BYTES,
                 maximum_temporary_bytes: 0,
             },
-            Self::ReadConfig { .. } => OperationSpec {
+            Self::ReadConfig { .. } | Self::ReadChangedConfig { .. } => OperationSpec {
                 domain: ExecutorDomain::FileIo,
                 maximum_input_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_PATH_BYTES
                     + size_of::<ConfigFileIdentity>(),
-                maximum_output_bytes: 0,
+                maximum_output_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES as usize
+                    + crate::runtime::config_bootstrap::MAX_CONFIG_PATH_BYTES
+                    + size_of::<ConfigFileIdentity>(),
                 maximum_temporary_bytes: crate::runtime::config_bootstrap::MAX_CONFIG_BYTES
                     as usize,
             },
@@ -306,6 +313,7 @@ pub(crate) enum FileOutput {
         thread_name: String,
     },
     ConfigRead(String),
+    ChangedConfig(Option<(String, ConfigFileIdentity)>),
     ConfigReplaced(ConfigFileIdentity),
     JournalEntryPublished(PublishJournalOutcome),
     JournalEntryRenamed(RenameJournalOutcome),
@@ -754,7 +762,8 @@ impl FileIoExecutorHandle {
                 sequence,
                 thread_name,
             } => Ok((sequence, thread_name)),
-            FileOutput::ConfigRead(_)
+            FileOutput::ChangedConfig(_)
+            | FileOutput::ConfigRead(_)
             | FileOutput::ConfigReplaced(_)
             | FileOutput::JournalEntryPublished(_)
             | FileOutput::JournalEntryRenamed(_)
@@ -777,6 +786,22 @@ impl FileIoExecutorHandle {
                 "file_probe",
                 "file executor returned mismatched config operation output",
             )),
+        }
+    }
+
+    pub(crate) async fn read_changed_config_durable(
+        &self,
+        expected: ConfigFileIdentity,
+    ) -> Result<Option<(String, ConfigFileIdentity)>, ExecutorError> {
+        match self
+            .submit(
+                FileOperation::ReadChangedConfig { expected },
+                "read_changed_config",
+            )
+            .await?
+        {
+            FileOutput::ChangedConfig(file) => Ok(file),
+            _ => Err(output_mismatch("read_changed_config")),
         }
     }
 
@@ -1848,6 +1873,13 @@ fn execute(
                 .unwrap_or("unnamed")
                 .to_string(),
         }),
+        FileOperation::ReadChangedConfig { expected } => {
+            crate::runtime::config_bootstrap::read_changed_config(&expected)
+                .map(|file| {
+                    FileOutput::ChangedConfig(file.map(|file| (file.contents, file.identity)))
+                })
+                .map_err(|error| file_error("read_changed_config", error))
+        }
         FileOperation::ReadConfig { expected } => {
             let observed =
                 crate::runtime::config_bootstrap::read_existing_config(&expected.canonical_path)

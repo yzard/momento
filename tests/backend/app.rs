@@ -117,6 +117,7 @@ async fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {
     config.server.data_dir = data_directory.clone();
     config.server.static_dir = static_directory.clone();
     config.webdav.mount_path = "/webdav".to_string();
+    config.metadata.preview_backfill_concurrency = 0;
     config.media_process.user_generation_concurrency = 1;
     config.thread_pool = ThreadPoolConfig {
         cpu_workers: 1,

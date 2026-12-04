@@ -2,6 +2,7 @@ import { useAssetFixture } from '../../lib/mediaLoading/browserFixture'
 useAssetFixture()
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mediaApi } from '../../../../src/frontend/api/media'
 import MediaTile, { type MediaTileItem } from '../../../../src/frontend/components/ui/MediaTile'
 
 const rawPhoto: MediaTileItem = {
@@ -51,6 +52,36 @@ describe('MediaTile', () => {
     )
     const durationBadge = screen.getByText('1:15')
     expect(durationBadge.className).toContain('scrim-media')
+  })
+
+  it('only requests a hover preview for video', async () => {
+    const stream = vi.spyOn(mediaApi, 'getFileStreamURL').mockResolvedValue('/video-preview')
+    const tile = (media: MediaTileItem) => (
+      <MediaTile
+        media={media}
+        thumbnailUrl={null}
+        selected={null}
+        onActivate={vi.fn()}
+        onToggleSelect={null}
+        hoverPreview
+      />
+    )
+    const view = render(
+      tile({ ...rawPhoto, originalFilename: 'animation.gif', mimeType: 'image/gif' })
+    )
+    try {
+      fireEvent.mouseEnter(screen.getByRole('button'))
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(fetch).not.toHaveBeenCalled()
+      expect(stream).not.toHaveBeenCalled()
+      fireEvent.mouseLeave(screen.getByRole('button'))
+      view.rerender(tile(video))
+      fireEvent.mouseEnter(screen.getByRole('button'))
+      await vi.waitFor(() => expect(stream).toHaveBeenCalledWith(video.id, 'preview'))
+      expect(view.container.querySelector('video')?.getAttribute('src')).toBe('/video-preview')
+    } finally {
+      stream.mockRestore()
+    }
   })
 
   it('toggles selection instead of activating when in selection mode', () => {

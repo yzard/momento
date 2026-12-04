@@ -39,6 +39,7 @@ internal fun canDispatch(priority: Int, active: List<Int>, visibleThumbnailsPend
         (priority != 5 || !visibleThumbnailsPending)
 }
 
+internal class PendingPreview(val retryAfter: Long?) : IOException("Preview is pending")
 internal class PendingThumbnail(val retryAfter: Long?) : IOException("Thumbnail is pending")
 
 internal class MediaLoadQueue<T>(
@@ -74,6 +75,9 @@ internal class MediaLoadQueue<T>(
     }
 
     private fun retryDelay(work: Work<T>, error: Throwable): Long? {
+        if (error is PendingPreview && (work.priority == 0 || work.priority == 4)) {
+            return (error.retryAfter ?: 2L).coerceIn(1L, 10L)
+        }
         if (error is PendingThumbnail && work.pendingAttempts < 6) {
             val backoff = minOf(30L, 2L shl work.pendingAttempts++)
             return error.retryAfter ?: backoff

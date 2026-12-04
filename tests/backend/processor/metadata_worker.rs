@@ -204,3 +204,22 @@ async fn demand_claim_waiting_on_magick_releases_its_slot_and_rolls_back_artifac
     drop(reservation);
     f.runtime.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn missing_image_preview_is_permanent_even_when_ai_is_disabled() {
+    let f = crate::media_demand_fixture::Fixture::new();
+    let db = f.pool.get().unwrap();
+    db.execute("INSERT INTO media(id,filename,original_filename,file_path,media_type) VALUES(1,'x','x','x','image')",[]).unwrap();
+    let mut config = (*f.manager.current()).clone();
+    config.llm.enabled = false;
+    let error = super::verify_ai_inputs(&f.handles, 1, &config)
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        crate::processor::metadata::MetadataGenerationError::MissingImagePreview
+    ));
+    assert!(!error.retryable());
+    drop(db);
+    f.runtime.shutdown().await.unwrap();
+}

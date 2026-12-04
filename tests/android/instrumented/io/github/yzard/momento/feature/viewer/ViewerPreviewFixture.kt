@@ -32,7 +32,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
 
-internal class ViewerPreviewFixture(private val previewStatus: Int = 200) : Closeable {
+internal class ViewerPreviewFixture(private val previewStatus: Int = 200, private val pendingResponses: Int = 0) : Closeable {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val server = MockWebServer()
@@ -57,7 +57,10 @@ internal class ViewerPreviewFixture(private val previewStatus: Int = 200) : Clos
                 val path = requireNotNull(request.path)
                 val bytes = when {
                     path.endsWith("/preview") -> {
-                        if (path == "/api/v1/media/${media.id}/preview") previewRequests.incrementAndGet()
+                        if (path == "/api/v1/media/${media.id}/preview" && previewRequests.incrementAndGet() <= pendingResponses) {
+                            return MockResponse().setResponseCode(409).setHeader("Retry-After","1")
+                                .setBody("""{"code":"preview_not_ready"}""")
+                        }
                         if (!permitPreview.await(30, TimeUnit.SECONDS)) return MockResponse().setResponseCode(408)
                         if (previewStatus != 200) return MockResponse().setResponseCode(previewStatus)
                         preview

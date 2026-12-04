@@ -190,14 +190,17 @@ export class LoadScheduler {
       signal: j.controller.signal,
     })
     let delay: number | null = null
-    if (
-      response.status === 409 &&
-      j.attempts < 6 &&
-      (await response.json()).code === 'thumbnail_not_ready'
-    ) {
+    if (response.status === 409) {
+      const { code } = await response.json()
       const retry = response.headers.get('Retry-After')
-      delay = retry && /^\d+$/.test(retry) ? Number(retry) : Math.min(30, 2 ** (j.attempts + 1))
-      j.attempts++
+      const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : null
+      if (code === 'thumbnail_not_ready' && j.attempts < 6) {
+        delay = seconds ?? Math.min(30, 2 ** (j.attempts + 1))
+        j.attempts++
+      } else if (code === 'preview_not_ready') {
+        if (j.priority === 5) throw Error('Preview is pending')
+        if (j.priority === 0 || j.priority === 4) delay = Math.max(1, Math.min(10, seconds ?? 2))
+      }
     } else if (response.status === 404 && !j.missing) {
       delay = 5
       j.missing = true
