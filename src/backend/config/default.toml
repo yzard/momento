@@ -72,6 +72,8 @@ max_batch_bytes = {{BACKUP_MAX_BATCH_BYTES}}
 session_expiry_hours = {{BACKUP_SESSION_EXPIRY_HOURS}}
 
 [metadata]
+# Maximum active metadata jobs during preview backfill. Zero pauses backfill.
+preview_backfill_concurrency = {{PREVIEW_BACKFILL_CONCURRENCY}}
 # Thumbnail dimensions are maximum bounding-box sizes in pixels; qualities use 1-100.
 thumbnails_max_size = {{THUMBNAILS_MAX_SIZE}}
 thumbnails_tiny_size = {{THUMBNAILS_TINY_SIZE}}

@@ -63,3 +63,50 @@ it('cancels a retry timer on navigation and never reads an oversized upgrade', a
   )
   expect(blob).not.toHaveBeenCalled()
 })
+
+function pendingPreview() {
+  return new Response(JSON.stringify({ code: 'preview_not_ready' }), {
+    status: 409,
+    headers: { 'Retry-After': '1' },
+  })
+}
+
+it.each([0, 4] as const)(
+  'polls ten pending responses at priority %i before showing the image',
+  async (priority) => {
+    vi.useFakeTimers()
+    const scheduler = new LoadScheduler()
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:preview'
+        }
+        static revokeObjectURL() {}
+      }
+    )
+    let calls = 0
+    const fetcher = vi.fn(async () => (++calls <= 10 ? pendingPreview() : new Response('image')))
+    vi.stubGlobal('fetch', fetcher)
+    const result = scheduler.load('/photo/preview', priority, new AbortController().signal)
+    await vi.advanceTimersByTimeAsync(10000)
+    const image = await result
+    expect(image.url).toBe('blob:preview')
+    image.release()
+    expect(fetcher).toHaveBeenCalledTimes(11)
+  }
+)
+
+it('leaves a pending tile on its thumbnail and cancels neighbor polling on navigation', async () => {
+  vi.useFakeTimers()
+  const scheduler = new LoadScheduler()
+  const fetcher = vi.fn(pendingPreview)
+  vi.stubGlobal('fetch', fetcher)
+  await expect(scheduler.load('/tile', 5, new AbortController().signal)).rejects.toThrow('pending')
+  const result = scheduler.load('/neighbor', 4, new AbortController().signal).catch(() => null)
+  await vi.advanceTimersByTimeAsync(0)
+  scheduler.beginGeneration()
+  await result
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})

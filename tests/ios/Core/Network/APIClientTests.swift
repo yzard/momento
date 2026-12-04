@@ -68,6 +68,27 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         #expect(requests[2].value(forHTTPHeaderField: "Authorization") == "Bearer new")
         try await api.forgetSession()
     }
+    @Test func testPreviewNotReadyMapsToPreviewPending() async throws {
+        let api = client([(409, #"{"code":"preview_not_ready"}"#)])
+        StubProtocol.state.withLock { $0.headers["Retry-After"] = "2" }
+        do {
+            _ = try await api.asset(path: "media/7/preview", priority: 0)
+            Issue.record("Expected a pending preview")
+        } catch APIClient.AssetWait.previewPending(let delay) {
+            #expect(delay == 2)
+        }
+    }
+
+    @Test func testTilePreviewNotReadyIsTerminal() async throws {
+        let api = client([(409, #"{"code":"preview_not_ready"}"#)])
+        do {
+            _ = try await api.asset(path: "media/7/preview", priority: 5)
+            Issue.record("Expected a terminal tile error")
+        } catch ClientError.message(let message) {
+            #expect(message == "Preview is pending.")
+        }
+    }
+
     @Test func assetHintsRequireServerSupportAndRotateWithLogin() async throws {
         let api = client([(200, "a"), (200, "b"), (200, "c")])
         _ = try await api.asset(path: "media/7/thumbnail", priority: 2)

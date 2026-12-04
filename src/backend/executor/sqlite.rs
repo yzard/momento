@@ -176,6 +176,8 @@ pub(crate) enum SqliteOperation {
     LoadTimelineMarkers(TimelineMarkersQuery),
     MoveMediaToTrash(MoveMediaToTrash),
     QueueIncompleteMetadata,
+    QueuePreviewConversion(i64, i64, crate::runtime::SchedulerHandle),
+    QueuePreviewBackfillBatch(i64, usize),
     QueueMissingMediaArtifact(
         operations::MediaArtifactRepair,
         crate::runtime::SchedulerHandle,
@@ -248,6 +250,7 @@ pub(crate) enum SqliteOperation {
     PersistPreparedLlmResult(crate::processor::ai::result::PreparedQueuedResult),
     LoadMetadataAiInputVerification {
         media_id: i64,
+        check_inputs: bool,
     },
     LoadBinaryMedia(BinaryMediaQuery),
     PrepareMediaUpdate(PrepareMediaUpdate),
@@ -546,6 +549,8 @@ impl SqliteOperation {
             Self::LoadTimelineMarkers(_) => "load_timeline_markers",
             Self::MoveMediaToTrash(_) => "move_media_to_trash",
             Self::QueueIncompleteMetadata => "queue_incomplete_metadata",
+            Self::QueuePreviewBackfillBatch(..) => "queue_preview_backfill_batch",
+            Self::QueuePreviewConversion(..) => "queue_preview_conversion",
             Self::QueueMissingMediaArtifact(..) => "queue_missing_media_artifact",
             Self::CancelActiveMetadataJobs => "cancel_active_metadata_jobs",
             Self::CleanMetadataPage { .. } => "clean_metadata_page",
@@ -896,6 +901,8 @@ impl SqliteOperation {
             | Self::LoadPublicShareContent(_)
             | Self::MoveMediaToTrash(_)
             | Self::QueueIncompleteMetadata
+            | Self::QueuePreviewBackfillBatch(..)
+            | Self::QueuePreviewConversion(..)
             | Self::QueueMissingMediaArtifact(..)
             | Self::CancelActiveMetadataJobs
             | Self::CleanMetadataPage { .. }
@@ -1131,6 +1138,7 @@ pub(crate) enum SqliteOutput {
     TimelineMarkers(Vec<TimelineMarkerRecord>),
     MediaMovedToTrash(usize),
     IncompleteMetadataQueued(usize),
+    PreviewBackfillBatch(crate::processor::metadata::preview_backfill::Batch),
     MissingMediaArtifactQueued(Option<QueuedMediaRepair>),
     LlmVideoFrameRepair(operations::LlmVideoFrameRepairOutcome),
     ActiveMetadataJobsCancelled(usize),
@@ -1302,6 +1310,7 @@ impl SqliteOutput {
             Self::TimelineMarkers(_) => "timeline_markers",
             Self::MediaMovedToTrash(_) => "media_moved_to_trash",
             Self::IncompleteMetadataQueued(_) => "incomplete_metadata_queued",
+            Self::PreviewBackfillBatch(_) => "preview_backfill_batch",
             Self::MissingMediaArtifactQueued(_) => "missing_media_artifact_queued",
             Self::LlmVideoFrameRepair(_) => "llm_video_frame_repair",
             Self::ActiveMetadataJobsCancelled(_) => "active_metadata_jobs_cancelled",
@@ -4466,6 +4475,41 @@ impl SqliteExecutorHandle {
             .await
     }
 
+    pub(crate) async fn queue_preview_conversion_request(
+        &self,
+        media_id: i64,
+        user_id: i64,
+        scheduler: crate::runtime::SchedulerHandle,
+    ) -> Result<Option<QueuedMediaRepair>, ExecutorError> {
+        match self
+            .submit(
+                SqliteOperation::QueuePreviewConversion(media_id, user_id, scheduler),
+                SubmissionMode::Request,
+            )
+            .await?
+        {
+            SqliteOutput::MissingMediaArtifactQueued(queued) => Ok(queued),
+            output => Err(output.mismatch("queue_preview_conversion")),
+        }
+    }
+
+    pub(crate) async fn queue_preview_backfill_batch_durable(
+        &self,
+        cursor: i64,
+        window: usize,
+    ) -> Result<crate::processor::metadata::preview_backfill::Batch, ExecutorError> {
+        match self
+            .submit(
+                SqliteOperation::QueuePreviewBackfillBatch(cursor, window),
+                SubmissionMode::Durable,
+            )
+            .await?
+        {
+            SqliteOutput::PreviewBackfillBatch(batch) => Ok(batch),
+            output => Err(output.mismatch("queue_preview_backfill_batch")),
+        }
+    }
+
     pub(crate) async fn queue_missing_media_artifact_request(
         &self,
         repair: operations::MediaArtifactRepair,
@@ -4727,10 +4771,14 @@ impl SqliteExecutorHandle {
     pub async fn load_metadata_ai_input_verification_durable(
         &self,
         media_id: i64,
+        check_inputs: bool,
     ) -> Result<MetadataAiInputVerification, ExecutorError> {
         match self
             .submit(
-                SqliteOperation::LoadMetadataAiInputVerification { media_id },
+                SqliteOperation::LoadMetadataAiInputVerification {
+                    media_id,
+                    check_inputs,
+                },
                 SubmissionMode::Durable,
             )
             .await?
@@ -6303,6 +6351,26 @@ fn execute_with_connection(
                 .map(SqliteOutput::IncompleteMetadataQueued)
                 .map_err(|error| map_sqlite_error(operation_name, error))
         }
+        SqliteOperation::QueuePreviewBackfillBatch(cursor, window) => {
+            crate::processor::metadata::preview_backfill::queue_batch(connection, cursor, window)
+                .map(SqliteOutput::PreviewBackfillBatch)
+                .map_err(|error| map_sqlite_error(operation_name, error))
+        }
+        SqliteOperation::QueuePreviewConversion(media_id, user_id, scheduler) => connection
+            .execute(
+                crate::database::queries::metadata_jobs::QUEUE_PREVIEW_CONVERSION,
+                rusqlite::params![
+                    media_id,
+                    user_id,
+                    crate::processor::metadata::preview_backfill::PREVIEW_ON_DEMAND_QUEUE_LIMIT
+                ],
+            )
+            .map(|count| {
+                SqliteOutput::MissingMediaArtifactQueued(
+                    (count == 1).then(|| QueuedMediaRepair(scheduler)),
+                )
+            })
+            .map_err(|error| map_sqlite_error(operation_name, error)),
         SqliteOperation::QueueMissingMediaArtifact(repair, scheduler) => {
             operations::queue_missing_media_artifact(connection, repair)
                 .map(|queued| {
@@ -6507,11 +6575,12 @@ fn execute_with_connection(
                 .map(SqliteOutput::LlmResultCandidates)
                 .map_err(|error| map_result_app_error(operation_name, error))
         }
-        SqliteOperation::LoadMetadataAiInputVerification { media_id } => {
-            operations::load_metadata_ai_input_verification(connection, media_id)
-                .map(SqliteOutput::MetadataAiInputVerification)
-                .map_err(|error| map_sqlite_error(operation_name, error))
-        }
+        SqliteOperation::LoadMetadataAiInputVerification {
+            media_id,
+            check_inputs,
+        } => operations::load_metadata_ai_input_verification(connection, media_id, check_inputs)
+            .map(SqliteOutput::MetadataAiInputVerification)
+            .map_err(|error| map_sqlite_error(operation_name, error)),
         SqliteOperation::LoadBinaryMedia(request) => {
             operations::load_binary_media(connection, request)
                 .map(SqliteOutput::BinaryMedia)

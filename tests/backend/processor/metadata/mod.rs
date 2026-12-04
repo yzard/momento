@@ -280,7 +280,7 @@ async fn assert_tiny_is_derived_from_thumbnail(
 
 #[tokio::test]
 async fn tiny_thumbnail_reuses_the_normal_thumbnail_pixels() {
-    for extension in ["png", "qoi"] {
+    for extension in ["png", "jpeg", "qoi"] {
         let filename = format!("pattern.{extension}");
         let pool = create_test_db();
         let media_id = create_test_media(&pool, &filename);
@@ -294,7 +294,7 @@ async fn tiny_thumbnail_reuses_the_normal_thumbnail_pixels() {
         })
         .save(data_directory.join("originals/pattern.png"))
         .expect("pattern");
-        if extension == "qoi" {
+        if extension != "png" {
             let conversion = std::process::Command::new("magick")
                 .arg(data_directory.join("originals/pattern.png"))
                 .arg(data_directory.join("originals").join(&filename))
@@ -341,13 +341,11 @@ async fn tiny_thumbnail_reuses_the_normal_thumbnail_pixels() {
                 |row| row.get(0),
             )
             .expect("preview path");
-        if extension == "png" {
-            assert!(preview_path.is_none());
-        } else {
+        {
             use momento_api::processor::thumbnails::{
                 generate_image_thumbnail, ArtifactPublicationOwner, StorageMediaFile,
             };
-            let preview_path = preview_path.expect("QOI preview");
+            let preview_path = preview_path.expect("published JPEG preview");
             let preview = image::open(data_directory.join("previews").join(&preview_path))
                 .expect("JPEG preview");
             assert_eq!((preview.width(), preview.height()), (2400, 800));

@@ -109,6 +109,24 @@ pub(crate) fn recover_config_update_temporary(
     File::open(parent)?.sync_all()
 }
 
+pub(crate) fn read_changed_config(
+    expected: &ConfigFileIdentity,
+) -> std::io::Result<Option<BoundedConfigFile>> {
+    let metadata = std::fs::symlink_metadata(&expected.canonical_path)?;
+    if file_identity_fields(&metadata)
+        == (
+            expected.device,
+            expected.inode,
+            expected.byte_size,
+            expected.modified_seconds,
+            expected.modified_nanoseconds,
+        )
+    {
+        return Ok(None);
+    }
+    read_existing_config(&expected.canonical_path).map(Some)
+}
+
 pub fn read_existing_config(path: &Path) -> std::io::Result<BoundedConfigFile> {
     let canonical_path = validate_config_path(path, true)?;
     let mut file = File::open(&canonical_path)?;

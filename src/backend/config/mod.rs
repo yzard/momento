@@ -247,6 +247,8 @@ impl BackupConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MetadataConfig {
+    #[serde(default = "defaults::preview_backfill_concurrency")]
+    pub preview_backfill_concurrency: usize,
     #[serde(default = "defaults::thumbnails_max_size")]
     pub thumbnails_max_size: u32,
     #[serde(default = "defaults::thumbnails_tiny_size")]
@@ -258,6 +260,7 @@ pub struct MetadataConfig {
 impl Default for MetadataConfig {
     fn default() -> Self {
         Self {
+            preview_backfill_concurrency: defaults::PREVIEW_BACKFILL_CONCURRENCY,
             thumbnails_max_size: defaults::THUMBNAILS_MAX_SIZE,
             thumbnails_tiny_size: defaults::THUMBNAILS_TINY_SIZE,
             thumbnails_quality: defaults::THUMBNAILS_QUALITY,
@@ -563,6 +566,7 @@ pub struct ConfigManager {
     config_sender: watch::Sender<Arc<Config>>,
     update_lock: Arc<Mutex<()>>,
     config_identity: Arc<Mutex<crate::runtime::ConfigFileIdentity>>,
+    backfill_identity: Arc<Mutex<crate::runtime::ConfigFileIdentity>>,
     cpu: crate::executor::CpuExecutorHandle,
     file_io: crate::executor::FileIoExecutorHandle,
     scheduler: crate::runtime::SchedulerHandle,
@@ -580,6 +584,7 @@ impl ConfigManager {
         Self {
             config_sender,
             update_lock: Arc::new(Mutex::new(())),
+            backfill_identity: Arc::new(Mutex::new(loaded.identity.clone())),
             config_identity: Arc::new(Mutex::new(loaded.identity)),
             cpu: executors.cpu.clone(),
             file_io: executors.file_io.clone(),
@@ -593,6 +598,35 @@ impl ConfigManager {
 
     pub fn subscribe(&self) -> watch::Receiver<Arc<Config>> {
         self.config_sender.subscribe()
+    }
+
+    pub(crate) async fn reload_preview_backfill_limit(&self) -> std::io::Result<()> {
+        let _guard = self.update_lock.lock().await;
+        let mut identity = self.backfill_identity.lock().await;
+        let Some((contents, observed)) = self
+            .file_io
+            .read_changed_config_durable(identity.clone())
+            .await
+            .map_err(executor_io_error)?
+        else {
+            return Ok(());
+        };
+        let current = self.current();
+        let (limit, only_limit_changed) = self
+            .cpu
+            .read_preview_backfill_limit_durable(contents, observed.clone(), Arc::clone(&current))
+            .await
+            .map_err(executor_io_error)?;
+        if limit != current.metadata.preview_backfill_concurrency {
+            let mut updated = (*current).clone();
+            updated.metadata.preview_backfill_concurrency = limit;
+            self.config_sender.send_replace(Arc::new(updated));
+            if only_limit_changed {
+                *self.config_identity.lock().await = observed.clone();
+            }
+        }
+        *identity = observed;
+        Ok(())
     }
 
     pub async fn update_llm_cron_expression(
@@ -703,6 +737,25 @@ pub fn load_config_with_identity(config_path: &Path) -> std::io::Result<LoadedCo
     })
 }
 
+pub(crate) fn read_preview_backfill_limit(
+    path: &Path,
+    contents: &str,
+    current: &Config,
+) -> std::io::Result<(usize, bool)> {
+    let parsed = parse_config_contents(path, contents)?;
+    let limit = parsed.metadata.preview_backfill_concurrency;
+    if limit > current.thread_pool.cpu_workers / 2 {
+        return Err(std::io::Error::other(
+            "Preview backfill exceeds the active CPU worker limit",
+        ));
+    }
+    let mut updated = current.clone();
+    updated.metadata.preview_backfill_concurrency = limit;
+    let only_limit_changed = toml::Value::try_from(updated).map_err(std::io::Error::other)?
+        == toml::Value::try_from(parsed).map_err(std::io::Error::other)?;
+    Ok((limit, only_limit_changed))
+}
+
 fn parse_config_contents(config_path: &Path, content: &str) -> std::io::Result<Config> {
     let llm_service_address = read_environment_variable("LLM_SERVICE_ADDRESS")?;
     let reset_admin_password = read_environment_variable("RESET_ADMIN_PASSWORD")?;
@@ -735,6 +788,11 @@ fn parse_config_contents(config_path: &Path, content: &str) -> std::io::Result<C
     config
         .media_process
         .validate(config.thread_pool.cpu_workers)?;
+    if config.metadata.preview_backfill_concurrency > config.thread_pool.cpu_workers / 2 {
+        return Err(std::io::Error::other(
+            "preview_backfill_concurrency must be within 0..=cpu_workers/2",
+        ));
+    }
     config.llm.validate()?;
     config.face_group.validate()?;
     Ok(config)

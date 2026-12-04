@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 pub(crate) const THUMBNAILS_MAX_SIZE: u32 = 400;
 pub(crate) const THUMBNAILS_TINY_SIZE: u32 = 48;
+pub(crate) const PREVIEW_BACKFILL_CONCURRENCY: usize = 2;
 pub(crate) const THUMBNAILS_QUALITY: u8 = 85;
 
 pub(crate) const SERVER_HOST: &str = "0.0.0.0";
@@ -195,6 +196,10 @@ pub(crate) fn thumbnails_tiny_size() -> u32 {
     THUMBNAILS_TINY_SIZE
 }
 
+pub(crate) fn preview_backfill_concurrency() -> usize {
+    PREVIEW_BACKFILL_CONCURRENCY
+}
+
 pub(crate) fn thumbnails_quality() -> u8 {
     THUMBNAILS_QUALITY
 }
@@ -382,6 +387,10 @@ pub(crate) fn render_template(source: &str) -> String {
         ),
         ("{{THUMBNAILS_MAX_SIZE}}", THUMBNAILS_MAX_SIZE.to_string()),
         ("{{THUMBNAILS_TINY_SIZE}}", THUMBNAILS_TINY_SIZE.to_string()),
+        (
+            "{{PREVIEW_BACKFILL_CONCURRENCY}}",
+            PREVIEW_BACKFILL_CONCURRENCY.to_string(),
+        ),
         ("{{THUMBNAILS_QUALITY}}", THUMBNAILS_QUALITY.to_string()),
         (
             "{{TRUSTED_PROXY_IP_ADDRESSES}}",

@@ -417,9 +417,7 @@ async fn process_metadata_job(
     )
     .await
     {
-        Ok(()) => verify_ai_inputs(executors, media_id, config)
-            .await
-            .map_err(Into::into),
+        Ok(()) => verify_ai_inputs(executors, media_id, config).await,
         Err(error) => Err(error),
     };
     let retryable = outcome
@@ -445,6 +443,9 @@ async fn process_metadata_job(
                 error = %error,
                 "Metadata request exceeds total ImageMagick quota; marking failed without automatic retry"
             ),
+            crate::processor::metadata::MetadataGenerationError::MissingImagePreview => {
+                tracing::error!(media_id, %error, "Metadata completed without a preview");
+            }
             _ => {
                 warn!(media_id, error = %error, retryable, "metadata processing failed; queued for retry")
             }
@@ -479,15 +480,15 @@ async fn verify_ai_inputs(
     executors: &ExecutorHandles,
     media_id: i64,
     config: &Config,
-) -> Result<(), String> {
-    if !config.llm.enabled {
-        return Ok(());
-    }
+) -> Result<(), crate::processor::metadata::MetadataGenerationError> {
     let verification = executors
         .sqlite
-        .load_metadata_ai_input_verification_durable(media_id)
+        .load_metadata_ai_input_verification_durable(media_id, config.llm.enabled)
         .await
         .map_err(|error| error.to_string())?;
+    if verification.media_type == "image" && !verification.has_preview {
+        return Err(crate::processor::metadata::MetadataGenerationError::MissingImagePreview);
+    }
     for input in verification.inputs {
         let storage = AiInputStorage::parse(&input.storage_root)?;
         let path = storage.normalized_path(&input.file_path)?;

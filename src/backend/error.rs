@@ -48,6 +48,9 @@ pub enum AppError {
     #[error("Thumbnail is not ready")]
     ThumbnailNotReady,
 
+    #[error("Preview is not ready")]
+    PreviewNotReady,
+
     #[error("Bad request: {0}")]
     BadRequest(String),
 
@@ -151,7 +154,7 @@ impl IntoResponse for AppError {
             AppError::NotFound(message) => (StatusCode::NOT_FOUND, message.clone(), None),
             AppError::Validation(message) => (StatusCode::BAD_REQUEST, message.clone(), None),
             AppError::Conflict(message) => (StatusCode::CONFLICT, message.clone(), None),
-            AppError::ThumbnailNotReady => {
+            AppError::ThumbnailNotReady | AppError::PreviewNotReady => {
                 return (
                     StatusCode::CONFLICT,
                     [
@@ -159,7 +162,11 @@ impl IntoResponse for AppError {
                         (header::CONTENT_TYPE, "application/json"),
                         (header::CACHE_CONTROL, "no-store"),
                     ],
-                    r#"{"detail":"Thumbnail is not ready","code":"thumbnail_not_ready"}"#,
+                    if matches!(self, AppError::PreviewNotReady) {
+                        r#"{"detail":"Preview is not ready","code":"preview_not_ready"}"#
+                    } else {
+                        r#"{"detail":"Thumbnail is not ready","code":"thumbnail_not_ready"}"#
+                    },
                 )
                     .into_response();
             }
@@ -207,6 +214,8 @@ impl IntoResponse for AppError {
     }
 }
 
+pub(crate) const PREVIEW_UNAVAILABLE: &str = "Preview is unavailable";
+
 fn pending_error_response(
     status: StatusCode,
     detail: String,
@@ -221,7 +230,8 @@ fn pending_error_response(
     // Diagnostics are server-only. Only explicitly public business states may
     // retain a more specific message/code; never serialize arbitrary causes.
     let public_code = code.filter(|code| *code == "password_change_required");
-    let detail = if public_code.is_none() {
+    let public_preview_state = status == StatusCode::NOT_FOUND && detail == PREVIEW_UNAVAILABLE;
+    let detail = if public_code.is_none() && !public_preview_state {
         status
             .canonical_reason()
             .unwrap_or("Request failed")

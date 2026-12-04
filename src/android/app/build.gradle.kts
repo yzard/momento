@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.osmdroid)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.serialization.json)
     androidTestImplementation(platform(libs.compose.bom))

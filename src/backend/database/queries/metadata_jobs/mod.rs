@@ -82,6 +82,48 @@ UPDATE media_metadata_jobs
  WHERE media_id = ?1 AND status = 'completed'
 "#;
 
+pub const QUEUE_PREVIEW_CONVERSION: &str = r#"
+UPDATE media_metadata_jobs
+   SET status = 'queued', attempts = 0, available_at = datetime('now'),
+       completed_at = NULL, last_error = NULL, updated_at = datetime('now')
+ WHERE media_id = ?1
+   AND status = 'completed'
+   AND NOT EXISTS (SELECT 1 FROM metadata_clean_operations)
+   AND (SELECT COUNT(*) FROM media_metadata_jobs
+         WHERE status IN ('queued','processing','cancelling')) < ?3
+   AND EXISTS (
+       SELECT 1 FROM media AS m
+         JOIN media_access AS ma ON ma.media_id = m.id
+         JOIN media_metadata AS mm ON mm.media_id = m.id
+        WHERE m.id = ?1 AND m.media_type = 'image' AND m.import_state = 'imported'
+          AND ma.user_id = ?2 AND ma.deleted_at IS NULL AND mm.preview_path IS NULL)
+"#;
+
+pub const SELECT_PREVIEW_BACKFILL_CAPACITY: &str = r#"
+SELECT COUNT(*), EXISTS (SELECT 1 FROM metadata_clean_operations)
+  FROM media_metadata_jobs WHERE status IN ('queued','processing','cancelling')
+"#;
+
+pub const SELECT_PREVIEW_BACKFILL_CANDIDATES: &str = r#"
+SELECT m.id
+  FROM media AS m
+ CROSS JOIN media_metadata AS mm ON mm.media_id = m.id
+ CROSS JOIN media_metadata_jobs AS j ON j.media_id = m.id
+ WHERE m.import_state = 'imported' AND m.id > ?1
+   AND m.media_type = 'image' AND mm.preview_path IS NULL AND j.status = 'completed'
+   AND EXISTS (SELECT 1 FROM media_access AS ma
+                WHERE ma.media_id = m.id AND ma.deleted_at IS NULL)
+ ORDER BY m.id LIMIT ?2
+"#;
+
+pub const REQUEUE_COMPLETED_FOR_PREVIEW: &str = r#"
+UPDATE media_metadata_jobs
+   SET status = 'queued', attempts = 0, available_at = datetime('now'),
+       completed_at = NULL, last_error = NULL, updated_at = datetime('now')
+ WHERE media_id = ?1 AND status = 'completed'
+   AND EXISTS (SELECT 1 FROM media_metadata WHERE media_id = ?1 AND preview_path IS NULL)
+"#;
+
 pub const QUEUE_MISSING_MEDIA_ARTIFACT: &str = r#"
 UPDATE media_metadata_jobs
    SET status = 'queued'

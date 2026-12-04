@@ -119,6 +119,7 @@ async fn individual_media_endpoints_require_access_and_honor_original_cache_and_
         .expect("thumbnail directory");
     std::fs::create_dir_all(tiny_thumbnail.parent().expect("tiny thumbnail parent"))
         .expect("tiny thumbnail directory");
+    std::fs::write(data_directory.join("previews/published.jpg"), b"preview").unwrap();
     std::fs::write(&originals, b"abcdef").expect("original bytes");
     std::fs::write(&thumbnail, b"normal").expect("thumbnail bytes");
     std::fs::write(&tiny_thumbnail, b"tiny").expect("tiny thumbnail bytes");
@@ -131,7 +132,7 @@ async fn individual_media_endpoints_require_access_and_honor_original_cache_and_
         .expect("media path");
     connection
         .execute(
-            "UPDATE media_metadata SET thumbnail_path = ? WHERE media_id = ?",
+            "UPDATE media_metadata SET thumbnail_path = ?, preview_path = 'published.jpg' WHERE media_id = ?",
             rusqlite::params![thumbnail_path, media_id],
         )
         .expect("thumbnail path");
@@ -666,6 +667,13 @@ async fn preview_tickets_hide_conversion_and_cannot_authorize_original_downloads
                 params![kind, mime, id],
             )
             .unwrap();
+        pool.get()
+            .unwrap()
+            .execute(
+                "INSERT INTO media_metadata_jobs(media_id,status) VALUES (?,'queued')",
+                [id],
+            )
+            .unwrap();
         for converted in [false, true] {
             pool.get()
                 .unwrap()
@@ -683,19 +691,24 @@ async fn preview_tickets_hide_conversion_and_cannot_authorize_original_downloads
             let body: Value = ticket.json();
             let url = body["url"].as_str().unwrap();
             let response = server.get(url).await;
-            response.assert_status_ok();
-            response.assert_header(
-                "content-type",
-                if converted { converted_mime } else { mime },
-            );
-            assert_eq!(
-                response.as_bytes().as_ref(),
-                if converted {
-                    b"preview bytes".as_slice()
-                } else {
-                    b"original bytes".as_slice()
-                }
-            );
+            if kind == "image" && !converted {
+                response.assert_status(StatusCode::CONFLICT);
+                assert_eq!(response.json::<Value>()["code"], "preview_not_ready");
+            } else {
+                response.assert_status_ok();
+                response.assert_header(
+                    "content-type",
+                    if converted { converted_mime } else { mime },
+                );
+                assert_eq!(
+                    response.as_bytes().as_ref(),
+                    if converted {
+                        b"preview bytes".as_slice()
+                    } else {
+                        b"original bytes".as_slice()
+                    }
+                );
+            }
             if kind == "video" {
                 let partial = server.get(url).add_header(RANGE, "bytes=0-2").await;
                 partial.assert_status(StatusCode::PARTIAL_CONTENT);
@@ -1966,5 +1979,129 @@ async fn demanded_claim_obeys_job_guards_and_stale_release_cannot_undo_admin_can
             .unwrap()
             .media_id,
         first
+    );
+}
+
+#[tokio::test]
+async fn image_preview_without_published_jpeg_is_pending_not_original() {
+    let (app, pool) = create_test_app();
+    let server = TestServer::new(app).unwrap();
+    let user = create_test_user(&pool, "pending", "pending@example.invalid");
+    let db = pool.get().unwrap();
+    std::fs::write(
+        test_data_directory(&pool).join("originals/source"),
+        b"original bytes",
+    )
+    .unwrap();
+    for mime in ["image/jpeg", "image/png", "image/heic"] {
+        let id = crate::test_utils::create_test_media(&pool, "source");
+        grant_media_access(&pool, id, user);
+        db.execute(
+            "UPDATE media SET file_path='source',mime_type=? WHERE id=?",
+            params![mime, id],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO media_metadata_jobs(media_id,status) VALUES(?,'queued')",
+            [id],
+        )
+        .unwrap();
+        let path = format!("/api/v1/media/{id}/preview");
+        let get = || {
+            server
+                .get(&path)
+                .add_header(AUTHORIZATION, format!("Bearer {}", access_token(user)))
+        };
+        let response = get().await;
+        response.assert_status(StatusCode::CONFLICT);
+        response.assert_header("retry-after", "2");
+        response.assert_header("cache-control", "no-store");
+        assert_eq!(
+            response.json::<Value>(),
+            json!({"detail":"Preview is not ready","code":"preview_not_ready"})
+        );
+        for status in ["failed", "cancelled"] {
+            db.execute(
+                "UPDATE media_metadata_jobs SET status=? WHERE media_id=?",
+                params![status, id],
+            )
+            .unwrap();
+            let response = get().await;
+            response.assert_status_not_found();
+            assert_eq!(response.json::<Value>()["detail"], "Preview is unavailable");
+        }
+    }
+}
+
+#[tokio::test]
+async fn completed_job_without_preview_is_requeued_once_and_capped() {
+    let (app, pool) = create_test_app();
+    let server = TestServer::new(app).unwrap();
+    let user = create_test_user(&pool, "demand", "demand@example.invalid");
+    let id = crate::test_utils::create_test_media(&pool, "pending.jpg");
+    grant_media_access(&pool, id, user);
+    let db = pool.get().unwrap();
+    db.execute(
+        "INSERT INTO media_metadata_jobs(media_id,status) VALUES(?,'completed')",
+        [id],
+    )
+    .unwrap();
+    let path = format!("/api/v1/media/{id}/preview");
+    let get = || {
+        server
+            .get(&path)
+            .add_header(AUTHORIZATION, format!("Bearer {}", access_token(user)))
+    };
+    let status = || {
+        db.query_row(
+            "SELECT status FROM media_metadata_jobs WHERE media_id=?",
+            [id],
+            |r| r.get::<_, String>(0),
+        )
+        .unwrap()
+    };
+    for _ in 0..8 {
+        let other = crate::test_utils::create_test_media(&pool, "busy.jpg");
+        db.execute(
+            "INSERT INTO media_metadata_jobs(media_id,status) VALUES(?,'queued')",
+            [other],
+        )
+        .unwrap();
+    }
+    get().await.assert_status(StatusCode::CONFLICT);
+    assert_eq!(status(), "completed");
+    db.execute(
+        "UPDATE media_metadata_jobs SET status='completed' WHERE status='queued'",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE media_access SET deleted_at=datetime('now') WHERE media_id=?",
+        [id],
+    )
+    .unwrap();
+    get().await.assert_status_not_found();
+    assert_eq!(status(), "completed");
+    db.execute(
+        "UPDATE media_access SET deleted_at=NULL WHERE media_id=?",
+        [id],
+    )
+    .unwrap();
+    get().await.assert_status(StatusCode::CONFLICT);
+    assert_eq!(status(), "queued");
+    db.execute(
+        "UPDATE media_metadata_jobs SET attempts=2 WHERE media_id=?",
+        [id],
+    )
+    .unwrap();
+    get().await.assert_status(StatusCode::CONFLICT);
+    assert_eq!(
+        db.query_row(
+            "SELECT attempts FROM media_metadata_jobs WHERE media_id=?",
+            [id],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        2
     );
 }

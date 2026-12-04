@@ -1220,6 +1220,7 @@ pub enum LlmResultReceiptRejection {
 
 #[derive(Debug)]
 pub struct MetadataAiInputVerification {
+    pub has_preview: bool,
     pub media_type: String,
     pub inputs: Vec<MetadataAiInputPath>,
 }
@@ -1248,6 +1249,7 @@ pub(crate) struct MediaArtifactRepair {
 
 #[derive(Debug)]
 pub struct BinaryMediaRecord {
+    pub metadata_job_status: Option<String>,
     pub file_path: String,
     pub mime_type: Option<String>,
     pub original_filename: String,
@@ -5274,12 +5276,25 @@ pub(crate) fn reject_llm_result_receipt(
 pub(crate) fn load_metadata_ai_input_verification(
     connection: &Connection,
     media_id: i64,
+    check_inputs: bool,
 ) -> rusqlite::Result<MetadataAiInputVerification> {
-    let media_type = connection.query_row(
+    let (media_type, has_preview) = connection.query_row(
         queries::metadata::SELECT_IMPORTED_MEDIA,
         [media_id],
-        |row| row.get::<_, String>(1),
+        |row| {
+            Ok((
+                row.get::<_, String>(1)?,
+                !matches!(row.get_ref(7)?, rusqlite::types::ValueRef::Null),
+            ))
+        },
     )?;
+    if !check_inputs || (media_type == "image" && !has_preview) {
+        return Ok(MetadataAiInputVerification {
+            media_type,
+            has_preview,
+            inputs: Vec::new(),
+        });
+    }
     let mut tasks = vec![
         "ocr",
         "image_tagging",
@@ -5328,7 +5343,11 @@ pub(crate) fn load_metadata_ai_input_verification(
             )));
         }
     }
-    Ok(MetadataAiInputVerification { media_type, inputs })
+    Ok(MetadataAiInputVerification {
+        media_type,
+        has_preview,
+        inputs,
+    })
 }
 
 pub(crate) fn load_binary_media(
@@ -5343,6 +5362,7 @@ pub(crate) fn load_binary_media(
     connection
         .query_row(query, params![request.media_id, request.user_id], |row| {
             Ok(BinaryMediaRecord {
+                metadata_job_status: row.get(6)?,
                 file_path: row.get(0)?,
                 mime_type: row.get(1)?,
                 original_filename: row.get(2)?,

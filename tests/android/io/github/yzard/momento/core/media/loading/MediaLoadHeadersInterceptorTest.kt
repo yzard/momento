@@ -12,7 +12,27 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MediaLoadHeadersInterceptorTest {
+    @get:org.junit.Rule val mainDispatcher = MainDispatcherRule()
+
     @get:Rule val temporary = TemporaryFolder()
+
+    @Test fun pendingResponseDistinguishesViewerTileAndThumbnail() {
+        MockWebServer().use { server ->
+            server.start()
+            val client = OkHttpClient.Builder().addInterceptor(MediaLoadHeadersInterceptor { Long.MAX_VALUE }).build()
+            for ((code, tile) in listOf("preview_not_ready" to false, "preview_not_ready" to true, "thumbnail_not_ready" to false)) {
+                server.enqueue(MockResponse().setResponseCode(409).setHeader("Retry-After", "2").setBody("""{"code":"$code"}"""))
+                val request = Request.Builder().url(server.url("/api/v1/media/7/preview"))
+                if (tile) request.header("Momento-Tile-Upgrade","1")
+                val error = assertThrows(java.io.IOException::class.java) { client.newCall(request.build()).execute().close() }
+                when {
+                    tile -> assertEquals(java.io.IOException::class.java,error.javaClass)
+                    code == "preview_not_ready" -> assertEquals(2L,(error as PendingPreview).retryAfter)
+                    else -> assertEquals(2L,(error as PendingThumbnail).retryAfter)
+                }
+            }
+        }
+    }
 
     @Test fun networkGetsHintsAndCachedReadsStayLocal() {
         val server = MockWebServer()

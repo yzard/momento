@@ -1,5 +1,8 @@
 package io.github.yzard.momento.core.media.loading
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -18,11 +21,20 @@ class MediaLoadHeadersInterceptor(private val budget: () -> Long): Interceptor {
             request.header("Momento-Load-Generation",it.generation.toString())
         }
         val response=chain.proceed(request.build())
-        if (response.code == 409 && runCatching {
-            org.json.JSONObject(response.peekBody(2048).string()).optString("code") == "thumbnail_not_ready"
-        }.getOrDefault(false)) {
-            response.close()
-            throw PendingThumbnail(response.header("Retry-After")?.toLongOrNull())
+        if (response.code == 409) {
+            val code = runCatching {
+                Json.parseToJsonElement(response.peekBody(2048).string()).jsonObject["code"]?.jsonPrimitive?.content
+            }.getOrNull()
+            val retry = response.header("Retry-After")?.toLongOrNull()
+            val error = when (code) {
+                "thumbnail_not_ready" -> PendingThumbnail(retry)
+                "preview_not_ready" -> if (upgrade) IOException("Tile preview is pending") else PendingPreview(retry)
+                else -> null
+            }
+            if (error != null) {
+                response.close()
+                throw error
+            }
         }
         if(upgrade && response.code==200 && !MediaPrefetcher.allowance.reserve(response.body?.contentLength() ?: -1,budget())){
             response.close()

@@ -339,3 +339,159 @@ async fn image_preview_aborts_when_the_generated_file_exceeds_its_bound() {
     assert!(error.contains("magick"), "{error}");
     assert!(!output.exists(), "oversized output must not be published");
 }
+
+#[tokio::test]
+async fn published_previews_reencode_the_first_frame_at_original_dimensions() {
+    use crate::test_utils::{create_test_media, test_config};
+    use momento_api::processor::metadata::generate_media_metadata;
+    use std::process::Command;
+    let pool = create_test_db();
+    let (executors, directory) = test_executor_handles_with_data_directory(pool.clone());
+    let db = pool.get().unwrap();
+    for (name, args, width, height) in [
+        (
+            "orientation.jpg",
+            vec![
+                "-size",
+                "2x3",
+                "xc:white",
+                "-fill",
+                "black",
+                "-draw",
+                "rectangle 0,0 1,0",
+                "-quality",
+                "100",
+            ],
+            3,
+            2,
+        ),
+        (
+            "alpha.png",
+            vec![
+                "-size",
+                "32x16",
+                "xc:none",
+                "-fill",
+                "red",
+                "-draw",
+                "rectangle 16,0 31,15",
+            ],
+            32,
+            16,
+        ),
+        (
+            "animation.gif",
+            vec!["-size", "32x16", "xc:red", "xc:blue", "xc:blue"],
+            32,
+            16,
+        ),
+        (
+            "offset.gif",
+            vec!["-size", "32x16", "xc:red", "-page", "40x20+3+2"],
+            32,
+            16,
+        ),
+        (
+            "animation.webp",
+            vec![
+                "-size", "32x16", "xc:red", "xc:blue", "-delay", "10", "-loop", "0",
+            ],
+            32,
+            16,
+        ),
+        ("image.avif", vec!["-size", "32x16", "xc:red"], 32, 16),
+        ("image.bmp", vec!["-size", "32x16", "xc:red"], 32, 16),
+        (
+            "quality.jpg",
+            vec![
+                "-size",
+                "32x16",
+                "xc:red",
+                "-sampling-factor",
+                "4:4:4",
+                "-quality",
+                "99",
+                "-interlace",
+                "plane",
+            ],
+            32,
+            16,
+        ),
+    ] {
+        let original = directory.join("originals").join(name);
+        assert!(Command::new("magick")
+            .args(args)
+            .arg(&original)
+            .status()
+            .unwrap()
+            .success());
+        if name == "orientation.jpg" {
+            assert!(Command::new("exiftool")
+                .args(["-overwrite_original", "-Orientation#=6"])
+                .arg(&original)
+                .status()
+                .unwrap()
+                .success());
+        }
+        let id = create_test_media(&pool, name);
+        db.execute(
+            "UPDATE media SET file_path=?1, mime_type=?2 WHERE id=?3",
+            rusqlite::params![name, momento_api::constants::image_mime_type(&original), id],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO media_metadata_jobs(media_id,status) VALUES(?,'queued')",
+            [id],
+        )
+        .unwrap();
+        let claim = executors
+            .sqlite
+            .claim_metadata_job_durable(None)
+            .await
+            .unwrap()
+            .unwrap();
+        generate_media_metadata(&executors, id, &claim.claim_token, &test_config(), None)
+            .await
+            .unwrap();
+        let path: String = db
+            .query_row(
+                "SELECT preview_path FROM media_metadata WHERE media_id=?",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(path.ends_with("/preview.jpg"));
+        let output = directory.join("previews").join(path);
+        let bytes = std::fs::read(&output).unwrap();
+        assert!(bytes.starts_with(&[0xff, 0xd8]));
+        assert_ne!(bytes, std::fs::read(original).unwrap(), "{name}");
+        let inspect = Command::new("magick")
+            .args([
+                "identify",
+                "-format",
+                "%m %w %h %n %Q %[interlace] %[jpeg:sampling-factor]|%[EXIF:*]%[profiles]",
+            ])
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert!(inspect.status.success());
+        let info = String::from_utf8(inspect.stdout).unwrap();
+        assert!(
+            info.starts_with(&format!("JPEG {width} {height} 1 90 None ")),
+            "{name}: {info}"
+        );
+        assert!(info.ends_with('|'), "{name}: {info}");
+        let pixels = image::load_from_memory(&bytes).unwrap().to_rgb8();
+        if name == "quality.jpg" {
+            assert!(info.ends_with("2x2,1x1,1x1|"), "{info}");
+        }
+        if name == "orientation.jpg" {
+            assert!(pixels.get_pixel(0, 0)[0] >= 250 && pixels.get_pixel(2, 0)[0] <= 5);
+        } else if name == "alpha.png" {
+            assert!(pixels.get_pixel(2, 2).0.iter().all(|&c| c >= 250));
+        } else {
+            let [r, g, b] = pixels.get_pixel(4, 4).0;
+            assert!(r > 230 && g < 25 && b < 25, "{name}: {r},{g},{b}");
+        }
+    }
+}

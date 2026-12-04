@@ -124,7 +124,7 @@ actor APIClient {
         return (data,http)
     }
     private struct PendingAsset: Decodable { let code: String }
-    enum AssetWait: Error { case pending(Double?) }
+    enum AssetWait: Error { case pending(Double?), previewPending(Double?) }
 
     func mediaRange(path: String, offset: Int64, length: Int) async throws -> MediaByteRange {
         guard offset >= 0, length > 0, length <= 1024 * 1024 else { throw ClientError.message("Invalid media byte range.") }
@@ -180,9 +180,15 @@ actor APIClient {
                     }
                     (data,response)=(buffer,head)
                 } else { (data,response)=try await transport.data(for:request) }
-                if let http=response as? HTTPURLResponse,http.statusCode==409,
-                   (try? JSONDecoder().decode(PendingAsset.self,from:data))?.code=="thumbnail_not_ready" {
-                    throw AssetWait.pending(http.value(forHTTPHeaderField:"Retry-After").flatMap(Double.init))
+                if let http = response as? HTTPURLResponse, http.statusCode == 409 {
+                    let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
+                    switch (try? JSONDecoder().decode(PendingAsset.self, from: data))?.code {
+                    case "thumbnail_not_ready": throw AssetWait.pending(retry)
+                    case "preview_not_ready":
+                        if priority == 5 { throw ClientError.message("Preview is pending.") }
+                        throw AssetWait.previewPending(retry)
+                    default: break
+                    }
                 }
             case .file(let file): (data, response) = try await transport.upload(for: request, fromFile: file, delegate: delegate)
             }
