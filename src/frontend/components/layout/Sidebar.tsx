@@ -394,12 +394,12 @@ export default function Sidebar({
       <GlassSurface
         as="aside"
         material="thick"
-        className={cn(sharedClasses, 'shadow-float md:bg-sidebar md:shadow-none')}
+        className={cn(sharedClasses, 'shadow-float md:bg-background md:shadow-none')}
       >
         {sidebarContent}
       </GlassSurface>
     )
   }
 
-  return <aside className={cn(sharedClasses, 'hairline-r bg-sidebar')}>{sidebarContent}</aside>
+  return <aside className={cn(sharedClasses, 'bg-background')}>{sidebarContent}</aside>
 }

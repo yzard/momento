@@ -29,6 +29,27 @@ describe('Sidebar', () => {
     mocks.user.role = 'user'
   })
 
+  it.each([false, true])(
+    'uses the content background without a divider when desktop isCollapsed=%s',
+    (isCollapsed) => {
+      render(
+        <MemoryRouter>
+          <Sidebar
+            isCollapsed={isCollapsed}
+            isMobileOpen={false}
+            toggleCollapse={vi.fn()}
+            onNavigate={vi.fn()}
+          />
+        </MemoryRouter>
+      )
+
+      const sidebar = screen.getByRole('complementary')
+      expect(sidebar.classList.contains('bg-background')).toBe(true)
+      expect(sidebar.classList.contains('bg-sidebar')).toBe(false)
+      expect(sidebar.classList.contains('hairline-r')).toBe(false)
+    }
+  )
+
   it('places Places between Map and Faces', () => {
     render(
       <MemoryRouter>
