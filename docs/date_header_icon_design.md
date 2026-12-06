@@ -31,7 +31,7 @@ Screenshots:
 | Caller | Once for each `<section data-timeline-group>`, inside `<div className="pr-4 md:pr-20">` | `src/frontend/components/timeline/TimelineView.tsx:232-234` |
 | Sticky | `sticky top-[var(--timeline-header-height)] z-sticky` (10). It sits directly under the sticky page header wrapper (`sticky top-0 z-chrome`, `TimelineView.tsx:219`). `--timeline-header-height` is measured with a `ResizeObserver`. | `DateHeader.tsx:46`, `TimelineView.tsx:116-126,198` |
 | Box | `h-14` (56 px), `px-3`, `mb-2`, inset to the content column: it starts after the `PageFrame` padding (16/24/32/40 px) and ends before the scrubber gutter (`pr-4` mobile, `md:pr-20` desktop) | as above |
-| Material | `.glass-header::before`: `--glass-fill` at `--glass-fill-alpha`, blur 24 px, saturate 180 %, masked with `linear-gradient(to bottom, black, transparent)` | `src/frontend/styles/index.css:129-171` |
+| Material | `.glass-header::before`: `--background` at `--glass-fill-alpha`, blur 24 px, saturate 180 %, masked with `linear-gradient(to bottom, black, transparent)` | `src/frontend/styles/index.css:129-171` |
 | Light tokens | fill `0 0% 100%` / 0.72; foreground `0 0% 7%`; secondary `0 0% 25%` | `index.css:49-54` |
 | Dark tokens | fill `0 0% 11%` / 0.70; foreground `0 0% 98%`; secondary `0 0% 86%` | `index.css:102-107` |
 | Type | Date `text-title3` (20/25, 600, −0.015 em); count `text-footnote tabular-nums glass-secondary` (13/18, 400), pushed to the far right (`justify-between`) | `DateHeader.tsx:48-49`, `tailwind.config.js:44,48` |

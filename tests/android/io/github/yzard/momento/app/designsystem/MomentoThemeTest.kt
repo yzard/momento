@@ -51,6 +51,30 @@ class MomentoThemeTest {
     }
 
     @Test
+    fun headerBlendsIntoThePageAndKeepsTitleContrastOverBrightPhotos() {
+        for (dark in listOf(false, true)) {
+            val scheme = momentoColorScheme(dark)
+            val colors = momentoGlassPanelColors(dark)
+            for (mode in MomentoGlassMode.entries) {
+                val header = momentoHeaderFill(colors, mode, scheme.background)
+                val chrome = momentoGlassFill(colors, mode, MomentoGlassMaterial.CHROME)
+                assertEquals(
+                    "Header at rest, dark=$dark mode=$mode",
+                    scheme.background,
+                    header.compositeOver(scheme.background),
+                )
+                if (dark) {
+                    assertEquals("Dark header alpha in $mode", chrome.alpha, header.alpha, 0f)
+                    val overWhite = header.compositeOver(Color.White)
+                    assertTrue("Dark title contrast in $mode", contrast(scheme.onBackground, overWhite) >= 4.5)
+                } else {
+                    assertEquals("Light header in $mode", chrome, header)
+                }
+            }
+        }
+    }
+
+    @Test
     fun panelColorsStayReadableInEveryGlassModeAndMaterial() {
         for (dark in listOf(false, true)) {
             val colors = momentoGlassPanelColors(dark)

@@ -276,6 +276,9 @@ class AdaptiveNavigationInstrumentedTest {
     private fun assertContinuousBackground(image: Bitmap, panelWidth: Int, background: Color) {
         val expected = background.toArgb()
         assertEquals("Page background", expected, image.getPixel(900, 500))
+        for ((x, y) in listOf(panelWidth + 2 to 2, 900 to 2, 900 to 40)) {
+            assertEquals("Header background at ($x, $y)", expected, image.getPixel(x, y))
+        }
         for (x in listOf(0, 2, panelWidth - 1)) {
             for (y in listOf(360, 680)) {
                 assertEquals("Navigation background at ($x, $y)", expected, image.getPixel(x, y))

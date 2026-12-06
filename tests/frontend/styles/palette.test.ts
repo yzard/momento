@@ -59,6 +59,25 @@ describe.each([':root', '.dark'])('%s interface palette', (selector) => {
     [...block.matchAll(/--([\w-]+-alpha):\s*([\d.]+)\s*;/g)].map((m) => [m[1], Number(m[2])])
   )
 
+  it('blends both header tints into the page and keeps text legible over bright photos', () => {
+    const headerTints = [
+      ...css.matchAll(
+        /\.glass-header::before\s*\{[^}]*?--header-tint:\s*hsl\(var\(--([\w-]+)\)\s*\/\s*var\(--([\w-]+)\)\)/g
+      ),
+    ]
+    expect(headerTints).toHaveLength(2)
+    const background = tokens.background![2]
+    for (const [, fillToken, alphaToken] of headerTints) {
+      const fill = tokens[fillToken!]![2]
+      const alpha = alphas[alphaToken!]!
+      expect(compositeLightness(fill, alpha, background)).toBeCloseTo(background)
+      const overWhite = compositeLightness(fill, alpha, 100)
+      for (const foreground of ['foreground', 'glass-foreground']) {
+        expect(contrastRatio(tokens[foreground]![2], overWhite)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
   it('keeps the floating material constant and legible over photos and pages', () => {
     if (selector === '.dark') {
       expect(block).not.toMatch(/--(?:viewer|floating)-/)
