@@ -1,12 +1,14 @@
 """Disposable loopback-only API fixture for native iOS UI tests; never uses user data."""
+
 import argparse
 import base64
-import json
 import hashlib
+import json
 import re
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from threading import Lock
 
 USER = dict(id=1, username="ios-test", email="ios@example.invalid", role="admin", isReserved=False,
@@ -14,6 +16,13 @@ USER = dict(id=1, username="ios-test", email="ios@example.invalid", role="admin"
 MEDIA = [dict(id=i, filename=f"photo-{i}.jpg", originalFilename=f"photo-{i}.jpg", mediaType="image",
               createdAt="2026-01-01T12:00:00Z", dateTaken="2026-01-01T12:00:00Z") for i in range(1, 13)]
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGNQWLX7PwgzwBgAVUYKEZ3nZ48AAAAASUVORK5CYII=")
+
+
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        TCPServer.server_bind(self)
+        self.server_name = "localhost"
+        self.server_port = self.server_address[1]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -212,7 +221,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port-file", type=Path, required=True)
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = LoopbackHTTPServer(("127.0.0.1", 0), Handler)
     args.port_file.write_text(str(server.server_address[1]))
     try:
         server.serve_forever()

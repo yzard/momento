@@ -117,13 +117,14 @@ struct MainShell: View {
     }
 
     private func pages(permanent: Bool, modalOpen: Bool) -> some View {
-        ZStack {
+        let openLibrary: (@MainActor () -> Void)? = permanent ? nil : { @MainActor in navigationOpen = true }
+        return ZStack {
             ForEach(Destination.allCases.filter { visited.contains($0) || $0 == selected }) { destination in
                 NavigationStack {
                     content(destination)
                         .accessibilityHidden(selected != destination || modalOpen)
                         .environment(\.pageActive, selected == destination && !modalOpen)
-                        .environment(\.openLibrary, permanent ? nil : { navigationOpen = true })
+                        .environment(\.openLibrary, openLibrary)
                         .navigationTitle(destination.rawValue)
                         .toolbar(selected == destination && !modalOpen ? .visible : .hidden, for: .navigationBar)
                         .toolbarBackground(.hidden, for: .navigationBar)

@@ -30,7 +30,7 @@ struct ViewerPrefetcherTests {
 
     @Test func focusChangeCancelsUnwantedWorkAndKeepsAnOverlappingRead() async throws {
         let api = APIClient(transport: .shared, session: nil)
-        let session = api.loads
+        let session = await api.loads
         let (events, started) = AsyncStream<String>.makeStream()
         let (release, finish) = AsyncStream<Bool>.makeStream()
         func start(_ path: String) -> Task<Data, Error> {

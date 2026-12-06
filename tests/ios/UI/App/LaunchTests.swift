@@ -105,9 +105,19 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(app.buttons["navigationRailToggle"].exists)
         XCTAssertFalse(app.buttons["nav.Deduplicate"].exists)
         for _ in 0..<4 where !app.buttons["Expand Utility"].isHittable { drawer.swipeUp() }
-        app.buttons["Expand Utility"].tap()
+        let utilityArrow = app.buttons["nav.arrow.Utility"]
+        XCTAssertEqual(utilityArrow.label, "Expand Utility")
+        utilityArrow.tap()
+        XCTAssertEqual(utilityArrow.label, "Collapse Utility")
         XCTAssertTrue(app.buttons["nav.Deduplicate"].exists)
-        app.buttons["Collapse Utility"].tap()
+        XCTAssertTrue(app.buttons["nav.Timeline"].isSelected)
+        utilityArrow.tap()
+        XCTAssertEqual(utilityArrow.label, "Expand Utility")
+        XCTAssertFalse(app.buttons["nav.Deduplicate"].exists)
+        for leaf in ["Places", "Trash"] {
+            navigate(app, to: leaf)
+            XCTAssertTrue(app.navigationBars[leaf].waitForExistence(timeout: 5))
+        }
         navigate(app, to: "Photos")
         navigate(app, to: "Timeline")
         let before = try await metrics(origin)
@@ -120,11 +130,12 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.buttons["photo-1.jpg"].waitForExistence(timeout: 5))
         let after = try await metrics(origin)
         XCTAssertEqual(before["/api/v1/timeline/list"], after["/api/v1/timeline/list"], "Tab return must not reload the timeline")
+        navigate(app, to: "Utility")
+        navigate(app, to: "Utility")
         app.buttons["Library"].tap()
-        let navigation = app.descendants(matching: .any).matching(identifier: "libraryNavigation").firstMatch
-        for _ in 0..<4 where !app.buttons["Expand Utility"].isHittable { navigation.swipeUp() }
-        app.buttons["Expand Utility"].tap()
-        app.buttons["nav.Deduplicate"].tap()
+        XCTAssertEqual(utilityArrow.label, "Collapse Utility")
+        XCTAssertTrue(app.buttons["nav.Deduplicate"].isSelected)
+        navigate(app, to: "Deduplicate")
         let comparison = app.buttons["View comparison"]
         XCTAssertTrue(comparison.waitForExistence(timeout: 10))
         for _ in 0..<4 where !comparison.isHittable { app.swipeUp() }
@@ -475,6 +486,11 @@ final class LaunchTests: XCTestCase {
             if ["Timeline", "Photos", "Videos", "Screenshots", "Documents"].contains(destination) { navigation.swipeDown() } else { navigation.swipeUp() }
         }
         XCTAssertTrue(button.exists)
+        if ["Albums", "Map", "Places", "Faces", "Trash"].contains(destination) {
+            XCTAssertFalse(app.buttons["Expand \(destination)"].exists)
+            XCTAssertFalse(app.buttons["Collapse \(destination)"].exists)
+            XCTAssertFalse(app.buttons["nav.arrow.\(destination)"].exists)
+        }
         button.tap()
     }
 

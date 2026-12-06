@@ -51,9 +51,11 @@ final class PhysicalBrowsingTests: XCTestCase {
             XCTAssertFalse(app.buttons["Library"].exists)
             let originalLabel = toggle.label
             verifyNavigationFooter(app, toggle: toggle)
+            if originalLabel == "Expand navigation" { verifyRailSubmenu(app, toggle: toggle) }
             toggle.tap()
             let savedLabel = originalLabel == "Expand navigation" ? "Collapse navigation" : "Expand navigation"
             XCTAssertEqual(toggle.label, savedLabel)
+            if savedLabel == "Expand navigation" { verifyRailSubmenu(app, toggle: toggle) }
             verifyNavigationFooter(app, toggle: toggle)
             app.terminate()
             app.launch()
@@ -65,6 +67,27 @@ final class PhysicalBrowsingTests: XCTestCase {
         }
         capture(app, "Timeline landscape")
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    @MainActor private func verifyRailSubmenu(_ app: XCUIApplication, toggle: XCUIElement) {
+        let photos = app.buttons["nav.Photos"]
+        let timeline = app.buttons["nav.Timeline"]
+        let arrow = app.buttons["nav.arrow.Timeline"]
+        let drawer = app.descendants(matching: .any).matching(identifier: "libraryNavigation").firstMatch
+        for _ in 0..<5 where !timeline.isHittable { drawer.swipeDown() }
+        if arrow.label == "Expand Timeline" { arrow.tap() }
+        XCTAssertTrue(photos.isHittable)
+        XCTAssertLessThan(photos.frame.height, timeline.frame.height)
+        capture(app, "Timeline landscape rail submenu")
+        photos.tap()
+        XCTAssertTrue(photos.isSelected)
+        XCTAssertTrue(timeline.isSelected)
+        XCTAssertEqual(toggle.label, "Expand navigation")
+        arrow.tap()
+        XCTAssertFalse(photos.exists)
+        arrow.tap()
+        XCTAssertTrue(photos.exists)
+        timeline.tap()
     }
 
     @MainActor func testMediaPlaybackReadOnly() throws {

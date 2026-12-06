@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from '../../../../src/frontend/node_modules/react-router-dom'
+import { MemoryRouter, useLocation } from '../../../../src/frontend/node_modules/react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +16,10 @@ vi.mock('../../../../src/frontend/hooks/useAuth', () => ({
 }))
 
 import Sidebar from '../../../../src/frontend/components/layout/Sidebar'
+
+function LocationProbe() {
+  return <output data-testid="location">{useLocation().pathname}</output>
+}
 
 describe('Sidebar', () => {
   afterEach(() => {
@@ -83,10 +87,49 @@ describe('Sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Expand Sidebar' }))
     expect(toggleCollapse).toHaveBeenCalledOnce()
     expect(screen.getByRole('link', { name: 'Download Android app' })).toBeTruthy()
+    for (const label of ['Albums', 'Map', 'Places', 'Faces', 'Trash']) {
+      expect(screen.getByRole('link', { name: label }).querySelector('[data-nav-arrow]')).toBeNull()
+    }
     for (const label of ['Timeline', 'Albums', 'Map', 'Places', 'Faces', 'Utility', 'Trash']) {
       expect(screen.getByRole('link', { name: label })).toBeTruthy()
       expect(screen.queryByText(label)).toBeNull()
     }
+  })
+
+  it('keeps leaf arrows pointing right and gives only group arrows a toggle action', async () => {
+    mocks.user.role = 'admin'
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/albums']}>
+        <Sidebar isCollapsed={false} isMobileOpen toggleCollapse={vi.fn()} onNavigate={vi.fn()} />
+        <LocationProbe />
+      </MemoryRouter>
+    )
+    const link = (name: string) => screen.getByRole('link', { name })
+    const control = (name: string) => screen.getByRole('button', { name })
+    for (const name of ['Albums', 'Map', 'Places', 'Faces', 'Trash']) {
+      const arrow = link(name).querySelector('[data-nav-arrow]')!
+      expect(arrow.getAttribute('data-nav-arrow')).toBe('right')
+      await user.click(arrow)
+      expect(screen.getByTestId('location').textContent).toBe('/' + name.toLowerCase())
+      expect(link(name).querySelector('[data-nav-arrow="right"]')).toBeTruthy()
+      expect(link(name).querySelector('[data-nav-arrow="down"]')).toBeNull()
+      for (const action of ['Expand', 'Collapse']) {
+        expect(screen.queryByRole('button', { name: action + ' ' + name })).toBeNull()
+      }
+    }
+    for (const name of ['Timeline', 'Utility', 'Admin']) {
+      expect(control('Expand ' + name).querySelector('[data-nav-arrow="right"]')).toBeTruthy()
+    }
+    await user.click(control('Expand Timeline'))
+    expect(control('Collapse Timeline').querySelector('[data-nav-arrow="down"]')).toBeTruthy()
+    expect(link('Photos')).toBeTruthy()
+    expect(screen.getByTestId('location').textContent).toBe('/trash')
+    await user.click(control('Collapse Timeline'))
+    expect(screen.queryByRole('link', { name: 'Photos' })).toBeNull()
+    await user.click(link('Timeline'))
+    expect(screen.getByTestId('location').textContent).toBe('/timeline')
+    expect(control('Expand Timeline').getAttribute('aria-expanded')).toBe('false')
   })
 
   it('shows the expandable Admin menu below Trash only for administrators', async () => {

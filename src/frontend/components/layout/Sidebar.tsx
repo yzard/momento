@@ -86,12 +86,26 @@ interface NavSectionProps {
   onNavigate: () => void
 }
 
+function NavArrow({ direction }: { direction: 'right' | 'down' }) {
+  return (
+    <ChevronRight
+      aria-hidden="true"
+      data-nav-arrow={direction}
+      className={cn(
+        'h-4 w-4 transition-transform duration-200 motion-reduce:transition-none',
+        direction === 'down' && 'rotate-90'
+      )}
+    />
+  )
+}
+
 function PrimaryNavLink({
   item,
   isCollapsed,
   search,
+  showLeafArrow,
   onNavigate,
-}: Omit<NavSectionProps, 'childPlacement'> & { search: string }) {
+}: Omit<NavSectionProps, 'childPlacement'> & { search: string; showLeafArrow: boolean }) {
   return (
     <NavLink
       to={`${item.to}${search}`}
@@ -122,6 +136,14 @@ function PrimaryNavLink({
             strokeWidth={1.75}
           />
           {!isCollapsed && <span className="whitespace-nowrap">{item.label}</span>}
+          {showLeafArrow && (
+            <span
+              aria-hidden="true"
+              className="ml-auto flex h-5 w-6 shrink-0 items-center justify-center"
+            >
+              <NavArrow direction="right" />
+            </span>
+          )}
         </>
       )}
     </NavLink>
@@ -210,6 +232,7 @@ function NavSection({ item, isCollapsed, childPlacement, onNavigate }: NavSectio
       <div className="flex items-center">
         <PrimaryNavLink
           item={item}
+          showLeafArrow={!hasChildren && !isCollapsed}
           isCollapsed={isCollapsed}
           search={search}
           onNavigate={onNavigate}
@@ -225,13 +248,7 @@ function NavSection({ item, isCollapsed, childPlacement, onNavigate }: NavSectio
               isCollapsed ? 'h-11 w-8' : 'mr-1 h-11 w-11'
             )}
           >
-            <ChevronRight
-              aria-hidden="true"
-              className={cn(
-                'h-4 w-4 transition-transform duration-200 motion-reduce:transition-none',
-                isExpanded && 'rotate-90'
-              )}
-            />
+            <NavArrow direction={isExpanded ? 'down' : 'right'} />
           </button>
         )}
       </div>
