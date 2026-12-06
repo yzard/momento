@@ -9,7 +9,6 @@ import {
   Database,
   FileText,
   Folder,
-  LogOut,
   UsersRound,
   Image as ImageIcon,
   Map as MapIcon,
@@ -280,37 +279,24 @@ function SidebarAccountControls({
   isCollapsed,
   onNavigate,
 }: Pick<SidebarProps, 'isCollapsed' | 'onNavigate'>) {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
 
   return (
-    <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'gap-2')}>
-      <NavLink
-        to="/settings"
-        onClick={onNavigate}
-        aria-label="Open account settings"
-        title={user?.username ?? 'Account'}
-        className={cn(
-          'flex items-center rounded-lg text-foreground transition-colors duration-200 hover:bg-muted/50',
-          isCollapsed ? 'justify-center p-1' : 'min-w-0 flex-1 gap-3 p-1.5'
-        )}
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-          {user?.username?.[0]?.toUpperCase()}
-        </span>
-        {!isCollapsed && <span className="truncate text-sm font-medium">{user?.username}</span>}
-      </NavLink>
-      {!isCollapsed && (
-        <button
-          type="button"
-          onClick={logout}
-          aria-label="Logout"
-          title="Logout"
-          className="cursor-pointer rounded-lg p-2 text-muted-foreground transition-colors duration-200 hover:bg-destructive/10 hover:text-destructive"
-        >
-          <LogOut className="h-5 w-5" strokeWidth={2} />
-        </button>
+    <NavLink
+      to="/settings"
+      onClick={onNavigate}
+      aria-label="Open account settings"
+      title={user?.username ?? 'Account'}
+      className={cn(
+        'flex items-center rounded-lg text-foreground transition-colors duration-200 hover:bg-muted/50',
+        isCollapsed ? 'justify-center p-1' : 'min-w-0 gap-3 p-1.5'
       )}
-    </div>
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+        {user?.username?.[0]?.toUpperCase()}
+      </span>
+      {!isCollapsed && <span className="truncate text-sm font-medium">{user?.username}</span>}
+    </NavLink>
   )
 }
 

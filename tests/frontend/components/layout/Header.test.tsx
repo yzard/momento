@@ -20,6 +20,6 @@ describe('Header', () => {
     expect(screen.queryByText(/Welcome back/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open account settings' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /logout|sign out/i })).toBeNull()
   })
 })

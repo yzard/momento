@@ -3,7 +3,7 @@ import { MemoryRouter } from '../../../../src/frontend/node_modules/react-router
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../../src/frontend/hooks/useAuth', () => ({
-  useAuth: () => ({ user: { username: 'admin' }, logout: vi.fn() }),
+  useAuth: () => ({ user: { username: 'admin' } }),
 }))
 
 import Layout from '../../../../src/frontend/components/layout/Layout'

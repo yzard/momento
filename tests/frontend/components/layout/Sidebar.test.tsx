@@ -4,14 +4,12 @@ import { MemoryRouter, useLocation } from '../../../../src/frontend/node_modules
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  logout: vi.fn(),
   user: { username: 'alice', role: 'user' as 'admin' | 'user' },
 }))
 
 vi.mock('../../../../src/frontend/hooks/useAuth', () => ({
   useAuth: () => ({
     user: mocks.user,
-    logout: mocks.logout,
   }),
 }))
 
@@ -63,26 +61,40 @@ describe('Sidebar', () => {
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull()
   })
 
-  it('shows only accessible navigation icons and no labels while collapsed', async () => {
-    const user = userEvent.setup()
-    const toggleCollapse = vi.fn()
-    const { rerender } = render(
+  it.each([
+    { mode: 'expanded desktop', isCollapsed: false, isMobileOpen: false },
+    { mode: 'collapsed desktop', isCollapsed: true, isMobileOpen: false },
+    { mode: 'mobile sheet', isCollapsed: false, isMobileOpen: true },
+  ])('links to Settings without a sign-out control in the $mode sidebar', (props) => {
+    const { isCollapsed, isMobileOpen } = props
+    render(
       <MemoryRouter>
-        <Sidebar isCollapsed={false} isMobileOpen toggleCollapse={vi.fn()} onNavigate={vi.fn()} />
+        <Sidebar
+          isCollapsed={isCollapsed}
+          isMobileOpen={isMobileOpen}
+          toggleCollapse={vi.fn()}
+          onNavigate={vi.fn()}
+        />
       </MemoryRouter>
     )
 
-    await user.click(screen.getByRole('button', { name: 'Logout' }))
-    expect(mocks.logout).toHaveBeenCalledOnce()
+    expect(screen.getByRole('link', { name: 'Open account settings' }).getAttribute('href')).toBe(
+      '/settings'
+    )
+    const signOut = { name: /log out|logout|sign out/i }
+    expect(screen.queryByRole('button', signOut)).toBeNull()
+    expect(screen.queryByRole('link', signOut)).toBeNull()
+  })
 
-    rerender(
+  it('shows only accessible navigation icons and no labels while collapsed', async () => {
+    const user = userEvent.setup()
+    const toggleCollapse = vi.fn()
+    render(
       <MemoryRouter>
         <Sidebar isCollapsed isMobileOpen toggleCollapse={toggleCollapse} onNavigate={vi.fn()} />
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('link', { name: 'Open account settings' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull()
     expect(screen.queryByText('v1.0.0')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Expand Sidebar' }))
     expect(toggleCollapse).toHaveBeenCalledOnce()
