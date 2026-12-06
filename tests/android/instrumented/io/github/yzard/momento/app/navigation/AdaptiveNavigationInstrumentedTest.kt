@@ -102,7 +102,7 @@ class AdaptiveNavigationInstrumentedTest {
         rule.onNodeWithText("October 2027").assertIsDisplayed()
     }
 
-    @Test fun phoneDrawerBecomesAPersistentLandscapeRail() {
+    @Test fun phoneDrawerBecomesAPersistentRailAtTabletSize() {
         withNavigationWindow { settings, size, capabilityRequests ->
             val menu = rule.onNodeWithTag("timeline-menu-button")
             rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Open navigation menu")).fetchSemanticsNodes().isNotEmpty() }
@@ -353,6 +353,11 @@ class AdaptiveNavigationInstrumentedTest {
                 resize(411, 914)
                 val phoneMidpoint = opening("wide_drawer", menu)
                 shot("cover_drawer_wide")
+                rule.onNode(hasText("Timeline") and hasAnyAncestor(hasTestTag("navigation-panel"))).performClick()
+                resize(914, 411)
+                menu.assertIsDisplayed().performClick()
+                expand.assertDoesNotExist()
+                shot("phone_landscape")
                 rule.onNode(hasText("Timeline") and hasAnyAncestor(hasTestTag("navigation-panel"))).performClick()
                 resize(832, 750)
                 shot("rail_collapsed")
