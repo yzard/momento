@@ -95,6 +95,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -724,7 +725,7 @@ private fun MainShell(
                     drawerContentColor = momentoGlassPanelColors().content,
                     windowInsets = WindowInsets(0, 0, 0, 0),
                 ) { navigation() }
-                Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
+                Box(Modifier.weight(1f).clipToBounds().consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
                     movablePage(page)
                 }
             }

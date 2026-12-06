@@ -52,6 +52,7 @@ import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.momentoGridGap
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
@@ -165,6 +166,7 @@ fun TrashScreen(repository: MomentoRepository) {
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

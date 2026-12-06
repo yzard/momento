@@ -61,6 +61,7 @@ import io.github.yzard.momento.core.ui.ScheduledThumbnail
 import io.github.yzard.momento.core.cache.MediaAssetRef
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.momentoMediaScrim
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
@@ -167,6 +168,7 @@ fun FacesScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

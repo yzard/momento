@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.core.data.AdministrationRepository
 import io.github.yzard.momento.core.data.RequestResult
@@ -208,6 +209,7 @@ internal fun AdminPageScaffold(
                 }
             }
         },
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

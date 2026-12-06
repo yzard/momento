@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.core.data.AuthenticatedMediaRepository
 import io.github.yzard.momento.core.model.Media
@@ -41,6 +42,7 @@ fun MomentoCollectionDetail(
         backContentDescription = backContentDescription,
         onBack = close,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = reserveBottomControls,
         edgeToEdgeContent = true,
         bottomContent = bottomContent,

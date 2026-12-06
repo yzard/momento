@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withClip
@@ -57,6 +58,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.yzard.momento.BuildConfig
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
@@ -444,6 +446,7 @@ fun NativeMapScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.FLOATING,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,
@@ -451,7 +454,7 @@ fun NativeMapScreen(
     ) { contentPadding ->
         val mapBackdrop = rememberMomentoBackdrop()
         AndroidView(
-            modifier = Modifier.fillMaxSize().momentoBackdropSource(mapBackdrop),
+            modifier = Modifier.fillMaxSize().testTag("map-view").momentoBackdropSource(mapBackdrop),
             factory = { mapView },
             onRelease = { releasedView ->
                 releasedView.removeMapListener(ownedMapView.listener)

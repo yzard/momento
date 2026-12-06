@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -19,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -56,6 +60,8 @@ fun momentoPageLayout(
     )
 }
 
+enum class MomentoPageHeaderStyle { BACKDROP, FLOATING }
+
 @Composable
 fun MomentoPageScaffold(
     title: String,
@@ -64,6 +70,7 @@ fun MomentoPageScaffold(
     backContentDescription: String?,
     onBack: (() -> Unit)?,
     trailingContent: (@Composable RowScope.() -> Unit)?,
+    headerStyle: MomentoPageHeaderStyle,
     reserveBottomControls: Boolean,
     edgeToEdgeContent: Boolean,
     bottomContent: (@Composable BoxScope.() -> Unit)?,
@@ -94,19 +101,36 @@ fun MomentoPageScaffold(
             )
         }
         CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
-            MomentoGlassBar(modifier = Modifier.align(Alignment.TopStart)) {
-                MomentoPageHeader(
-                    title = title,
-                    subtitle = subtitle,
-                    titleAction = titleAction,
-                    modifier = Modifier,
-                    leadingContent = onBack?.let { backAction ->
-                        {
-                            MomentoFloatingIconButton(MomentoFloatingSize.REGULAR, Icons.AutoMirrored.Filled.ArrowBack, requireNotNull(backContentDescription), backAction)
+            when (headerStyle) {
+                MomentoPageHeaderStyle.BACKDROP -> MomentoGlassBar(modifier = Modifier.align(Alignment.TopStart)) {
+                    MomentoPageHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        titleAction = titleAction,
+                        modifier = Modifier,
+                        leadingContent = onBack?.let { backAction ->
+                            {
+                                MomentoFloatingIconButton(MomentoFloatingSize.REGULAR, Icons.AutoMirrored.Filled.ArrowBack, requireNotNull(backContentDescription), backAction)
+                            }
+                        },
+                        trailingContent = trailingContent,
+                    )
+                }
+                MomentoPageHeaderStyle.FLOATING -> {
+                    require(subtitle == null && titleAction == null && onBack == null && trailingContent == null) {
+                        "Floating page headers support a title only"
+                    }
+                    Box(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
+                        Row(
+                            Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MomentoFloatingGlassSurface(MomentoFloatingSize.LARGE, Modifier.testTag("page-title-capsule")) {
+                                MomentoPageTitle(title, Modifier.padding(horizontal = 16.dp))
+                            }
                         }
-                    },
-                    trailingContent = trailingContent,
-                )
+                    }
+                }
             }
             if (bottomContent != null) {
                 Box(

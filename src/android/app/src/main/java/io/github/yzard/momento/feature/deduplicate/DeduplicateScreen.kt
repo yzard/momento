@@ -45,6 +45,7 @@ import io.github.yzard.momento.core.data.RequestResult
 import io.github.yzard.momento.core.data.runRequest
 import io.github.yzard.momento.core.data.userMessage
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.designsystem.MomentoSelectionAction
 import io.github.yzard.momento.app.designsystem.MomentoSelectionDock
@@ -208,6 +209,7 @@ fun DeduplicateScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,
