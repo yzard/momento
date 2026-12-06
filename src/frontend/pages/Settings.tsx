@@ -8,11 +8,15 @@ import {
 } from '../lib/mediaLoading/cache/limit'
 import { mediaCache } from '../lib/mediaLoading/cache/mediaCache'
 import { scheduler } from '../lib/mediaLoading/loadScheduler'
-import { AlertTriangle, Monitor, Moon, Sun } from 'lucide-react'
+import { AlertTriangle, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import PasswordChangeForm from '../components/auth/PasswordChangeForm'
+import ConfirmationDialog from '../components/common/ConfirmationDialog'
 import AndroidAppDownloadLink from '../components/layout/AndroidAppDownloadLink'
 import { PageFrame, PageHeader } from '../components/layout/PageLayout'
+import Button from '../components/ui/Button'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../hooks/useTheme'
 import type { ThemePreference } from '../lib/theme'
@@ -111,7 +115,10 @@ function MediaCacheSettings() {
   )
 }
 
-function SecuritySettings({ mustChangePassword }: { mustChangePassword: boolean }) {
+function SecuritySettings() {
+  const { user, logout } = useAuth()
+  const [showConfirmation, setShowConfirmation] = useState(false)
+  const signOutButton = useRef<HTMLButtonElement>(null)
   return (
     <section aria-labelledby="security-title">
       <h2
@@ -125,7 +132,7 @@ function SecuritySettings({ mustChangePassword }: { mustChangePassword: boolean 
           <p className="mb-4 text-callout text-muted-foreground">
             Update your password and security settings.
           </p>
-          {mustChangePassword && (
+          {user?.mustChangePassword && (
             <div className="mb-6 flex items-start gap-3 rounded-md border border-amber-500/20 bg-amber-500/10 p-4">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
               <div>
@@ -139,7 +146,37 @@ function SecuritySettings({ mustChangePassword }: { mustChangePassword: boolean 
           )}
           <PasswordChangeForm layout="settings" onComplete={() => undefined} />
         </div>
+        <div className="hairline-t px-4 py-3 sm:px-6">
+          <Button
+            ref={signOutButton}
+            variant="tinted"
+            icon={<LogOut className="h-4 w-4" />}
+            aria-haspopup="dialog"
+            onClick={() => setShowConfirmation(true)}
+          >
+            Sign out
+          </Button>
+        </div>
       </div>
+      {showConfirmation &&
+        createPortal(
+          <ConfirmationDialog
+            title="Sign out?"
+            description="Are you sure you want to sign out?"
+            confirmLabel="Sign out"
+            isProcessing={false}
+            destructive={false}
+            onCancel={() => {
+              setShowConfirmation(false)
+              signOutButton.current?.focus()
+            }}
+            onConfirm={() => {
+              setShowConfirmation(false)
+              void logout()
+            }}
+          />,
+          document.body
+        )}
     </section>
   )
 }
@@ -171,7 +208,6 @@ function LocationAttribution() {
 }
 
 export default function Settings() {
-  const { user } = useAuth()
   return (
     <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
       <PageFrame className="animate-fade-in">
@@ -204,7 +240,7 @@ export default function Settings() {
               </div>
             </section>
           </div>
-          <SecuritySettings mustChangePassword={Boolean(user?.mustChangePassword)} />
+          <SecuritySettings />
         </div>
         <LocationAttribution />
       </PageFrame>

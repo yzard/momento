@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { IdbUnitStore } from '../../../src/frontend/lib/mediaLoading/cache/idbUnitStore'
 import { mediaCache } from '../../../src/frontend/lib/mediaLoading/cache/mediaCache'
 import { unitIdentity } from '../../../src/frontend/lib/mediaLoading/cache/unitKey'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,6 +11,7 @@ import Settings from '../../../src/frontend/pages/Settings'
 
 const mocks = vi.hoisted(() => ({
   changePassword: vi.fn(),
+  logout: vi.fn(),
   user: { username: 'alice', role: 'user', isReserved: false, mustChangePassword: false },
 }))
 const storedValues = new Map<string, string>()
@@ -22,7 +23,7 @@ const testLocalStorage = {
 }
 
 vi.mock('../../../src/frontend/hooks/useAuth', () => ({
-  useAuth: () => ({ user: mocks.user, changePassword: mocks.changePassword }),
+  useAuth: () => ({ user: mocks.user, changePassword: mocks.changePassword, logout: mocks.logout }),
 }))
 beforeEach(() => {
   vi.stubGlobal('localStorage', testLocalStorage)
@@ -47,6 +48,37 @@ function renderSettings() {
 }
 
 describe('Settings', () => {
+  it('keeps the session and returns focus when the user cancels sign out', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+
+    const trigger = screen.getByRole('button', { name: 'Sign out' })
+    await user.click(trigger)
+    const dialog = screen.getByRole('alertdialog', { name: 'Sign out?' })
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    expect(document.activeElement).toBe(cancel)
+    await user.click(cancel)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+
+    await user.keyboard('{Enter}{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(mocks.logout).not.toHaveBeenCalled()
+  })
+
+  it('signs out exactly once when the user confirms', async () => {
+    const user = userEvent.setup()
+    renderSettings()
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Sign out?' })
+    expect(mocks.logout).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out' }))
+    expect(mocks.logout).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('offers the server-bundled Android release', () => {
     renderSettings()
 
