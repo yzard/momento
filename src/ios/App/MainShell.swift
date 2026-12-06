@@ -102,10 +102,11 @@ struct MainShell: View {
         .onChange(of: selected) { previous, destination in visited.formUnion([previous, destination]); navigationOpen = false }
     }
     private func drawer(width: CGFloat, permanent: Bool) -> some View {
-        NavigationDrawer(
+        let toggleRail: (() -> Void)? = permanent ? { toggleRailCollapsed() } : nil
+        return NavigationDrawer(
             selected: selected,
             collapsed: permanent && railCollapsed,
-            toggleRail: permanent ? toggleRailCollapsed : nil,
+            toggleRail: toggleRail,
             select: { selected = $0; navigationOpen = false }
         )
         .frame(width: width)
