@@ -56,7 +56,6 @@ export default {
         ring: 'hsl(var(--ring))',
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
-        sidebar: 'hsl(var(--sidebar))',
         'glass-foreground': 'hsl(var(--glass-foreground))',
         'glass-secondary': 'hsl(var(--glass-secondary-foreground))',
         primary: {

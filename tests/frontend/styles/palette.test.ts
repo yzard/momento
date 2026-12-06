@@ -30,7 +30,6 @@ const neutral = [
   'glass-edge',
   'scrim-media',
   'separator',
-  'sidebar',
 ]
 
 function luminance(lightness: number) {

@@ -61,7 +61,6 @@
     --scrim-modal-alpha: 0.32;
     --separator: 0 0% 0%;
     --separator-alpha: 0.12;
-    --sidebar: 0 0% 97%;
 
     --glass-blur: 24px;
     --glass-thick-blur: 40px;
@@ -114,7 +113,6 @@
     --scrim-modal-alpha: 0.55;
     --separator: 0 0% 100%;
     --separator-alpha: 0.16;
-    --sidebar: 0 0% 6%;
     --shadow-float: 0 8px 32px hsl(0 0% 0% / 0.5), 0 1px 3px hsl(0 0% 0% / 0.4);
   }
 

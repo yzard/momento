@@ -62,6 +62,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.PermanentDrawerSheet
@@ -648,7 +649,11 @@ private fun MainShell(
                 railCollapsed = next
                 scope.launch { settingsStore.setNavigationRailCollapsed(next) }
             }) else null,
-            backdrop = if (showShellOverlay && !permanent) shellBackdrop else null,
+            container = if (permanent) {
+                NavigationContainer.Continuous
+            } else {
+                NavigationContainer.Sheet(if (showShellOverlay) shellBackdrop else null)
+            },
             select = { selected ->
                 if (permanent) shellState.navigate(selected)
                 else scope.launch {
@@ -783,6 +788,11 @@ private fun CapabilityErrorBanner(message: String, retry: () -> Unit, modifier: 
     }
 }
 
+private sealed interface NavigationContainer {
+    data object Continuous : NavigationContainer
+    data class Sheet(val backdrop: MomentoBackdrop?) : NavigationContainer
+}
+
 @Composable
 private fun NavigationDestinations(
     destination: Destination,
@@ -790,7 +800,7 @@ private fun NavigationDestinations(
     user: User?,
     collapsed: Boolean,
     toggleRail: (() -> Unit)?,
-    backdrop: MomentoBackdrop?,
+    container: NavigationContainer,
     select: (Destination) -> Unit,
 ) {
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
@@ -817,14 +827,7 @@ private fun NavigationDestinations(
         selectedBadgeColor = colors.content,
         unselectedBadgeColor = colors.content,
     )
-    MomentoGlassSurface(
-        modifier = Modifier.fillMaxSize().testTag("navigation-panel"),
-        shape = RectangleShape,
-        material = MomentoGlassMaterial.THICK,
-        fillOverride = null,
-        elevated = false,
-        backdrop = backdrop,
-    ) {
+    val destinations: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
@@ -908,6 +911,23 @@ private fun NavigationDestinations(
                 }
             }
         }
+    }
+    when (container) {
+        NavigationContainer.Continuous -> Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("navigation-panel"),
+            propagateMinConstraints = true,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.content, content = destinations)
+        }
+        is NavigationContainer.Sheet -> MomentoGlassSurface(
+            modifier = Modifier.fillMaxSize().testTag("navigation-panel"),
+            shape = RectangleShape,
+            material = MomentoGlassMaterial.THICK,
+            fillOverride = null,
+            elevated = false,
+            backdrop = container.backdrop,
+            content = destinations,
+        )
     }
 }
 

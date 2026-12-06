@@ -39,6 +39,18 @@ class MomentoThemeTest {
     }
 
     @Test
+    fun navigationSelectionStaysVisibleOnTheContentBackground() {
+        for (dark in listOf(false, true)) {
+            val background = momentoColorScheme(dark).background
+            val colors = momentoGlassPanelColors(dark)
+            val selected = colors.selected.compositeOver(background)
+            assertTrue(selected != background)
+            assertTrue(contrast(colors.content, selected) >= 4.5)
+            assertTrue(contrast(colors.content, background) >= 4.5)
+        }
+    }
+
+    @Test
     fun panelColorsStayReadableInEveryGlassModeAndMaterial() {
         for (dark in listOf(false, true)) {
             val colors = momentoGlassPanelColors(dark)
