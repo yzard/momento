@@ -7,6 +7,10 @@ import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
@@ -78,6 +82,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import io.github.yzard.momento.core.ui.LocalMediaOrigin
@@ -124,7 +129,6 @@ import io.github.yzard.momento.BuildConfig
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
 import io.github.yzard.momento.app.designsystem.LocalMomentoDarkTheme
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
-import io.github.yzard.momento.app.designsystem.MomentoBackdrop
 import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
 import io.github.yzard.momento.app.designsystem.MomentoGlassSurface
 import io.github.yzard.momento.app.designsystem.MomentoTheme
@@ -134,6 +138,9 @@ import io.github.yzard.momento.app.designsystem.momentoBackdropSource
 import io.github.yzard.momento.app.designsystem.momentoExtraLargeRadius
 import io.github.yzard.momento.app.designsystem.momentoGlassPanelColors
 import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaDark
+import io.github.yzard.momento.app.designsystem.momentoNavigationPaneTween
+import io.github.yzard.momento.app.designsystem.momentoNavigationPaneWidth
+import io.github.yzard.momento.app.designsystem.momentoNavigationRailWidth
 import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaLight
 import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop
 import io.github.yzard.momento.app.navigation.Destination
@@ -573,7 +580,7 @@ private fun MainShell(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val permanent = permanentNavigation(configuration.screenWidthDp, configuration.screenHeightDp)
+    val permanent = permanentNavigation(configuration.screenWidthDp, configuration.smallestScreenWidthDp)
     val drawerState = key(permanent) { rememberDrawerState(DrawerValue.Closed) }
     val modalOpen = !permanent && drawerState.isOpen
     val performLogout: () -> Unit = {
@@ -639,22 +646,17 @@ private fun MainShell(
         momentoModalScrimAlphaLight
     }
     var railCollapsed by remember(settingsStore) { mutableStateOf(settings.navigationRailCollapsed) }
-    val navigation: @Composable () -> Unit = {
+    val navigation: @Composable (Boolean) -> Unit = { collapsed ->
         NavigationDestinations(
             destination = shellState.destination,
             capabilityState = capabilityState,
             user = user,
-            collapsed = permanent && railCollapsed,
+            collapsed = collapsed,
             toggleRail = if (permanent) ({
                 val next = !railCollapsed
                 railCollapsed = next
                 scope.launch { settingsStore.setNavigationRailCollapsed(next) }
             }) else null,
-            container = if (permanent) {
-                NavigationContainer.Continuous
-            } else {
-                NavigationContainer.Sheet(if (showShellOverlay) shellBackdrop else null)
-            },
             select = { selected ->
                 if (permanent) shellState.navigate(selected)
                 else scope.launch {
@@ -705,7 +707,13 @@ private fun MainShell(
                             timelinePeriod = shellState.timelinePeriod,
                             searchQuery = shellState.timelineSearchQuery,
                             selectTimelinePeriod = shellState::selectTimelinePeriod,
-                            openMenu = if (permanent) null else ({ scope.launch { drawerState.open() } }),
+                            openMenu = if (permanent) null else ({
+                                scope.launch {
+                                    // Start on the composition frame, as the pane's animated width does.
+                                    withFrameNanos { }
+                                    drawerState.open()
+                                }
+                            }),
                             search = { query ->
                                 shellState.updateTimelineSearchQuery(query)
                             },
@@ -717,14 +725,26 @@ private fun MainShell(
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (permanent) {
+            val width by animateDpAsState(
+                targetValue = if (railCollapsed) momentoNavigationRailWidth else momentoNavigationPaneWidth,
+                animationSpec = momentoNavigationPaneTween(),
+                label = "navigation-pane-width",
+            )
+            val showRail = railCollapsed && width == momentoNavigationRailWidth
             Row(Modifier.fillMaxSize()) {
                 PermanentDrawerSheet(
-                    modifier = Modifier.width(if (railCollapsed) 80.dp else 280.dp),
+                    modifier = Modifier.width(width),
                     drawerShape = RectangleShape,
                     drawerContainerColor = Color.Transparent,
                     drawerContentColor = momentoGlassPanelColors().content,
+                    drawerTonalElevation = 0.dp,
                     windowInsets = WindowInsets(0, 0, 0, 0),
-                ) { navigation() }
+                ) {
+                    Box(Modifier.fillMaxSize().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true)
+                        .requiredWidth(if (showRail) momentoNavigationRailWidth else momentoNavigationPaneWidth)) {
+                        navigation(showRail)
+                    }
+                }
                 Box(Modifier.weight(1f).clipToBounds().consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
                     movablePage(page)
                 }
@@ -737,13 +757,13 @@ private fun MainShell(
                     shellState.destination != Destination.MAP,
                 drawerContent = {
                     ModalDrawerSheet(
-                        modifier = Modifier.width(280.dp),
+                        modifier = Modifier.width(momentoNavigationPaneWidth),
                         drawerShape = RectangleShape,
                         drawerContainerColor = Color.Transparent,
                         drawerContentColor = momentoGlassPanelColors().content,
                         drawerTonalElevation = 0.dp,
                         windowInsets = WindowInsets(0, 0, 0, 0),
-                    ) { navigation() }
+                    ) { navigation(false) }
                 },
             ) { movablePage(page) }
         }
@@ -789,11 +809,6 @@ private fun CapabilityErrorBanner(message: String, retry: () -> Unit, modifier: 
     }
 }
 
-private sealed interface NavigationContainer {
-    data object Continuous : NavigationContainer
-    data class Sheet(val backdrop: MomentoBackdrop?) : NavigationContainer
-}
-
 @Composable
 private fun NavigationDestinations(
     destination: Destination,
@@ -801,7 +816,6 @@ private fun NavigationDestinations(
     user: User?,
     collapsed: Boolean,
     toggleRail: (() -> Unit)?,
-    container: NavigationContainer,
     select: (Destination) -> Unit,
 ) {
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
@@ -868,7 +882,7 @@ private fun NavigationDestinations(
                     )
                 }
                 items(collectionDestinations) { item ->
-                    DrawerDestinationItem(item, destination, collapsed, drawerItemColors, leafArrow = true, select = select)
+                    DrawerDestinationItem(item, destination, collapsed, drawerItemColors, trailingArrow = true, select = select)
                 }
                 if (visibleUtilityDestinations.isNotEmpty()) item {
                     DrawerGroup(
@@ -884,7 +898,7 @@ private fun NavigationDestinations(
                     )
                 }
                 item {
-                    DrawerDestinationItem(Destination.TRASH, destination, collapsed, drawerItemColors, leafArrow = true, select = select)
+                    DrawerDestinationItem(Destination.TRASH, destination, collapsed, drawerItemColors, trailingArrow = true, select = select)
                 }
                 if (visibleAdminDestinations.isNotEmpty()) item {
                     DrawerGroup(
@@ -901,34 +915,25 @@ private fun NavigationDestinations(
                 }
             }
             HorizontalDivider()
-            Column(Modifier.padding(horizontal = 12.dp)) {
-                DrawerDestinationItem(Destination.SETTINGS, destination, collapsed, drawerItemColors, leafArrow = false, select = select)
+            Column(Modifier.padding(horizontal = if (collapsed) 8.dp else 12.dp)) {
+                DrawerDestinationItem(Destination.SETTINGS, destination, collapsed, drawerItemColors, trailingArrow = false, select = select)
                 if (toggleRail != null) {
-                    DrawerItem(
-                        if (collapsed) "Expand navigation" else "Collapse navigation",
-                        if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        false, collapsed, drawerItemColors, toggleRail, badge = null,
-                    )
+                    if (collapsed) {
+                        RailRow("Expand navigation", Icons.AutoMirrored.Filled.KeyboardArrowRight, false,
+                            toggleRail, RailTrailing.None, Role.Button)
+                    } else {
+                        PaneItem("Collapse navigation", Icons.AutoMirrored.Filled.KeyboardArrowLeft, false,
+                            drawerItemColors, toggleRail, badge = null)
+                    }
                 }
             }
         }
     }
-    when (container) {
-        NavigationContainer.Continuous -> Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("navigation-panel"),
-            propagateMinConstraints = true,
-        ) {
-            CompositionLocalProvider(LocalContentColor provides colors.content, content = destinations)
-        }
-        is NavigationContainer.Sheet -> MomentoGlassSurface(
-            modifier = Modifier.fillMaxSize().testTag("navigation-panel"),
-            shape = RectangleShape,
-            material = MomentoGlassMaterial.THICK,
-            fillOverride = null,
-            elevated = false,
-            backdrop = container.backdrop,
-            content = destinations,
-        )
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("navigation-panel"),
+        propagateMinConstraints = true,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides colors.content, content = destinations)
     }
 }
 
@@ -949,16 +954,9 @@ private fun DrawerGroup(
     val direction = if (expanded) NavArrowDirection.DOWN else NavArrowDirection.RIGHT
     val actionLabel = if (expanded) "Collapse $title" else "Expand $title"
     if (collapsed) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-            RailItem(title, icon, 24.dp, 48.dp, active, open, Modifier.weight(1f))
-            Box(
-                Modifier.size(32.dp, 48.dp).clickable(role = Role.Button, onClick = toggle)
-                    .semantics { contentDescription = actionLabel },
-                contentAlignment = Alignment.Center,
-            ) { NavArrowIcon(direction, title, 16.dp) }
-        }
+        RailRow(title, icon, active, open, RailTrailing.Toggle(direction, actionLabel, toggle), Role.Tab)
     } else {
-        DrawerItem(title, icon, active, false, colors, open, badge = {
+        PaneItem(title, icon, active, colors, open, badge = {
             IconButton(onClick = toggle, modifier = Modifier.semantics { contentDescription = actionLabel }) {
                 NavArrowIcon(direction, title, 24.dp)
             }
@@ -968,13 +966,14 @@ private fun DrawerGroup(
         if (collapsed) {
             Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 children.forEach { item ->
-                    RailItem(item.label, drawerIcon(item), 18.dp, 36.dp, item == destination, { select(item) }, Modifier.fillMaxWidth())
+                    RailItem(item.label, drawerIcon(item), 18.dp, item == destination,
+                        Modifier.fillMaxWidth().height(36.dp).selectable(item == destination, role = Role.Tab) { select(item) })
                 }
             }
         } else {
             Column(Modifier.padding(start = 20.dp)) {
                 children.forEach { item ->
-                    DrawerDestinationItem(item, destination, false, colors, leafArrow = false, select = select)
+                    DrawerDestinationItem(item, destination, false, colors, trailingArrow = false, select = select)
                 }
             }
         }
@@ -993,21 +992,45 @@ private fun NavArrowIcon(direction: NavArrowDirection, title: String, size: Dp) 
     )
 }
 
+private sealed interface RailTrailing {
+    data object None : RailTrailing
+    data object Navigate : RailTrailing
+    data class Toggle(val direction: NavArrowDirection, val label: String, val toggle: () -> Unit) : RailTrailing
+}
+
 @Composable
-private fun RailItem(
+private fun RailRow(
     title: String,
     icon: ImageVector,
-    iconSize: Dp,
-    height: Dp,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier,
+    trailing: RailTrailing,
+    role: Role,
 ) {
+    val action = if (role == Role.Button) Modifier.clickable(role = role, onClick = onClick)
+        else Modifier.selectable(selected, role = role, onClick = onClick)
+    val navigate = trailing == RailTrailing.Navigate
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(48.dp).then(if (navigate) action else Modifier)) {
+        RailItem(title, icon, 24.dp, selected, Modifier.weight(1f).fillMaxHeight().then(if (navigate) Modifier else action))
+        val toggle = if (trailing is RailTrailing.Toggle) {
+            Modifier.clickable(role = Role.Button, onClick = trailing.toggle)
+                .semantics { contentDescription = trailing.label }
+        } else Modifier
+        Box(Modifier.size(32.dp, 48.dp).then(toggle), contentAlignment = Alignment.Center) {
+            when (trailing) {
+                RailTrailing.None -> Unit
+                RailTrailing.Navigate -> NavArrowIcon(NavArrowDirection.RIGHT, title, 16.dp)
+                is RailTrailing.Toggle -> NavArrowIcon(trailing.direction, title, 16.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(title: String, icon: ImageVector, iconSize: Dp, selected: Boolean, modifier: Modifier) {
     val panel = momentoGlassPanelColors()
     Box(
-        modifier.height(height)
-            .background(if (selected) panel.selected else Color.Transparent, MaterialTheme.shapes.large)
-            .selectable(selected, role = Role.Tab, onClick = onClick),
+        modifier.background(if (selected) panel.selected else Color.Transparent, MaterialTheme.shapes.large),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = title, modifier = Modifier.size(iconSize), tint = panel.content) }
 }
@@ -1018,41 +1041,42 @@ private fun DrawerDestinationItem(
     selected: Destination,
     collapsed: Boolean,
     colors: NavigationDrawerItemColors,
-    leafArrow: Boolean,
+    trailingArrow: Boolean,
     select: (Destination) -> Unit,
 ) {
-    DrawerItem(item.label, drawerIcon(item), item == selected, collapsed, colors, { select(item) },
-        badge = if (leafArrow && !collapsed) ({
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                NavArrowIcon(NavArrowDirection.RIGHT, item.label, 24.dp)
-            }
-        }) else null,
-    )
+    val click = { select(item) }
+    if (collapsed) {
+        RailRow(item.label, drawerIcon(item), item == selected, click,
+            if (trailingArrow) RailTrailing.Navigate else RailTrailing.None, Role.Tab)
+    } else {
+        PaneItem(item.label, drawerIcon(item), item == selected, colors, click,
+            badge = if (trailingArrow) ({
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    NavArrowIcon(NavArrowDirection.RIGHT, item.label, 24.dp)
+                }
+            }) else null,
+        )
+    }
 }
 
 @Composable
-private fun DrawerItem(
+private fun PaneItem(
     title: String,
     icon: ImageVector,
     selected: Boolean,
-    collapsed: Boolean,
     colors: NavigationDrawerItemColors,
     onClick: () -> Unit,
     badge: (@Composable () -> Unit)?,
 ) {
-    if (collapsed) {
-        RailItem(title, icon, 24.dp, 48.dp, selected, onClick, Modifier.fillMaxWidth().padding(vertical = 2.dp))
-    } else {
-        NavigationDrawerItem(
-            label = { Text(title) },
-            selected = selected,
-            onClick = onClick,
-            icon = { Icon(icon, null) },
-            badge = badge,
-            colors = colors,
-            modifier = Modifier.padding(vertical = 2.dp),
-        )
-    }
+    NavigationDrawerItem(
+        label = { Text(title) },
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, null) },
+        badge = badge,
+        colors = colors,
+        modifier = Modifier.padding(vertical = 2.dp),
+    )
 }
 
 private fun drawerIcon(destination: Destination) = when (destination) {

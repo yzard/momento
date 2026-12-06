@@ -446,7 +446,7 @@ fun NativeMapScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
-        headerStyle = MomentoPageHeaderStyle.FLOATING,
+        headerStyle = MomentoPageHeaderStyle.BARE_TITLE,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

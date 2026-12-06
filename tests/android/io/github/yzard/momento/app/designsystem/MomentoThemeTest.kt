@@ -17,6 +17,15 @@ class MomentoThemeTest {
         return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
     }
 
+    @Test fun bareTitleShadowOpposesTitleColour() {
+        for (dark in listOf(false, true)) {
+            val shadow = momentoBareTitleShadow(dark, androidx.compose.ui.unit.Density(1f))
+            assertTrue(contrast(momentoColorScheme(dark).onBackground, shadow.color.copy(alpha = 1f)) >= 7)
+            assertTrue(shadow.color.alpha >= 0.6f)
+            assertTrue(shadow.blurRadius > 0f)
+        }
+    }
+
     private fun contrast(first: Color, second: Color): Double {
         val l1 = luminance(first)
         val l2 = luminance(second)

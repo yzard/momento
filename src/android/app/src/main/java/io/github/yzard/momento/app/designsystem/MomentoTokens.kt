@@ -1,6 +1,13 @@
 package io.github.yzard.momento.app.designsystem
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
@@ -55,6 +62,31 @@ val momentoSmallRadius = 10.dp
 val momentoMediumRadius = 14.dp
 val momentoLargeRadius = 20.dp
 val momentoExtraLargeRadius = 28.dp
+
+val momentoNavigationRailWidth = 80.dp
+val momentoNavigationPaneWidth = 280.dp
+
+// Match the Material3 DrawerState open and close animation.
+fun <T> momentoNavigationPaneTween(): TweenSpec<T> = tween(durationMillis = 256, easing = FastOutSlowInEasing)
+
+const val momentoBareTitleShadowAlphaLight = 0.90f
+const val momentoBareTitleShadowAlphaDark = 0.70f
+val momentoBareTitleShadowBlur = 6.dp
+val momentoBareTitleShadowOffsetLight = DpOffset(0.dp, 0.dp)
+val momentoBareTitleShadowOffsetDark = DpOffset(0.dp, 1.dp)
+
+@Composable
+fun momentoBareTitleShadow(): Shadow = momentoBareTitleShadow(LocalMomentoDarkTheme.current, LocalDensity.current)
+
+internal fun momentoBareTitleShadow(dark: Boolean, density: Density): Shadow = with(density) {
+    val offset = if (dark) momentoBareTitleShadowOffsetDark else momentoBareTitleShadowOffsetLight
+    Shadow(
+        color = if (dark) Color.Black.copy(alpha = momentoBareTitleShadowAlphaDark)
+            else Color.White.copy(alpha = momentoBareTitleShadowAlphaLight),
+        offset = Offset(offset.x.toPx(), offset.y.toPx()),
+        blurRadius = momentoBareTitleShadowBlur.toPx(),
+    )
+}
 
 val momentoGridGap = 2.dp
 val momentoGlassBlurRadius = 24.dp

@@ -52,6 +52,8 @@ import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.yzard.momento.app.MomentoApplication
 import io.github.yzard.momento.app.designsystem.MomentoTheme
+import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaDark
+import io.github.yzard.momento.app.designsystem.momentoModalScrimAlphaLight
 import io.github.yzard.momento.app.designsystem.momentoColorScheme
 import io.github.yzard.momento.app.designsystem.momentoGlassPanelColors
 import io.github.yzard.momento.core.cache.MediaCacheStore
@@ -154,6 +156,22 @@ class AdaptiveNavigationInstrumentedTest {
                 assertTrue(bounds.left >= panelBounds.left && bounds.right <= panelBounds.right)
                 rule.onNodeWithText(child).assertDoesNotExist()
             }
+            for (leaf in listOf("Albums", "Map", "Places", "Faces", "Trash")) {
+                railItem(leaf)
+                arrow(leaf, "right").assertIsDisplayed()
+                arrow(leaf, "down").assertDoesNotExist()
+                rule.onNodeWithContentDescription("Expand $leaf").assertDoesNotExist()
+                rule.onNodeWithContentDescription("Collapse $leaf").assertDoesNotExist()
+            }
+            for ((group, direction) in listOf("Timeline" to "down", "Utility" to "right", "Admin" to "right")) {
+                railItem(group)
+                arrow(group, direction).assertIsDisplayed()
+                arrow(group, if (direction == "down") "right" else "down").assertDoesNotExist()
+            }
+            for (direction in listOf("right", "down")) arrow("Settings", direction).assertDoesNotExist()
+            railItem("Albums")
+            arrow("Albums", "right").performTouchInput { click() }
+            railItem("Albums").assertIsSelected()
             railItem("Photos").performClick()
             railItem("Photos").assertIsSelected()
             timeline.assertIsSelected()
@@ -248,26 +266,32 @@ class AdaptiveNavigationInstrumentedTest {
                 val phone = saveScreenshot(window, "phone-drawer-$suffix")
                 val windowBounds = window.fetchSemanticsNode().boundsInRoot
                 val drawer = rule.onNodeWithTag("navigation-panel").fetchSemanticsNode().boundsInRoot
-                val edge = (drawer.right - windowBounds.left).toInt() - 1
-                val middle = phone.height / 2
-                assertTrue(
-                    "Drawer edge must differ from the scrim in $theme",
-                    phone.getPixel(edge, middle) != phone.getPixel(phone.width - 2, middle),
-                )
+                val dark = theme == ThemePreference.DARK
+                val background = momentoColorScheme(dark).background
+                assertEquals(280f, drawer.right - windowBounds.left, 1f)
+                for (x in listOf(0, 2, 279)) {
+                    for (y in listOf(360, 680)) {
+                        assertEquals("Drawer ($x,$y) in $theme", background.toArgb(), phone.getPixel(x, y))
+                    }
+                }
+                val scrimAlpha = if (dark) momentoModalScrimAlphaDark else momentoModalScrimAlphaLight
+                val scrim = Color.Black.copy(alpha = scrimAlpha).compositeOver(background)
+                val scrimPixel = Color(phone.getPixel(phone.width - 2, phone.height / 2))
+                val tolerance = 2f / 255f
+                assertEquals("Scrim red", scrim.red, scrimPixel.red, tolerance)
+                assertEquals("Scrim green", scrim.green, scrimPixel.green, tolerance)
+                assertEquals("Scrim blue", scrim.blue, scrimPixel.blue, tolerance)
 
                 rule.runOnIdle { size.value = DpSize(1024.dp, 713.dp) }
                 val timeline = rule.onNodeWithContentDescription("Timeline")
                     .assertIsSelected().fetchSemanticsNode().boundsInRoot
                 val rail = saveScreenshot(window, "rail-$suffix")
-                val dark = theme == ThemePreference.DARK
-                val background = momentoColorScheme(dark).background
                 assertContinuousBackground(rail, 80, background)
                 val origin = window.fetchSemanticsNode().boundsInRoot.topLeft
                 val sample = rail.getPixel((timeline.left - origin.x).toInt() + 4, (timeline.center.y - origin.y).toInt())
                 val selected = momentoGlassPanelColors(dark).selected.compositeOver(background)
                 val actual = Color(sample)
                 assertTrue("Timeline highlight must differ from $background", sample != background.toArgb())
-                val tolerance = 2f / 255f
                 assertEquals("Timeline red in $theme", selected.red, actual.red, tolerance)
                 assertEquals("Timeline green in $theme", selected.green, actual.green, tolerance)
                 assertEquals("Timeline blue in $theme", selected.blue, actual.blue, tolerance)
@@ -276,6 +300,82 @@ class AdaptiveNavigationInstrumentedTest {
                 assertContinuousBackground(saveScreenshot(window, "pane-$suffix"), 280, background)
                 rule.onNodeWithText("Collapse navigation").performClick()
                 rule.runOnIdle { size.value = DpSize(411.dp, 914.dp) }
+            }
+        }
+    }
+
+    @Test fun coverDrawerAnimatesLikeThePermanentPane() {
+        withMapWindow { settings, size ->
+            val window = rule.onNodeWithTag("test-window")
+            val menu = rule.onNodeWithContentDescription("Open navigation menu")
+            val expand = rule.onNodeWithContentDescription("Expand navigation")
+            val collapse = rule.onNodeWithText("Collapse navigation")
+            fun resize(width: Int, height: Int) {
+                rule.runOnIdle { size.value = DpSize(width.dp, height.dp) }
+                rule.waitForIdle()
+            }
+            for (theme in listOf(ThemePreference.LIGHT, ThemePreference.DARK)) {
+                runBlocking { settings.setThemePreference(theme) }
+                val suffix = theme.name.lowercase()
+                fun shot(name: String) { saveScreenshot(window, "r7_${name}_$suffix") }
+                fun opening(name: String, button: SemanticsNodeInteraction): Float {
+                    var midpoint = 0f
+                    rule.mainClock.autoAdvance = false
+                    try {
+                        button.performClick()
+                        for (time in listOf(64, 128, 192)) {
+                            rule.mainClock.advanceTimeBy(64)
+                            shot("anim_${name}_t$time")
+                            if (time == 128) {
+                                val bounds = rule.onNodeWithTag("navigation-panel").fetchSemanticsNode().boundsInRoot
+                                val right = bounds.right - window.fetchSemanticsNode().boundsInRoot.left
+                                midpoint = if (name == "pane") (right - 80f) / 200f else right / 280f
+                            }
+                        }
+                    } finally {
+                        rule.mainClock.autoAdvance = true
+                    }
+                    rule.waitForIdle()
+                    return midpoint
+                }
+                resize(750, 832)
+                rule.waitUntil(5000) {
+                    rule.onAllNodes(hasContentDescription("Expand navigation")).fetchSemanticsNodes().isNotEmpty()
+                }
+                shot("fold_portrait")
+                expand.performClick()
+                shot("fold_portrait_pane")
+                collapse.performClick()
+                resize(344, 882)
+                val coverMidpoint = opening("drawer", menu)
+                shot("cover_drawer")
+                rule.onNode(hasText("Timeline") and hasAnyAncestor(hasTestTag("navigation-panel"))).performClick()
+                resize(411, 914)
+                val phoneMidpoint = opening("wide_drawer", menu)
+                shot("cover_drawer_wide")
+                rule.onNode(hasText("Timeline") and hasAnyAncestor(hasTestTag("navigation-panel"))).performClick()
+                resize(832, 750)
+                shot("rail_collapsed")
+                val paneMidpoint = opening("pane", expand)
+                shot("pane_expanded")
+                for (modalMidpoint in listOf(coverMidpoint, phoneMidpoint)) {
+                    assertTrue("Drawer midpoint $modalMidpoint", modalMidpoint > 0.2f && modalMidpoint < 0.95f)
+                    assertTrue("Pane midpoint $paneMidpoint", paneMidpoint > 0.2f && paneMidpoint < 0.95f)
+                    assertEquals("Drawer and pane progress at 128 ms", modalMidpoint, paneMidpoint, 0.08f)
+                }
+                collapse.performClick()
+                resize(1024, 713)
+                shot("rail_1024")
+                expand.performClick()
+                shot("pane_1024")
+                collapse.performClick()
+                resize(832, 750)
+                selectRailMap()
+                shot("map_title")
+                resize(411, 914)
+                shot("map_title_cover")
+                resize(832, 750)
+                rule.onNodeWithContentDescription("Timeline").performClick()
             }
         }
     }
@@ -374,19 +474,35 @@ class AdaptiveNavigationInstrumentedTest {
         }
     }
 
-    @Test fun foldSizedMapSwitchesFromRailToModalWhenDimensionsSwap() {
-        withMapWindow { _, size ->
+    @Test fun foldSizedMapKeepsRailInBothOrientations() {
+        withMapWindow { settings, size ->
             rule.runOnIdle { size.value = DpSize(832.dp, 750.dp) }
             selectRailMap()
             val window = rule.onNodeWithTag("test-window")
-            rule.onNodeWithContentDescription("Expand navigation").assertIsDisplayed()
+            fun mapIdentity(): Int {
+                var identity = 0
+                onView(isAssignableFrom(MapView::class.java)).check { view, error ->
+                    if (error != null) throw error
+                    identity = System.identityHashCode(view)
+                }
+                return identity
+            }
+            val identity = mapIdentity()
+            val expand = rule.onNodeWithContentDescription("Expand navigation")
+            val menu = rule.onNodeWithContentDescription("Open navigation menu")
+            expand.assertIsDisplayed()
+            menu.assertDoesNotExist()
             saveScreenshot(window, "map-fold-landscape")
             rule.runOnIdle { size.value = DpSize(750.dp, 832.dp) }
-            rule.onNodeWithContentDescription("Expand navigation").assertDoesNotExist()
-            val menu = rule.onNodeWithContentDescription("Open navigation menu").assertIsDisplayed()
+            expand.assertIsDisplayed()
+            menu.assertDoesNotExist()
+            assertEquals(identity, mapIdentity())
             saveScreenshot(window, "map-fold-portrait")
-            menu.performClick()
-            rule.onNodeWithTag("navigation-panel").assertIsDisplayed()
+            expand.performClick()
+            val panel = rule.onNodeWithTag("navigation-panel").assertIsDisplayed()
+            assertEquals(280f, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+            assertEquals(identity, mapIdentity())
+            assertFalse(runBlocking { settings.settings.first().navigationRailCollapsed })
         }
     }
 
@@ -445,12 +561,13 @@ class AdaptiveNavigationInstrumentedTest {
                         val configuration = Configuration(LocalConfiguration.current).apply {
                             screenWidthDp = window.width.value.toInt()
                             screenHeightDp = window.height.value.toInt()
+                            smallestScreenWidthDp = minOf(screenWidthDp, screenHeightDp)
                         }
-                        // Capture the landscape viewport at one pixel per dp.
-                        val density = if (window.width > window.height) Density(1f) else LocalDensity.current
+                        // Match screenshot pixels to dp in every forced viewport.
+                        val density = Density(1f)
                         CompositionLocalProvider(LocalConfiguration provides configuration, LocalDensity provides density) {
-                            // The synthetic landscape window excludes the portrait emulator's system bars.
-                            val insets = if (window.width > window.height) Modifier.consumeWindowInsets(WindowInsets.safeDrawing) else Modifier
+                            // Keep the host system bars outside the synthetic viewport.
+                            val insets = Modifier.consumeWindowInsets(WindowInsets.safeDrawing)
                             Box(Modifier.wrapContentSize().size(window).then(insets).testTag("test-window")) {
                                 MomentoApplication(settings, repository, tokens)
                             }
@@ -488,11 +605,15 @@ class AdaptiveNavigationInstrumentedTest {
 
     private fun saveScreenshot(node: SemanticsNodeInteraction, name: String): Bitmap {
         val image = node.captureToImage().asAndroidBitmap()
-        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return image
-        val directory = File(output, "navigation").apply { mkdirs() }
-        File(directory, "$name.png").outputStream().use { stream ->
-            check(image.compress(Bitmap.CompressFormat.PNG, 100, stream))
-        }
+        saveTestImage(image, "navigation", name)
         return image
+    }
+}
+
+internal fun saveTestImage(image: Bitmap, directoryName: String, name: String) {
+    val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir") ?: return
+    val directory = File(output, directoryName).apply { mkdirs() }
+    File(directory, "$name.png").outputStream().use { stream ->
+        check(image.compress(Bitmap.CompressFormat.PNG, 100, stream))
     }
 }

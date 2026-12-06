@@ -45,8 +45,9 @@ Two deliberate deviations apply relative to the original baseline above:
 Surface and legibility contracts:
 
 - **Glass vs. opaque content**: glass is reserved for floating chrome, docks, viewer
-  overlays, map controls, and mobile navigation drawers; on Android, sheets, dialogs,
-  menus, the drawer, and the login card use the thick material. Page canvases,
+  overlays, map controls, and the iOS and web mobile navigation drawers. Android sheets,
+  dialogs, menus, and the login card use the thick material. The Android navigation
+  drawer uses the same opaque content background as the permanent sidebar. Page canvases,
   settings/admin cards, forms inside panels, and viewer info side panes remain opaque.
 - **On-photo scrims**: labels and badges over photos render on glass, on the opaque dark
   media scrim (`scrim-media` / black `0.55` with white text), or on the `CollectionCard`

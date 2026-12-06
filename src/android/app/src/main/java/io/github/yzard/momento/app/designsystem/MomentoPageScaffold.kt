@@ -60,7 +60,7 @@ fun momentoPageLayout(
     )
 }
 
-enum class MomentoPageHeaderStyle { BACKDROP, FLOATING }
+enum class MomentoPageHeaderStyle { BACKDROP, BARE_TITLE }
 
 @Composable
 fun MomentoPageScaffold(
@@ -116,18 +116,16 @@ fun MomentoPageScaffold(
                         trailingContent = trailingContent,
                     )
                 }
-                MomentoPageHeaderStyle.FLOATING -> {
+                MomentoPageHeaderStyle.BARE_TITLE -> {
                     require(subtitle == null && titleAction == null && onBack == null && trailingContent == null) {
-                        "Floating page headers support a title only"
+                        "Bare-title page headers support a title only"
                     }
                     Box(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
                         Row(
                             Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            MomentoFloatingGlassSurface(MomentoFloatingSize.LARGE, Modifier.testTag("page-title-capsule")) {
-                                MomentoPageTitle(title, Modifier.padding(horizontal = 16.dp))
-                            }
+                            MomentoPageTitle(title, momentoBareTitleShadow(), Modifier.testTag("page-title"))
                         }
                     }
                 }

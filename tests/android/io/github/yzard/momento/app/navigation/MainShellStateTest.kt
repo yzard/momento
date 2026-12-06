@@ -5,18 +5,23 @@ import io.github.yzard.momento.feature.timeline.TimelinePeriod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class MainShellStateTest {
-    @Test fun permanentPaneUsesExpandedWidthOrMediumLandscape() {
-        assertEquals(false, permanentNavigation(411, 914))
-        assertEquals(true, permanentNavigation(914, 411))
-        assertEquals(false, permanentNavigation(599, 400))
-        assertEquals(true, permanentNavigation(600, 400))
-        assertEquals(false, permanentNavigation(600, 900))
-        assertEquals(false, permanentNavigation(839, 839))
-        assertEquals(true, permanentNavigation(840, 1180))
-        assertEquals(true, permanentNavigation(1024, 713))
+    @Test fun permanentNavigationUsesWindowAndSmallestWidths() {
+        // Widths are in dp. The height in each label describes the forced window.
+        assertTrue("Fold inner 750×832", permanentNavigation(750, 750))
+        assertTrue("Fold inner 832×750", permanentNavigation(832, 750))
+        assertFalse("Cover 344×882", permanentNavigation(344, 344))
+        assertFalse("Phone 411×914", permanentNavigation(411, 411))
+        assertTrue("Phone landscape 914×411", permanentNavigation(914, 411))
+        assertTrue("Tablet portrait 600×900", permanentNavigation(600, 600))
+        assertFalse("Narrow landscape 700×400", permanentNavigation(700, 400))
+        assertFalse("Split window below 600", permanentNavigation(599, 750))
+        assertFalse("Below wide breakpoint", permanentNavigation(839, 411))
+        assertTrue("At wide breakpoint", permanentNavigation(840, 411))
     }
 
     @Test fun largeViewerNavigatesExistingCollectionWithoutReloadingOrTruncatingIt() {
