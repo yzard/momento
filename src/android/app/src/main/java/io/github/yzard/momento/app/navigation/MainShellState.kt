@@ -103,4 +103,4 @@ class MainShellState : ViewModel() {
 }
 
 internal fun permanentNavigation(widthDp: Int, smallestWidthDp: Int): Boolean =
-    widthDp >= 840 || (widthDp >= 600 && smallestWidthDp >= 600)
+    widthDp >= 600 && smallestWidthDp >= 600

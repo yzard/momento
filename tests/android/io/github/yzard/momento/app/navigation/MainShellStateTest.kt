@@ -15,13 +15,17 @@ class MainShellStateTest {
         assertTrue("Fold inner 750×832", permanentNavigation(750, 750))
         assertTrue("Fold inner 832×750", permanentNavigation(832, 750))
         assertFalse("Cover 344×882", permanentNavigation(344, 344))
+        assertFalse("Cover landscape 882×344", permanentNavigation(882, 344))
         assertFalse("Phone 411×914", permanentNavigation(411, 411))
-        assertTrue("Phone landscape 914×411", permanentNavigation(914, 411))
+        assertFalse("Phone landscape 914×411", permanentNavigation(914, 411))
         assertTrue("Tablet portrait 600×900", permanentNavigation(600, 600))
-        assertFalse("Narrow landscape 700×400", permanentNavigation(700, 400))
-        assertFalse("Split window below 600", permanentNavigation(599, 750))
-        assertFalse("Below wide breakpoint", permanentNavigation(839, 411))
-        assertTrue("At wide breakpoint", permanentNavigation(840, 411))
+        assertTrue("Tablet landscape 960×552 with system bars", permanentNavigation(960, 600))
+        assertTrue("Tablet landscape 1280×800", permanentNavigation(1280, 800))
+        assertFalse("Split window 700×400", permanentNavigation(700, 400))
+        assertFalse("Split window 599×832", permanentNavigation(599, 599))
+        assertFalse("Half Fold 411×750", permanentNavigation(411, 411))
+        assertFalse("Current width below 600", permanentNavigation(599, 600))
+        assertFalse("Smallest width below 600", permanentNavigation(840, 599))
     }
 
     @Test fun largeViewerNavigatesExistingCollectionWithoutReloadingOrTruncatingIt() {
