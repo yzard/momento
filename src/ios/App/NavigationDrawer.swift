@@ -1,5 +1,16 @@
 import SwiftUI
 
+private enum NavArrowDirection {
+    case right, down
+
+    var systemImage: String {
+        switch self {
+        case .right: "chevron.forward"
+        case .down: "chevron.down"
+        }
+    }
+}
+
 struct NavigationDrawer: View {
     @Environment(AppModel.self) private var model
     @SceneStorage("drawerTimelineExpanded") private var timelineExpanded = true
@@ -20,84 +31,107 @@ struct NavigationDrawer: View {
                 VStack(spacing: 4) {
                     group("Timeline", icon: Destination.timeline.icon, expanded: $timelineExpanded,
                           active: selected == .timeline || ((collapsed || !timelineExpanded) && selected.timeline)) {
-                        if selected == .timeline { timelineExpanded.toggle() } else { select(.timeline) }
+                        if !selected.timeline { timelineExpanded = true }
+                        select(.timeline)
                     }
-                    if !collapsed && timelineExpanded {
-                        ForEach([Destination.photos, .videos, .screenshots, .documents].filter { $0.available(model) }) { row($0, indented: true) }
+                    if timelineExpanded {
+                        children([.photos, .videos, .screenshots, .documents].filter { $0.available(model) })
                     }
-                    ForEach([Destination.albums, .map, .places, .faces].filter { $0.available(model) }) { row($0) }
+                    ForEach([Destination.albums, .map, .places, .faces].filter { $0.available(model) }) {
+                        row($0, indented: false, compact: false, leafArrow: true)
+                    }
                     if Destination.duplicates.available(model) {
                         group("Utility", icon: "wrench.and.screwdriver", expanded: $utilityExpanded,
-                              active: (collapsed || !utilityExpanded) && selected == .duplicates) { utilityExpanded.toggle() }
-                        if !collapsed && utilityExpanded { row(.duplicates, indented: true) }
+                              active: (collapsed || !utilityExpanded) && selected == .duplicates) {
+                            if selected != .duplicates { utilityExpanded = true }
+                            select(.duplicates)
+                        }
+                        if utilityExpanded { children([.duplicates]) }
                     }
-                    row(.trash)
+                    row(.trash, indented: false, compact: false, leafArrow: true)
                     if model.session?.user.role == "admin" {
                         group("Admin", icon: "person.badge.shield.checkmark", expanded: $adminExpanded,
                               active: (collapsed || !adminExpanded) && selected.admin) {
-                            if selected.admin { adminExpanded.toggle() }
-                            else { adminExpanded = true; select(.imports) }
+                            if !selected.admin { adminExpanded = true }
+                            select(.imports)
                         }
-                        if !collapsed && adminExpanded { ForEach(Destination.allCases.filter(\.admin)) { row($0, indented: true) } }
+                        if adminExpanded { children(Destination.allCases.filter(\.admin)) }
                     }
-                }.padding(.horizontal, 12)
+                }.padding(.horizontal, collapsed ? 8 : 12)
             }
             Divider()
             VStack(spacing: 4) {
-                row(.settings)
+                row(.settings, indented: false, compact: false, leafArrow: false)
                 if let toggleRail {
                     let title = collapsed ? "Expand navigation" : "Collapse navigation"
                     Button(action: toggleRail) {
-                        label(title, icon: collapsed ? "chevron.forward" : "chevron.backward")
+                        label(title, icon: collapsed ? "chevron.forward" : "chevron.backward", compact: false, leafArrow: false)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(title)
                     .help(title)
                     .accessibilityIdentifier("navigationRailToggle")
+                    .transaction { $0.animation = nil }
                 }
             }.padding(12)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("libraryNavigation")
     }
 
-    private func row(_ destination: Destination, indented: Bool = false) -> some View {
-        Button { select(destination) } label: { label(destination.rawValue, icon: destination.icon) }
-            .buttonStyle(.plain)
-            .background(selected == destination ? Color.primary.opacity(0.12) : .clear, in: .capsule)
-            .accessibilityAddTraits(selected == destination ? .isSelected : [])
-            .padding(.leading, indented ? 20 : 0)
-            .accessibilityLabel(destination.rawValue)
-            .help(destination.rawValue)
-            .accessibilityIdentifier("nav.\(destination.rawValue)")
+    private func children(_ destinations: [Destination]) -> some View {
+        VStack(spacing: collapsed ? 2 : 4) {
+            ForEach(destinations) { row($0, indented: !collapsed, compact: collapsed, leafArrow: false) }
+        }
+    }
+
+    private func row(_ destination: Destination, indented: Bool, compact: Bool, leafArrow: Bool) -> some View {
+        Button { select(destination) } label: {
+            label(destination.rawValue, icon: destination.icon, compact: compact, leafArrow: leafArrow)
+        }
+        .buttonStyle(.plain)
+        .background(selected == destination ? Color.primary.opacity(0.12) : .clear, in: .capsule)
+        .accessibilityAddTraits(selected == destination ? .isSelected : [])
+        .padding(.leading, indented ? 20 : 0)
+        .accessibilityLabel(destination.rawValue)
+        .help(destination.rawValue)
+        .accessibilityIdentifier("nav.\(destination.rawValue)")
     }
 
     private func group(_ title: String, icon: String, expanded: Binding<Bool>, active: Bool, action: @escaping () -> Void) -> some View {
         HStack(spacing: 0) {
-            Button {
-                if collapsed {
-                    expanded.wrappedValue = true
-                    toggleRail?()
-                } else {
-                    action()
-                }
-            } label: { label(title, icon: icon) }
-            .buttonStyle(.plain).accessibilityLabel(title).help(title).accessibilityIdentifier("nav.\(title)")
-            if !collapsed {
-                Button { expanded.wrappedValue.toggle() } label: {
-                    Image(systemName: expanded.wrappedValue ? "chevron.up" : "chevron.down").frame(width: 44, height: 48)
-                }.buttonStyle(.plain).accessibilityLabel("\(expanded.wrappedValue ? "Collapse" : "Expand") \(title)")
-            }
+            Button(action: action) { label(title, icon: icon, compact: false, leafArrow: false) }
+                .buttonStyle(.plain)
+                .background(collapsed && active ? Color.primary.opacity(0.12) : .clear, in: .capsule)
+                .accessibilityAddTraits(active ? .isSelected : [])
+                .accessibilityLabel(title).help(title).accessibilityIdentifier("nav.\(title)")
+            Button { expanded.wrappedValue.toggle() } label: {
+                Image(systemName: (expanded.wrappedValue ? NavArrowDirection.down : .right).systemImage)
+                    .font(collapsed ? .system(size: 16) : .body)
+                    .foregroundStyle(.secondary)
+                    .frame(width: collapsed ? 32 : 44, height: 48)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityLabel("\(expanded.wrappedValue ? "Collapse" : "Expand") \(title)")
+                .accessibilityValue(expanded.wrappedValue ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("nav.arrow.\(title)")
         }
-        .background(active ? Color.primary.opacity(0.12) : .clear, in: .capsule)
-        .accessibilityAddTraits(active ? .isSelected : [])
+        .background(!collapsed && active ? Color.primary.opacity(0.12) : .clear, in: .capsule)
     }
 
-    private func label(_ title: String, icon: String) -> some View {
+    private func label(_ title: String, icon: String, compact: Bool, leafArrow: Bool) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).frame(width: 24)
+            Image(systemName: icon).imageScale(compact ? .small : .medium).frame(width: 24)
             if !collapsed {
                 Text(title).font(.subheadline.weight(.medium))
                 Spacer(minLength: 0)
+                if leafArrow {
+                    Image(systemName: NavArrowDirection.right.systemImage).foregroundStyle(.secondary)
+                        .frame(width: 44, height: 48).accessibilityHidden(true)
+                }
             }
-        }.padding(.horizontal, collapsed ? 0 : 16).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+        }
+        .padding(.leading, collapsed ? 0 : 16)
+        .padding(.trailing, collapsed || leafArrow ? 0 : 16)
+        .frame(maxWidth: .infinity, minHeight: compact ? 36 : 48)
+        .contentShape(Rectangle())
     }
 }

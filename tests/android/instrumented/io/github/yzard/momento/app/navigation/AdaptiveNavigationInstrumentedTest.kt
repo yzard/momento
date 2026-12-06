@@ -3,6 +3,9 @@ package io.github.yzard.momento.app.navigation
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,8 +19,12 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -26,6 +33,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -44,6 +54,7 @@ import io.github.yzard.momento.feature.timeline.TimelinePeriod
 import io.github.yzard.momento.feature.timeline.TimelinePeriodPicker
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -86,11 +97,14 @@ class AdaptiveNavigationInstrumentedTest {
         val size = mutableStateOf(DpSize(411.dp, 914.dp))
         val previous = runBlocking { settings.settings.first() }
         MockWebServer().use { server ->
+            val capabilityRequests = AtomicInteger()
             server.dispatcher = object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.path == "/api/v1/client/capabilities") capabilityRequests.incrementAndGet()
                     val body = when (request.path) {
                         "/api/v1/client/capabilities" -> """{"appVersion":"1","apiVersion":1,"supportedMediaExtensions":[],"features":{"llm":false,"imageTagging":false,"deduplicate":true,"faceDetection":true,"imageAesthetics":false,"screenshotDetection":true,"documentDetection":true},"backup":{"enabled":false,"protocolVersion":1,"maxUploadBytes":0,"maxChunkBytes":0,"sessionExpiryHours":1}}"""
                         "/api/v1/user/get" -> """{"id":1,"username":"fixture","email":"","role":"admin","isReserved":false,"mustChangePassword":false,"isActive":true,"createdAt":""}"""
+                        "/api/v1/album/list" -> """{"albums":[]}"""
                         "/api/v1/timeline/list" -> """{"groups":[],"nextCursor":null,"previousCursor":null,"hasOlder":false,"hasNewer":false}"""
                         else -> return MockResponse().setResponseCode(404)
                     }
@@ -115,7 +129,9 @@ class AdaptiveNavigationInstrumentedTest {
                         // Capture the landscape viewport at one pixel per dp.
                         val density = if (window.width > window.height) Density(1f) else LocalDensity.current
                         CompositionLocalProvider(LocalConfiguration provides configuration, LocalDensity provides density) {
-                            Box(Modifier.wrapContentSize().size(window).testTag("test-window")) {
+                            // The synthetic landscape window excludes the portrait emulator's system bars.
+                            val insets = if (window.width > window.height) Modifier.consumeWindowInsets(WindowInsets.safeDrawing) else Modifier
+                            Box(Modifier.wrapContentSize().size(window).then(insets).testTag("test-window")) {
                                 MomentoApplication(settings, repository, tokens)
                             }
                         }
@@ -135,7 +151,21 @@ class AdaptiveNavigationInstrumentedTest {
                 for (title in listOf("Expand navigation", "Collapse navigation")) {
                     rule.onNode(hasText(title) or hasContentDescription(title)).assertDoesNotExist()
                 }
-                saveScreenshot(window, "phone-drawer")
+                val list = rule.onNodeWithTag("navigation-destinations")
+                fun arrow(name: String, direction: String) =
+                    rule.onNodeWithTag("nav-arrow-$name-$direction", useUnmergedTree = true)
+                fun railItem(name: String): SemanticsNodeInteraction {
+                    list.performScrollToNode(hasContentDescription(name))
+                    return rule.onNodeWithContentDescription(name)
+                }
+                fun paneItem(name: String): SemanticsNodeInteraction {
+                    list.performScrollToNode(hasText(name))
+                    return rule.onNode(hasText(name) and hasAnyAncestor(hasTestTag("navigation-destinations")))
+                }
+                rule.onNodeWithText("Photos").assertIsDisplayed()
+                rule.waitUntil(5_000) { rule.onAllNodes(hasText("Documents")).fetchSemanticsNodes().isNotEmpty() }
+                arrow("Albums", "right").assertIsDisplayed()
+                saveScreenshot(window, "phone-drawer-arrows")
 
                 rule.runOnIdle { size.value = DpSize(1024.dp, 713.dp) }
                 menu.assertDoesNotExist()
@@ -147,7 +177,29 @@ class AdaptiveNavigationInstrumentedTest {
                 val expand = rule.onNodeWithContentDescription("Expand navigation")
                 assertNoSignOut()
                 assertToggleBelowSettings(expand, rule.onNodeWithContentDescription("Settings"), panel)
-                saveScreenshot(window, "landscape-rail")
+                assertEquals(1, capabilityRequests.get())
+                val timeline = rule.onNodeWithContentDescription("Timeline").assertIsSelected()
+                saveScreenshot(window, "landscape-rail-submenu")
+                val parentBounds = timeline.fetchSemanticsNode().boundsInRoot
+                val panelBounds = panel.fetchSemanticsNode().boundsInRoot
+                for (child in listOf("Photos", "Videos", "Screenshots", "Documents")) {
+                    val bounds = rule.onNodeWithContentDescription(child).fetchSemanticsNode().boundsInRoot
+                    assertTrue("$child must be visible inside $panelBounds, found $bounds", bounds.height > 0 && bounds.width > 0)
+                    assertTrue("$child $bounds must sit below $parentBounds", bounds.top >= parentBounds.bottom && bounds.height < parentBounds.height)
+                    assertTrue(bounds.left >= panelBounds.left && bounds.right <= panelBounds.right)
+                    rule.onNodeWithText(child).assertDoesNotExist()
+                }
+                railItem("Photos").performClick()
+                railItem("Photos").assertIsSelected()
+                timeline.assertIsSelected()
+                assertEquals(80f, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+                assertTrue(runBlocking { settings.settings.first().navigationRailCollapsed })
+                railItem("Collapse Timeline").performClick()
+                rule.onNodeWithContentDescription("Photos").assertDoesNotExist()
+                railItem("Expand Timeline").performClick()
+                railItem("Timeline").performClick()
+                railItem("Photos").assertIsNotSelected()
+                railItem("Timeline").assertIsSelected()
                 expand.performClick()
                 rule.waitUntil(5_000) { rule.onAllNodes(hasText("Albums")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithText("Albums").assertIsDisplayed()
@@ -156,14 +208,56 @@ class AdaptiveNavigationInstrumentedTest {
                 val collapse = rule.onNodeWithText("Collapse navigation")
                 assertNoSignOut()
                 assertToggleBelowSettings(collapse, rule.onNodeWithText("Settings"), panel)
-                saveScreenshot(window, "landscape-pane")
+                expand.assertDoesNotExist()
+                saveScreenshot(window, "landscape-pane-arrows")
+                rule.onNodeWithContentDescription("Collapse Timeline").performClick()
+                saveScreenshot(window, "landscape-pane-folded-arrows")
+                for (leaf in listOf("Albums", "Map", "Places", "Faces", "Trash")) {
+                    paneItem(leaf).assertIsDisplayed()
+                    arrow(leaf, "right").assertIsDisplayed()
+                    arrow(leaf, "down").assertDoesNotExist()
+                    rule.onNodeWithContentDescription("Expand $leaf").assertDoesNotExist()
+                    rule.onNodeWithContentDescription("Collapse $leaf").assertDoesNotExist()
+                }
+                paneItem("Albums")
+                arrow("Albums", "right").performTouchInput { click() }
+                paneItem("Albums").assertIsSelected()
+                arrow("Albums", "right").assertIsDisplayed()
+                arrow("Albums", "down").assertDoesNotExist()
+                saveScreenshot(window, "landscape-pane-leaf-right")
+                paneItem("Utility")
+                arrow("Utility", "right").assertIsDisplayed()
+                rule.onNodeWithContentDescription("Expand Utility").performClick()
+                paneItem("Deduplicate").assertIsDisplayed()
+                arrow("Utility", "down").assertIsDisplayed()
+                saveScreenshot(window, "landscape-pane-utility-open")
+                paneItem("Albums").assertIsSelected()
+                paneItem("Utility")
+                rule.onNodeWithContentDescription("Collapse Utility").performClick()
+                arrow("Utility", "right").assertIsDisplayed()
+                rule.onNodeWithText("Deduplicate").assertDoesNotExist()
+                repeat(2) {
+                    paneItem("Utility").performClick()
+                    paneItem("Deduplicate").assertIsSelected()
+                    arrow("Utility", "down").assertIsDisplayed()
+                }
+                rule.onNodeWithContentDescription("Collapse Utility").performClick()
                 collapse.performClick()
-                rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Expand navigation")).fetchSemanticsNodes().isNotEmpty() }
-                rule.onNodeWithContentDescription("Timeline").performClick()
-                rule.waitUntil(5_000) { rule.onAllNodes(hasText("Photos")).fetchSemanticsNodes().isNotEmpty() }
-                rule.onNodeWithText("Photos").assertIsDisplayed()
+                expand.assertIsDisplayed()
+                collapse.assertDoesNotExist()
+                railItem("Expand Utility").performClick()
+                railItem("Deduplicate").performClick()
+                railItem("Deduplicate").assertIsSelected()
+                railItem("Admin").performClick()
+                for (child in listOf("Import", "Metadata", "AI", "User Management")) {
+                    railItem(child).assertIsDisplayed()
+                }
+                railItem("Import").assertIsSelected()
+                assertEquals(80f, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+                assertNoSignOut()
+                assertToggleBelowSettings(expand, rule.onNodeWithContentDescription("Settings"), panel)
 
-                rule.onNodeWithText("Settings").performClick()
+                rule.onNodeWithContentDescription("Settings").performClick()
                 val signOut = rule.onNodeWithText("Sign out")
                 signOut.assertIsDisplayed()
                 saveScreenshot(window, "settings-sign-out")

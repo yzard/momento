@@ -16,7 +16,7 @@ enum MapTileGrid {
     static func visible(_ bounds: BoundingBox, zoom: Int) -> Set<MapTileID> {
         let p = precision(zoom), side = 1 << ((p-6)/2)
         var tiles = Set<MapTileID>()
-        let ranges = bounds.west <= bounds.east ? [(bounds.west,bounds.east)] : [(bounds.west,180),(-180,bounds.east)]
+        let ranges: [(Double, Double)] = bounds.west <= bounds.east ? [(bounds.west,bounds.east)] : [(bounds.west,180),(-180,bounds.east)]
         for (west,east) in ranges {
             for x in index(west,360,side)...index(east,360,side) {
                 for y in index(bounds.south,180,side)...index(bounds.north,180,side) {

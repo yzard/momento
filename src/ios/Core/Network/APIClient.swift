@@ -227,7 +227,7 @@ actor APIClient {
         session = saved
     }
 
-    func updateUser(_ user: User) throws {
+    func updateUser(_ user: User) async throws {
         guard var saved = session else { return }
         saved.user = user
         try vault.write(saved)
