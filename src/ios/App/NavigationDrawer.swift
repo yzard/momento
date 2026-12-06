@@ -9,7 +9,6 @@ struct NavigationDrawer: View {
     let collapsed: Bool
     let toggleRail: (() -> Void)?
     let select: (Destination) -> Void
-    let logout: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,16 +16,6 @@ struct NavigationDrawer: View {
                 Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
                 if !collapsed { Text("Momento").font(.title.bold()) }
             }.frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading).padding(collapsed ? 8 : 24)
-            if let toggleRail {
-                let title = collapsed ? "Expand navigation" : "Collapse navigation"
-                Button(action: toggleRail) {
-                    label(title, icon: collapsed ? "chevron.forward" : "chevron.backward")
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .help(title)
-                .accessibilityIdentifier("navigationRailToggle")
-            }
             ScrollView {
                 VStack(spacing: 4) {
                     group("Timeline", icon: Destination.timeline.icon, expanded: $timelineExpanded,
@@ -56,8 +45,16 @@ struct NavigationDrawer: View {
             Divider()
             VStack(spacing: 4) {
                 row(.settings)
-                Button(action: logout) { label("Logout", icon: "rectangle.portrait.and.arrow.right") }
-                    .buttonStyle(.plain).accessibilityLabel("Logout").help("Logout").accessibilityIdentifier("nav.Logout")
+                if let toggleRail {
+                    let title = collapsed ? "Expand navigation" : "Collapse navigation"
+                    Button(action: toggleRail) {
+                        label(title, icon: collapsed ? "chevron.forward" : "chevron.backward")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(title)
+                    .help(title)
+                    .accessibilityIdentifier("navigationRailToggle")
+                }
             }.padding(12)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("libraryNavigation")
     }

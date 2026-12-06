@@ -50,9 +50,11 @@ final class PhysicalBrowsingTests: XCTestCase {
         if toggle.exists {
             XCTAssertFalse(app.buttons["Library"].exists)
             let originalLabel = toggle.label
+            verifyNavigationFooter(app, toggle: toggle)
             toggle.tap()
             let savedLabel = originalLabel == "Expand navigation" ? "Collapse navigation" : "Expand navigation"
             XCTAssertEqual(toggle.label, savedLabel)
+            verifyNavigationFooter(app, toggle: toggle)
             app.terminate()
             app.launch()
             XCTAssertTrue(toggle.waitForExistence(timeout: 10))
@@ -78,6 +80,14 @@ final class PhysicalBrowsingTests: XCTestCase {
             app.buttons["nav.\(destination)"].tap()
             verifyViewer(app, video: destination == "Videos")
         }
+    }
+
+    @MainActor private func verifyNavigationFooter(_ app: XCUIApplication, toggle: XCUIElement) {
+        let settings = app.buttons["nav.Settings"]
+        XCTAssertTrue(settings.isHittable)
+        XCTAssertGreaterThanOrEqual(toggle.frame.minY, settings.frame.maxY)
+        XCTAssertFalse(app.buttons["nav.Logout"].exists)
+        capture(app, toggle.label == "Expand navigation" ? "Timeline landscape rail" : "Timeline landscape pane")
     }
 
     @MainActor private func verifySettingsAndAdminLayout(_ app: XCUIApplication, destination: String) {

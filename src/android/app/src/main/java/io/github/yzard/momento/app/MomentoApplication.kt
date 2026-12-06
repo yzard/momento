@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
@@ -571,7 +570,6 @@ private fun MainShell(
     val modalOpen = !permanent && drawerState.isOpen
     val performLogout: () -> Unit = {
         scope.launch {
-            if (!permanent) drawerState.close()
             repository.logout {
                 io.github.yzard.momento.feature.backup.clearBackupStateForLogout(context, settingsStore)
             }
@@ -648,7 +646,6 @@ private fun MainShell(
                     shellState.navigate(selected)
                 }
             },
-            logout = performLogout,
         )
     }
     // Keep the current page and its scroll state when the window crosses the breakpoint.
@@ -785,7 +782,6 @@ private fun NavigationDestinations(
     toggleRail: (() -> Unit)?,
     backdrop: MomentoBackdrop?,
     select: (Destination) -> Unit,
-    logout: () -> Unit,
 ) {
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
     var utilityExpanded by rememberSaveable { mutableStateOf(false) }
@@ -826,27 +822,18 @@ private fun NavigationDestinations(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(
-                    if (toggleRail == null) PaddingValues(24.dp)
-                    else PaddingValues(horizontal = if (collapsed) 4.dp else 16.dp, vertical = 8.dp),
+                    if (collapsed) PaddingValues(vertical = 16.dp) else PaddingValues(24.dp),
                 ),
                 horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                MomentoBrandMark(36.dp, Modifier)
                 if (!collapsed) {
-                    MomentoBrandMark(36.dp, Modifier)
                     Text(
                         "Momento", Modifier.weight(1f),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                }
-                if (toggleRail != null) {
-                    IconButton(onClick = toggleRail) {
-                        Icon(
-                            if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            if (collapsed) "Expand navigation" else "Collapse navigation",
-                        )
-                    }
                 }
             }
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -908,7 +895,13 @@ private fun NavigationDestinations(
             HorizontalDivider()
             Column(Modifier.padding(horizontal = 12.dp)) {
                 DrawerDestinationItem(Destination.SETTINGS, destination, collapsed, drawerItemColors, select)
-                DrawerItem("Logout", Icons.AutoMirrored.Filled.Logout, false, collapsed, drawerItemColors, logout)
+                if (toggleRail != null) {
+                    DrawerItem(
+                        if (collapsed) "Expand navigation" else "Collapse navigation",
+                        if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        false, collapsed, drawerItemColors, toggleRail,
+                    )
+                }
             }
         }
     }

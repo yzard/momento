@@ -101,7 +101,8 @@ final class LaunchTests: XCTestCase {
         let drawerShot = XCTAttachment(screenshot: app.screenshot()); drawerShot.name = "Android parity drawer"; drawerShot.lifetime = .keepAlways; add(drawerShot)
         XCTAssertTrue(app.buttons["nav.Photos"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["nav.Settings"].exists)
-        XCTAssertTrue(app.buttons["nav.Logout"].exists)
+        XCTAssertFalse(app.buttons["nav.Logout"].exists)
+        XCTAssertFalse(app.buttons["navigationRailToggle"].exists)
         XCTAssertFalse(app.buttons["nav.Deduplicate"].exists)
         for _ in 0..<4 where !app.buttons["Expand Utility"].isHittable { drawer.swipeUp() }
         app.buttons["Expand Utility"].tap()

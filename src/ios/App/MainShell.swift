@@ -106,11 +106,7 @@ struct MainShell: View {
             selected: selected,
             collapsed: permanent && railCollapsed,
             toggleRail: permanent ? { railCollapsed.toggle() } : nil,
-            select: { selected = $0; navigationOpen = false },
-            logout: {
-                navigationOpen = false
-                Task { await model.logout(localOnly: false) }
-            }
+            select: { selected = $0; navigationOpen = false }
         )
         .frame(width: width)
         .frame(maxHeight: .infinity)
