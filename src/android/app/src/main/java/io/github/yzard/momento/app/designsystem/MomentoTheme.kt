@@ -156,6 +156,10 @@ fun momentoGlassFill(
     }
 }
 
+/** Page-header tint: the page background color at the chrome glass alpha for [mode]. */
+fun momentoHeaderFill(colors: GlassPanelColors, mode: MomentoGlassMode, background: Color): Color =
+    background.copy(alpha = momentoGlassFill(colors, mode, MomentoGlassMaterial.CHROME).alpha)
+
 @Composable
 fun MomentoTheme(themePreference: ThemePreference, content: @Composable () -> Unit) {
     val darkTheme = when (themePreference) {

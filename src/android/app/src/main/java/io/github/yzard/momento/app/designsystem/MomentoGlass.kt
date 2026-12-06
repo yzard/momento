@@ -407,14 +407,15 @@ internal fun MomentoHeaderBackdrop(modifier: Modifier) {
     val backdrop = LocalMomentoBackdrop.current
     val mode = momentoSurfaceMode(LocalMomentoGlassState.current.mode, backdrop != null, Build.VERSION.SDK_INT)
     val chrome = MomentoGlassMaterial.CHROME
-    val fill = momentoGlassFill(colors, mode, chrome)
+    val background = MaterialTheme.colorScheme.background
+    val fill = momentoHeaderFill(colors, mode, background)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && mode == MomentoGlassMode.BLUR && backdrop != null) {
         val mask = remember { momentoHeaderGradient(Color.Black) }
         BlurredGlassBackdrop(
             backdrop = backdrop,
             material = chrome,
             fill = fill,
-            firstFrameFill = momentoGlassFill(colors, MomentoGlassMode.TINT, chrome),
+            firstFrameFill = momentoHeaderFill(colors, MomentoGlassMode.TINT, background),
             modifier = modifier
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
