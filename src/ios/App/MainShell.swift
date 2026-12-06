@@ -112,8 +112,14 @@ struct MainShell: View {
         .frame(width: width)
         .frame(maxHeight: .infinity)
         .background {
-            Color.clear.glassEffect(.regular, in: .rect)
-                .ignoresSafeArea(edges: [.vertical, .leading])
+            Group {
+                if permanent {
+                    Color(uiColor: .systemBackground)
+                } else {
+                    Color.clear.glassEffect(.regular, in: .rect)
+                }
+            }
+            .ignoresSafeArea(edges: [.vertical, .leading])
         }
     }
 
