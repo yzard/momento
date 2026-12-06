@@ -105,7 +105,7 @@ struct MainShell: View {
         NavigationDrawer(
             selected: selected,
             collapsed: permanent && railCollapsed,
-            toggleRail: permanent ? { railCollapsed.toggle() } : nil,
+            toggleRail: permanent ? toggleRailCollapsed : nil,
             select: { selected = $0; navigationOpen = false }
         )
         .frame(width: width)
@@ -114,6 +114,12 @@ struct MainShell: View {
             Color.clear.glassEffect(.regular, in: .rect)
                 .ignoresSafeArea(edges: [.vertical, .leading])
         }
+    }
+
+    private func toggleRailCollapsed() {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { railCollapsed.toggle() }
     }
 
     private func pages(permanent: Bool, modalOpen: Bool) -> some View {

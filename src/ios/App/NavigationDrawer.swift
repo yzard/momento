@@ -72,6 +72,7 @@ struct NavigationDrawer: View {
                     .help(title)
                     .accessibilityIdentifier("navigationRailToggle")
                     .transaction { $0.animation = nil }
+                    .id(collapsed)
                 }
             }.padding(12)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("libraryNavigation")
