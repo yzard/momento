@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import io.github.yzard.momento.app.navigation.saveTestImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
@@ -21,9 +23,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,7 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import io.github.yzard.momento.core.data.ThemePreference
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -40,48 +39,62 @@ class MomentoPageScaffoldInstrumentedTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test fun floatingHeaderLeavesContentUncoveredAndTitleReadable() {
+    @Test fun bareTitleHeaderDrawsNoSurface() {
         val theme = mutableStateOf(ThemePreference.LIGHT)
         val fill = mutableStateOf(Color.White)
         composeRule.setContent {
-            MomentoTheme(theme.value) {
-                MomentoPageScaffold(
-                    title = "Map",
-                    subtitle = null,
-                    titleAction = null,
-                    backContentDescription = null,
-                    onBack = null,
-                    trailingContent = null,
-                    headerStyle = MomentoPageHeaderStyle.FLOATING,
-                    reserveBottomControls = true,
-                    edgeToEdgeContent = false,
-                    bottomContent = null,
-                    modifier = Modifier.testTag("page"),
-                ) {
-                    Box(Modifier.fillMaxSize().background(fill.value))
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                MomentoTheme(theme.value) {
+                    MomentoPageScaffold(
+                        title = "Map",
+                        subtitle = null,
+                        titleAction = null,
+                        backContentDescription = null,
+                        onBack = null,
+                        trailingContent = null,
+                        headerStyle = MomentoPageHeaderStyle.BARE_TITLE,
+                        reserveBottomControls = true,
+                        edgeToEdgeContent = false,
+                        bottomContent = null,
+                        modifier = Modifier.testTag("page"),
+                    ) {
+                        Box(Modifier.fillMaxSize().background(fill.value))
+                    }
                 }
             }
         }
         val page = composeRule.onNodeWithTag("page")
-        val capsule = composeRule.onNodeWithTag("page-title-capsule")
+        val title = composeRule.onNodeWithTag("page-title")
         for (preference in listOf(ThemePreference.LIGHT, ThemePreference.DARK)) {
-            for (background in listOf(Color.White, Color.Black)) {
+            val ink = momentoColorScheme(preference == ThemePreference.DARK).onBackground
+            val fills = listOf("white" to Color.White, "black" to Color.Black, "grey" to Color(0xFF808080))
+            var glyphLeft: Int? = null
+            // Locate the first glyph on a contrasting fill before measuring its shadow on matching ink.
+            for ((name, background) in fills.sortedBy { if (it.second == ink) 1 else 0 }) {
                 composeRule.runOnIdle {
                     theme.value = preference
                     fill.value = background
                 }
-                composeRule.onNode(hasText("Map") and hasAnyAncestor(hasTestTag("page-title-capsule")))
-                    .assertIsDisplayed()
-                val pixels = page.captureToImage().toPixelMap()
+                composeRule.onNodeWithTag("page-title-capsule").assertDoesNotExist()
+                composeRule.onNodeWithText("Map").assertIsDisplayed()
+                val frame = page.captureToImage()
+                saveTestImage(frame.asAndroidBitmap(), "designsystem", "bare-title-${preference.name.lowercase()}-$name")
+                val pixels = frame.toPixelMap()
                 val origin = page.fetchSemanticsNode().boundsInRoot.topLeft
-                val bounds = capsule.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.translate(-origin)
-                val x = pixels.width - 20
-                for (y in bounds.top.toInt() until bounds.bottom.toInt()) {
-                    assertEquals("$preference/$background at ($x, $y)", background.toArgb(), pixels[x, y].toArgb())
+                val bounds = title.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.translate(-origin)
+                val rows = bounds.top.toInt() until bounds.bottom.toInt()
+                for (x in listOf(bounds.right.toInt() + 16, pixels.width - 20)) {
+                    for (y in rows) {
+                        assertEquals("$preference/$name at ($x, $y)", background.toArgb(), pixels[x, y].toArgb())
+                    }
                 }
-                if (background == Color.White) {
-                    val glass = pixels[bounds.left.toInt() + 4, bounds.center.y.toInt()]
-                    assertNotEquals(background.toArgb(), glass.toArgb())
+                if (background == ink) {
+                    val x = requireNotNull(glyphLeft) - 2
+                    assertTrue("Shadow beside Map on $name", rows.any { y -> pixels[x, y].toArgb() != background.toArgb() })
+                } else if (glyphLeft == null) {
+                    glyphLeft = (bounds.left.toInt() until bounds.right.toInt()).first { x ->
+                        rows.any { y -> pixels[x, y].toArgb() == ink.toArgb() }
+                    }
                 }
             }
         }

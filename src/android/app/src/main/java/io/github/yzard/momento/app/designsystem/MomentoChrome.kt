@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -48,12 +49,12 @@ data class MomentoPageTitleAction(
 )
 
 @Composable
-fun MomentoPageTitle(text: String, modifier: Modifier) {
+fun MomentoPageTitle(text: String, shadow: Shadow?, modifier: Modifier) {
     Text(
         text = text,
         modifier = modifier,
         color = MaterialTheme.colorScheme.onBackground,
-        style = MaterialTheme.typography.headlineLarge,
+        style = MaterialTheme.typography.headlineLarge.copy(shadow = shadow),
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -98,7 +99,7 @@ fun MomentoPageHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    MomentoPageTitle(title, Modifier.weight(1f, fill = false))
+                    MomentoPageTitle(title, null, Modifier.weight(1f, fill = false))
                     Icon(
                         imageVector = titleAction.icon,
                         contentDescription = null,
@@ -107,7 +108,7 @@ fun MomentoPageHeader(
                     )
                 }
             } else {
-                MomentoPageTitle(title, Modifier.fillMaxWidth())
+                MomentoPageTitle(title, null, Modifier.fillMaxWidth())
             }
             if (subtitle != null) {
                 Text(
