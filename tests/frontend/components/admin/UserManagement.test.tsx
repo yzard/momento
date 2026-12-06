@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -106,7 +106,7 @@ describe('UserManagement', () => {
     renderUserManagement()
     const edit = () =>
       screen
-        .findByRole('button', { name: 'Generation concurrency' })
+        .findByRole('button', { name: 'Generation concurrency for member' })
         .then((b) => userEvent.click(b))
     await edit()
     const input = screen.getByPlaceholderText('Default (2)')
@@ -181,14 +181,25 @@ describe('UserManagement', () => {
     renderUserManagement()
 
     const table = await screen.findByRole('table', { name: 'Managed users' })
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
-    expect(screen.getByText('Reserved')).toBeTruthy()
-    const deactivateButtons = screen.getAllByRole('button', { name: 'Deactivate' })
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
-    expect((deactivateButtons[0] as HTMLButtonElement).disabled).toBe(true)
-    expect((deleteButtons[0] as HTMLButtonElement).disabled).toBe(true)
-    expect((deactivateButtons[1] as HTMLButtonElement).disabled).toBe(false)
-    expect((deleteButtons[1] as HTMLButtonElement).disabled).toBe(false)
+    expect(within(table).getAllByRole('row')).toHaveLength(3)
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent)
+    ).toEqual(['Username', 'Email', 'Role', 'Status', 'Actions'])
+    const adminRow = within(table).getByRole('row', { name: /admin@example\.com/ })
+    const cells = within(adminRow).getAllByRole('cell')
+    expect(cells).toHaveLength(5)
+    expect(within(cells[0]).getByText('admin')).toBeTruthy()
+    expect(within(cells[0]).getByText('Reserved')).toBeTruthy()
+    const actions = within(cells[4])
+    expect(actions.getByRole('button', { name: 'Generation concurrency for admin' })).toBeTruthy()
+    expect(actions.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(true)
+    expect(actions.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true)
+
+    const member = within(within(table).getByRole('row', { name: /member@example\.com/ }))
+    expect(member.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(false)
+    expect(member.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(false)
   })
 
   it('updates an existing user role from the same table', async () => {

@@ -117,13 +117,14 @@ function UsersTable({
 }) {
   return (
     <div className="hairline overflow-x-auto rounded-md bg-card">
-      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
+      <table aria-label="Managed users" className="w-full whitespace-nowrap text-callout">
         <thead className="hairline-b bg-muted/40">
           <tr>
             {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
               <th
                 key={label}
-                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
+                scope="col"
+                className="px-2 py-3 xl:px-4 text-left text-footnote font-semibold text-muted-foreground"
               >
                 {label}
               </th>
@@ -134,6 +135,7 @@ function UsersTable({
           {users.map((user) => {
             const protectedUser = user.isReserved || user.id === currentUserId
             const busy = busyUserIds.has(user.id)
+            const concurrencyLabel = `Generation concurrency for ${user.username}`
             const protectedTitle = user.isReserved
               ? 'The reserved admin account cannot be deactivated or deleted'
               : 'The current account cannot be deactivated or deleted'
@@ -143,7 +145,7 @@ function UsersTable({
                 key={user.id}
                 className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
               >
-                <td className="px-4 py-3 font-medium text-foreground">
+                <td className="px-2 py-3 xl:px-4 font-medium text-foreground">
                   <span>{user.username}</span>
                   {user.isReserved && (
                     <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
@@ -151,8 +153,8 @@ function UsersTable({
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 xl:px-4 text-muted-foreground">{user.email}</td>
+                <td className="px-2 py-3 xl:px-4">
                   <label htmlFor={`role-${user.id}`} className="sr-only">
                     Role for {user.username}
                   </label>
@@ -168,17 +170,23 @@ function UsersTable({
                     <option value="admin">Admin</option>
                   </select>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-3 xl:px-4">
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
                   >
                     {user.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1">
-                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
-                      Generation concurrency
+                <td className="px-2 py-3 xl:px-4">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="plain"
+                      aria-label={concurrencyLabel}
+                      title={concurrencyLabel}
+                      onClick={() => onEditLimit(user)}
+                    >
+                      Concurrency
                     </Button>
                     <Button
                       size="sm"
