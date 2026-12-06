@@ -3,9 +3,29 @@ import { useState } from 'react'
 import Header from './Header'
 import Sidebar from './Sidebar'
 
+const sidebarPreference = 'momento.sidebarCollapsed'
+
+function storedSidebarCollapsed() {
+  try {
+    return localStorage.getItem(sidebarPreference) !== 'false'
+  } catch {
+    return true
+  }
+}
+
 export default function Layout() {
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(storedSidebarCollapsed)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+
+  function toggleSidebar() {
+    const collapsed = !isSidebarCollapsed
+    setIsSidebarCollapsed(collapsed)
+    try {
+      localStorage.setItem(sidebarPreference, String(collapsed))
+    } catch {
+      // The sidebar still works when the browser blocks storage.
+    }
+  }
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden font-sans selection:bg-primary/20 selection:text-foreground">
@@ -20,7 +40,7 @@ export default function Layout() {
       <Sidebar
         isCollapsed={isMobileSidebarOpen ? false : isSidebarCollapsed}
         isMobileOpen={isMobileSidebarOpen}
-        toggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        toggleCollapse={toggleSidebar}
         onNavigate={() => setIsMobileSidebarOpen(false)}
       />
       <div className="flex flex-col flex-1 min-w-0 relative bg-background">

@@ -8,6 +8,17 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class MainShellStateTest {
+    @Test fun permanentPaneUsesExpandedWidthOrMediumLandscape() {
+        assertEquals(false, permanentNavigation(411, 914))
+        assertEquals(true, permanentNavigation(914, 411))
+        assertEquals(false, permanentNavigation(599, 400))
+        assertEquals(true, permanentNavigation(600, 400))
+        assertEquals(false, permanentNavigation(600, 900))
+        assertEquals(false, permanentNavigation(839, 839))
+        assertEquals(true, permanentNavigation(840, 1180))
+        assertEquals(true, permanentNavigation(1024, 713))
+    }
+
     @Test fun largeViewerNavigatesExistingCollectionWithoutReloadingOrTruncatingIt() {
         val state = MainShellState()
         val media = (1L..2000L).map(::media)

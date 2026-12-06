@@ -28,7 +28,7 @@ fun SettingsScreen(
     logout: () -> Unit,
 ) {
     val settings by settingsStore.settings.collectAsState(
-        initial = Settings(null, false, true, ThemePreference.SYSTEM),
+        initial = Settings(null, false, true, ThemePreference.SYSTEM, navigationRailCollapsed = true),
     )
 
     MomentoPageScaffold(

@@ -64,7 +64,7 @@ internal fun ShellOverlay(
     timelinePeriod: TimelinePeriod,
     searchQuery: String,
     selectTimelinePeriod: (TimelinePeriod) -> Unit,
-    openMenu: () -> Unit,
+    openMenu: (() -> Unit)?,
     search: (String) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -113,13 +113,15 @@ internal fun ShellOverlay(
             Box(Modifier.fillMaxSize().testTag("dismiss-search-keyboard").clickable { dismissEditing() })
         }
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-            MomentoFloatingBottomCorner(Alignment.BottomStart, Modifier) {
-                MomentoFloatingIconButton(
-                    size = MomentoFloatingSize.LARGE,
-                    modifier = Modifier.testTag("timeline-menu-button"),
-                    icon = Icons.Outlined.Menu, contentDescription = "Open navigation menu",
-                    onClick = { dismissEditing(); openMenu() },
-                )
+            if (openMenu != null) {
+                MomentoFloatingBottomCorner(Alignment.BottomStart, Modifier) {
+                    MomentoFloatingIconButton(
+                        size = MomentoFloatingSize.LARGE,
+                        modifier = Modifier.testTag("timeline-menu-button"),
+                        icon = Icons.Outlined.Menu, contentDescription = "Open navigation menu",
+                        onClick = { dismissEditing(); openMenu() },
+                    )
+                }
             }
 
             if (selection != null) {

@@ -112,8 +112,10 @@ struct TimelineView: View {
             VStack(spacing: 8) {
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
-                        Button("Library", systemImage: "line.3.horizontal", action: openLibrary)
-                            .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
+                        if let openLibrary {
+                            Button("Library", systemImage: "line.3.horizontal", action: openLibrary)
+                                .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
+                        }
                         if state.selecting {
                             TrailingSelectionActions {
                                 HStack(spacing: 10) {

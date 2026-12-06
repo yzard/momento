@@ -26,7 +26,7 @@ class AppearanceSettingsInstrumentedTest {
         try {
             runBlocking { store.setThemePreference(ThemePreference.SYSTEM) }
             rule.setContent {
-                val settings by store.settings.collectAsState(Settings(null, false, true, ThemePreference.SYSTEM))
+                val settings by store.settings.collectAsState(Settings(null, false, true, ThemePreference.SYSTEM, navigationRailCollapsed = true))
                 MomentoTheme(settings.themePreference) { AppearanceSettingsSection(settings.themePreference, store) }
             }
             val title = rule.onNodeWithText("Appearance").fetchSemanticsNode().boundsInRoot

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.LocalMomentoGlassState
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
@@ -101,6 +103,8 @@ internal fun TimelinePeriodPicker(
     }
 }
 
+internal fun opaquePickerContainer(fill: Color, base: Color): Color = fill.compositeOver(base)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DayPickerDialog(
@@ -116,9 +120,12 @@ private fun DayPickerDialog(
     val glassState = LocalMomentoGlassState.current
     val colors = momentoGlassPanelColors()
     val thickFill = momentoGlassFill(colors, momentoDialogMode(glassState), MomentoGlassMaterial.THICK)
+    val pickerColors = DatePickerDefaults.colors(
+        containerColor = opaquePickerContainer(thickFill, MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
     DatePickerDialog(
         onDismissRequest = dismiss,
-        colors = DatePickerDefaults.colors(containerColor = thickFill),
+        colors = pickerColors,
         confirmButton = {
             TextButton(
                 enabled = state.selectedDateMillis != null,
@@ -134,7 +141,7 @@ private fun DayPickerDialog(
         DatePicker(
             state = state,
             title = { Text(timelinePeriodPickerTitle(TimelinePeriod.DAY)) },
-            colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+            colors = pickerColors,
         )
     }
 }

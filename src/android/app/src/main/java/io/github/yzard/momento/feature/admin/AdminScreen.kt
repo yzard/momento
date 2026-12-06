@@ -175,7 +175,7 @@ fun AdminScreen(
     currentUserId: Long?,
 ) {
     val settings by settingsStore.settings.collectAsState(
-        initial = Settings(null, false, true, ThemePreference.SYSTEM),
+        initial = Settings(null, false, true, ThemePreference.SYSTEM, navigationRailCollapsed = true),
     )
 
     when (section) {
