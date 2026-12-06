@@ -1,9 +1,9 @@
 import SwiftUI
 
 private struct PageActiveKey: EnvironmentKey { static let defaultValue = true }
-private struct OpenLibraryKey: EnvironmentKey { static let defaultValue: @MainActor () -> Void = {} }
+private struct OpenLibraryKey: EnvironmentKey { static let defaultValue: (@MainActor () -> Void)? = nil }
 extension EnvironmentValues {
-    var openLibrary: @MainActor () -> Void {
+    var openLibrary: (@MainActor () -> Void)? {
         get { self[OpenLibraryKey.self] }
         set { self[OpenLibraryKey.self] = newValue }
     }
@@ -63,59 +63,27 @@ struct MainShell: View {
         _selectedName = SceneStorage(wrappedValue: Destination.timeline.rawValue, "navigation.destination.\(namespace)")
     }
     @State private var visited: Set<Destination> = [.timeline]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage("navigation.railCollapsed") private var railCollapsed = true
     @State private var navigationOpen = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         GeometryReader { geometry in
+            let permanent = sizeClass == .regular && geometry.size.width >= 600
+            let modalOpen = !permanent && navigationOpen
             ZStack(alignment: .leading) {
-                ZStack {
-                    ForEach(Destination.allCases.filter { visited.contains($0) || $0 == selected }) { destination in
-                        NavigationStack {
-                            content(destination)
-                                .accessibilityHidden(selected != destination || navigationOpen)
-                                .environment(\.pageActive, selected == destination && !navigationOpen)
-                                .environment(\.openLibrary, { navigationOpen = true })
-                                .navigationTitle(destination.rawValue)
-                                .toolbar(selected == destination && !navigationOpen ? .visible : .hidden, for: .navigationBar)
-                                .toolbarBackground(.hidden, for: .navigationBar)
-                                .scrollEdgeEffectHidden(true, for: .top)
-                                .safeAreaInset(edge: .bottom, spacing: 0) {
-                                    if !destination.timeline { Color.clear.frame(height: 68) }
-                                }
-                                .overlayPreferenceValue(ShellTrailingKey.self) { trailing in
-                                    if selected == destination && !navigationOpen && !destination.timeline {
-                                        GlassEffectContainer(spacing: 8) {
-                                            HStack(spacing: 8) {
-                                                Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
-                                                    .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
-                                                    .accessibilityIdentifier("shellLibrary")
-                                                switch trailing[destination] {
-                                                case .selectionActions(let content): TrailingSelectionActions { content }
-                                                case .control(let content): Spacer(); content
-                                                case nil: Spacer()
-                                                }
-                                            }
-                                        }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .bottom)
-                                    }
-                                }
-                        }
-                        .opacity(selected == destination ? 1 : 0)
-                        .allowsHitTesting(selected == destination && !navigationOpen)
-                        .accessibilityHidden(selected != destination || navigationOpen)
+                HStack(spacing: 0) {
+                    if permanent {
+                        drawer(width: railCollapsed ? 80 : 280, permanent: true)
                     }
+                    pages(permanent: permanent, modalOpen: modalOpen)
                 }
-                if navigationOpen {
+                if modalOpen {
                     Color.black.opacity(0.3).ignoresSafeArea()
                         .onTapGesture { navigationOpen = false }
                         .accessibilityLabel("Close navigation menu")
                         .accessibilityAddTraits(.isButton)
-                    NavigationDrawer(selected: selected, select: { selected = $0; navigationOpen = false }, logout: {
-                        navigationOpen = false
-                        Task { await model.logout(localOnly: false) }
-                    })
-                        .frame(width: min(280, max(0, geometry.size.width - 48)))
-                        .frame(maxHeight: .infinity)
-                        .glassEffect(.regular, in: .rect(cornerRadius: InterfaceMetrics.radiusLarge, style: .continuous))
+                    drawer(width: min(280, max(0, geometry.size.width - 48)), permanent: false)
                         .accessibilityAddTraits(.isModal)
                         .accessibilityAction(.escape) { navigationOpen = false }
                         .transition(.move(edge: .leading).combined(with: .opacity))
@@ -126,12 +94,73 @@ struct MainShell: View {
             }
             .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
                 if !navigationOpen && selected != .map && value.startLocation.x < 20 && value.translation.width > 60 && abs(value.translation.height) < 80 { navigationOpen = true }
-            })
+            }, isEnabled: !permanent)
+            .onChange(of: permanent) { _, _ in navigationOpen = false }
             .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: navigationOpen)
         }
         .task(id:selected){await model.api.loads.begin(api:model.api)}
         .onChange(of: selected) { previous, destination in visited.formUnion([previous, destination]); navigationOpen = false }
     }
+    private func drawer(width: CGFloat, permanent: Bool) -> some View {
+        NavigationDrawer(
+            selected: selected,
+            collapsed: permanent && railCollapsed,
+            toggleRail: permanent ? { railCollapsed.toggle() } : nil,
+            select: { selected = $0; navigationOpen = false },
+            logout: {
+                navigationOpen = false
+                Task { await model.logout(localOnly: false) }
+            }
+        )
+        .frame(width: width)
+        .frame(maxHeight: .infinity)
+        .background {
+            Color.clear.glassEffect(.regular, in: .rect)
+                .ignoresSafeArea(edges: [.vertical, .leading])
+        }
+    }
+
+    private func pages(permanent: Bool, modalOpen: Bool) -> some View {
+        ZStack {
+            ForEach(Destination.allCases.filter { visited.contains($0) || $0 == selected }) { destination in
+                NavigationStack {
+                    content(destination)
+                        .accessibilityHidden(selected != destination || modalOpen)
+                        .environment(\.pageActive, selected == destination && !modalOpen)
+                        .environment(\.openLibrary, permanent ? nil : { navigationOpen = true })
+                        .navigationTitle(destination.rawValue)
+                        .toolbar(selected == destination && !modalOpen ? .visible : .hidden, for: .navigationBar)
+                        .toolbarBackground(.hidden, for: .navigationBar)
+                        .scrollEdgeEffectHidden(true, for: .top)
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if !destination.timeline { Color.clear.frame(height: 68) }
+                        }
+                        .overlayPreferenceValue(ShellTrailingKey.self) { trailing in
+                            if selected == destination && !modalOpen && !destination.timeline {
+                                GlassEffectContainer(spacing: 8) {
+                                    HStack(spacing: 8) {
+                                        if !permanent {
+                                            Button("Library", systemImage: "line.3.horizontal") { navigationOpen = true }
+                                                .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
+                                                .accessibilityIdentifier("shellLibrary")
+                                        }
+                                        switch trailing[destination] {
+                                        case .selectionActions(let content): TrailingSelectionActions { content }
+                                        case .control(let content): Spacer(); content
+                                        case nil: Spacer()
+                                        }
+                                    }
+                                }.padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .bottom)
+                            }
+                        }
+                }
+                .opacity(selected == destination ? 1 : 0)
+                .allowsHitTesting(selected == destination && !modalOpen)
+                .accessibilityHidden(selected != destination || modalOpen)
+            }
+        }
+    }
+
     @ViewBuilder private func content(_ destination: Destination) -> some View {
         if destination.timeline { TimelineView(destination: destination) }
         else {

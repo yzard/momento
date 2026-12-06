@@ -101,3 +101,6 @@ class MainShellState : ViewModel() {
         routeStack = routeStack + detail
     }
 }
+
+internal fun permanentNavigation(widthDp: Int, heightDp: Int): Boolean =
+    widthDp >= 840 || (widthDp >= 600 && widthDp > heightDp)

@@ -46,8 +46,21 @@ final class PhysicalBrowsingTests: XCTestCase {
             app.frame.width > app.frame.height
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [rotated], timeout: 5), .completed)
-        app.swipeUp()
-        XCTAssertTrue(app.buttons["Library"].exists)
+        let toggle = app.buttons["navigationRailToggle"]
+        if toggle.exists {
+            XCTAssertFalse(app.buttons["Library"].exists)
+            let originalLabel = toggle.label
+            toggle.tap()
+            let savedLabel = originalLabel == "Expand navigation" ? "Collapse navigation" : "Expand navigation"
+            XCTAssertEqual(toggle.label, savedLabel)
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+            XCTAssertEqual(toggle.label, savedLabel)
+            toggle.tap()
+        } else {
+            XCTAssertTrue(app.buttons["Library"].exists)
+        }
         capture(app, "Timeline landscape")
         XCUIDevice.shared.orientation = .portrait
     }

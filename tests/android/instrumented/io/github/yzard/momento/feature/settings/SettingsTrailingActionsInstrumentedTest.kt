@@ -36,7 +36,7 @@ class SettingsTrailingActionsInstrumentedTest {
         composeRule.setContent {
             MomentoTheme(ThemePreference.DARK) {
                 BackupSettingsSection(
-                    settings = Settings(null, false, true, ThemePreference.DARK),
+                    settings = Settings(null, false, true, ThemePreference.DARK, navigationRailCollapsed = true),
                     settingsStore = SettingsStore(context),
                     backupAvailable = true,
                 )

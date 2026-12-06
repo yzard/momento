@@ -40,6 +40,7 @@ data class Settings(
     val mobileDataEnabled: Boolean,
     val cameraOnly: Boolean,
     val themePreference: ThemePreference,
+    val navigationRailCollapsed: Boolean,
 )
 
 class SettingsStore(private val context: Context) {
@@ -49,12 +50,14 @@ class SettingsStore(private val context: Context) {
     private val deviceIdKey = stringPreferencesKey("backup_device_id")
     private val backupGenerationKey = stringPreferencesKey("backup_generation")
     private val themeKey = stringPreferencesKey("theme")
+    private val railCollapsedKey = booleanPreferencesKey("navigation_rail_collapsed")
     val settings: Flow<Settings> = context.preferences.data.map {
         Settings(
             origin = it[originKey],
             mobileDataEnabled = it[mobileKey] ?: false,
             cameraOnly = it[cameraKey] ?: true,
             themePreference = parseThemePreference(it[themeKey]),
+            navigationRailCollapsed = it[railCollapsedKey] ?: true,
         )
     }
     suspend fun setOrigin(origin: String, allowCleartextTraffic: Boolean) = context.preferences.edit {
@@ -64,6 +67,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setCameraOnly(enabled: Boolean) = context.preferences.edit { it[cameraKey] = enabled }
     suspend fun setThemePreference(themePreference: ThemePreference) = context.preferences.edit {
         it[themeKey] = themePreference.name
+    }
+    suspend fun setNavigationRailCollapsed(collapsed: Boolean) = context.preferences.edit {
+        it[railCollapsedKey] = collapsed
     }
     suspend fun deviceId(): String {
         val existing = context.preferences.data.map { it[deviceIdKey] }.first()

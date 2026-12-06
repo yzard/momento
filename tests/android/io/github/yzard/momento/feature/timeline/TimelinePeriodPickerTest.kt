@@ -1,11 +1,28 @@
 package io.github.yzard.momento.feature.timeline
 
+import io.github.yzard.momento.app.designsystem.MomentoGlassMaterial
+import io.github.yzard.momento.app.designsystem.MomentoGlassMode
+import io.github.yzard.momento.app.designsystem.momentoColorScheme
+import io.github.yzard.momento.app.designsystem.momentoGlassFill
+import io.github.yzard.momento.app.designsystem.momentoGlassPanelColors
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
 class TimelinePeriodPickerTest {
     private val fallback = LocalDate.of(2026, 8, 27)
+
+    @Test
+    fun yearGridCoversCalendarInEveryGlassModeAndTheme() {
+        for (dark in listOf(false, true)) {
+            val colors = momentoGlassPanelColors(dark)
+            for (mode in MomentoGlassMode.entries) {
+                val fill = momentoGlassFill(colors, mode, MomentoGlassMaterial.THICK)
+                val container = opaquePickerContainer(fill, momentoColorScheme(dark).surfaceContainerHigh)
+                assertEquals("dark=$dark, mode=$mode", 1f, container.alpha, 0f)
+            }
+        }
+    }
 
     @Test
     fun eachTimelinePeriodUsesItsOwnSelector() {

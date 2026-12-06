@@ -7,6 +7,7 @@ import android.view.autofill.AutofillManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
@@ -19,6 +20,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +36,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CloudUpload
@@ -58,6 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemColors
@@ -70,6 +77,8 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import io.github.yzard.momento.core.ui.LocalMediaOrigin
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -87,21 +96,24 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.autofill.AutofillType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalAutofill
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.BuildConfig
 import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop
@@ -126,6 +138,7 @@ import io.github.yzard.momento.app.navigation.MainShellState
 import io.github.yzard.momento.app.navigation.MainRoute
 import io.github.yzard.momento.app.navigation.backupAvailable
 import io.github.yzard.momento.app.navigation.adminDrawerDestinationsForRole
+import io.github.yzard.momento.app.navigation.permanentNavigation
 import io.github.yzard.momento.app.navigation.isAdminPage
 import io.github.yzard.momento.app.navigation.isTimelinePage
 import io.github.yzard.momento.app.navigation.isAvailable
@@ -220,7 +233,7 @@ fun MomentoApplication(
                 passwordChangeRequired = { loadedUser -> passwordChangeUser = loadedUser },
             )
             else -> CompositionLocalProvider(LocalMediaOrigin provides loadedSettings.origin) {
-                MainShell(repository, settingsStore, user) { loadedUser ->
+                MainShell(repository, settingsStore, loadedSettings, user) { loadedUser ->
                     if (loginRequirement(loadedUser) == LoginRequirement.CHANGE_PASSWORD) {
                         repository.requirePasswordChange()
                         user = null
@@ -542,36 +555,37 @@ private fun AuthFormLayout(content: @Composable ColumnScope.() -> Unit) {
 private fun MainShell(
     repository: MomentoRepository,
     settingsStore: SettingsStore,
+    settings: Settings,
     initialUser: User?,
     userLoaded: (User) -> Unit,
 ) {
     val shellState: MainShellState = viewModel()
     var user by remember { mutableStateOf(initialUser) }
-    val settings by settingsStore.settings.collectAsState(
-        initial = Settings(null, false, true, ThemePreference.SYSTEM),
-    )
     var capabilityState by remember { mutableStateOf<CapabilityState>(CapabilityState.Loading) }
     var capabilityReload by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val configuration = LocalConfiguration.current
+    val permanent = permanentNavigation(configuration.screenWidthDp, configuration.screenHeightDp)
+    val drawerState = key(permanent) { rememberDrawerState(DrawerValue.Closed) }
+    val modalOpen = !permanent && drawerState.isOpen
     val performLogout: () -> Unit = {
         scope.launch {
-            drawerState.close()
+            if (!permanent) drawerState.close()
             repository.logout {
                 io.github.yzard.momento.feature.backup.clearBackupStateForLogout(context, settingsStore)
             }
         }
     }
 
-    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    BackHandler(enabled = modalOpen) { scope.launch { drawerState.close() } }
     BackHandler(
-        enabled = !drawerState.isOpen && shellState.viewer == null && shellState.currentRoute !is MainRoute.Collection,
+        enabled = !modalOpen && shellState.viewer == null && shellState.currentRoute !is MainRoute.Collection,
     ) {
         shellState.closeDetail()
     }
     BackHandler(
-        enabled = !drawerState.isOpen && shellState.currentRoute is MainRoute.Collection &&
+        enabled = !modalOpen && shellState.currentRoute is MainRoute.Collection &&
             shellState.destination != Destination.TIMELINE,
     ) {
         shellState.navigate(Destination.TIMELINE)
@@ -617,31 +631,31 @@ private fun MainShell(
     } else {
         momentoModalScrimAlphaLight
     }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            scrimColor = Color.Black.copy(alpha = modalScrimAlpha),
-            gesturesEnabled = shellState.currentRoute is MainRoute.Collection &&
-                shellState.destination != Destination.MAP,
-            drawerContent = {
-                MainNavigationDrawer(
-                    destination = shellState.destination,
-                    capabilityState = capabilityState,
-                    user = user,
-                    showShellOverlay = showShellOverlay,
-                    shellBackdrop = shellBackdrop,
-                    select = { selectedDestination ->
-                        scope.launch {
-                            drawerState.close()
-                            shellState.navigate(selectedDestination)
-                        }
-                    },
-                    logout = performLogout,
-                )
+    val navigation: @Composable () -> Unit = {
+        NavigationDestinations(
+            destination = shellState.destination,
+            capabilityState = capabilityState,
+            user = user,
+            collapsed = permanent && settings.navigationRailCollapsed,
+            toggleRail = if (permanent) ({
+                scope.launch { settingsStore.setNavigationRailCollapsed(!settings.navigationRailCollapsed) }
+            }) else null,
+            backdrop = if (showShellOverlay && !permanent) shellBackdrop else null,
+            select = { selected ->
+                if (permanent) shellState.navigate(selected)
+                else scope.launch {
+                    drawerState.close()
+                    shellState.navigate(selected)
+                }
             },
-        ) {
-            val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() }
-            CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {
+            logout = performLogout,
+        )
+    }
+    // Keep the current page and its scroll state when the window crosses the breakpoint.
+    val movablePage = remember { movableContentOf { page: @Composable () -> Unit -> page() } }
+    val page: @Composable () -> Unit = {
+        val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() }
+        CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
@@ -678,7 +692,7 @@ private fun MainShell(
                             timelinePeriod = shellState.timelinePeriod,
                             searchQuery = shellState.timelineSearchQuery,
                             selectTimelinePeriod = shellState::selectTimelinePeriod,
-                            openMenu = { scope.launch { drawerState.open() } },
+                            openMenu = if (permanent) null else ({ scope.launch { drawerState.open() } }),
                             search = { query ->
                                 shellState.updateTimelineSearchQuery(query)
                             },
@@ -686,7 +700,39 @@ private fun MainShell(
                     }
                 }
             }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (permanent) {
+            Row(Modifier.fillMaxSize()) {
+                PermanentDrawerSheet(
+                    modifier = Modifier.width(if (settings.navigationRailCollapsed) 80.dp else 280.dp),
+                    drawerShape = RectangleShape,
+                    drawerContainerColor = Color.Transparent,
+                    drawerContentColor = momentoGlassPanelColors().content,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                ) { navigation() }
+                Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
+                    movablePage(page)
+                }
             }
+        } else {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                scrimColor = Color.Black.copy(alpha = modalScrimAlpha),
+                gesturesEnabled = shellState.currentRoute is MainRoute.Collection &&
+                    shellState.destination != Destination.MAP,
+                drawerContent = {
+                    ModalDrawerSheet(
+                        modifier = Modifier.width(280.dp),
+                        drawerShape = RectangleShape,
+                        drawerContainerColor = Color.Transparent,
+                        drawerContentColor = momentoGlassPanelColors().content,
+                        drawerTonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                    ) { navigation() }
+                },
+            ) { movablePage(page) }
         }
         shellState.viewer?.let { viewer ->
             ViewerScreen(
@@ -731,12 +777,13 @@ private fun CapabilityErrorBanner(message: String, retry: () -> Unit, modifier: 
 }
 
 @Composable
-private fun MainNavigationDrawer(
+private fun NavigationDestinations(
     destination: Destination,
     capabilityState: CapabilityState,
     user: User?,
-    showShellOverlay: Boolean,
-    shellBackdrop: MomentoBackdrop,
+    collapsed: Boolean,
+    toggleRail: (() -> Unit)?,
+    backdrop: MomentoBackdrop?,
     select: (Destination) -> Unit,
     logout: () -> Unit,
 ) {
@@ -753,10 +800,6 @@ private fun MainNavigationDrawer(
             drawerDestination != Destination.TRASH &&
             drawerDestination.isAvailable(capabilityState)
     }
-    val drawerShape = RoundedCornerShape(
-        topEnd = momentoExtraLargeRadius,
-        bottomEnd = momentoExtraLargeRadius,
-    )
     val colors = momentoGlassPanelColors()
     val drawerItemColors = NavigationDrawerItemDefaults.colors(
         selectedContainerColor = colors.selected,
@@ -768,163 +811,135 @@ private fun MainNavigationDrawer(
         selectedBadgeColor = colors.content,
         unselectedBadgeColor = colors.content,
     )
-    ModalDrawerSheet(
-        modifier = Modifier.width(280.dp),
-        drawerShape = drawerShape,
-        drawerContainerColor = Color.Transparent,
-        drawerContentColor = colors.content,
-        drawerTonalElevation = 0.dp,
+    MomentoGlassSurface(
+        modifier = Modifier.fillMaxSize().testTag("navigation-panel"),
+        shape = RectangleShape,
+        material = MomentoGlassMaterial.THICK,
+        fillOverride = null,
+        elevated = false,
+        backdrop = backdrop,
     ) {
-        CompositionLocalProvider(
-            LocalMomentoBackdrop provides if (showShellOverlay) shellBackdrop else null,
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+            ),
         ) {
-            MomentoGlassSurface(
-                modifier = Modifier.fillMaxSize(),
-                shape = drawerShape,
-                material = MomentoGlassMaterial.THICK,
-                fillOverride = null,
-                elevated = false,
-                backdrop = LocalMomentoBackdrop.current,
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(
+                    if (toggleRail == null) PaddingValues(24.dp)
+                    else PaddingValues(horizontal = if (collapsed) 4.dp else 16.dp, vertical = 8.dp),
+                ),
+                horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MomentoBrandMark(36.dp, Modifier)
-                        Text("Momento", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    }
-                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp)) {
-                        item {
-                            NavigationDrawerItem(
-                                label = { Text(Destination.TIMELINE.label) },
-                                selected = destination == Destination.TIMELINE ||
-                                    (!timelineExpanded && destination.isTimelinePage()),
-                                onClick = {
-                                    if (destination == Destination.TIMELINE) {
-                                        timelineExpanded = !timelineExpanded
-                                    } else {
-                                        select(Destination.TIMELINE)
-                                    }
-                                },
-                                icon = { Icon(Icons.Default.PhotoLibrary, null) },
-                                badge = {
-                                    IconButton(onClick = { timelineExpanded = !timelineExpanded }) {
-                                        Icon(
-                                            if (timelineExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            if (timelineExpanded) "Collapse Timeline" else "Expand Timeline",
-                                        )
-                                    }
-                                },
-                                colors = drawerItemColors,
-                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                            )
-                            AnimatedVisibility(visible = timelineExpanded) {
-                                Column {
-                                    visibleTimelineDestinations.forEach { timelineDestination ->
-                                        DrawerDestinationItem(
-                                            destination = timelineDestination,
-                                            selectedDestination = destination,
-                                            icon = drawerIcon(timelineDestination),
-                                            indentation = 20.dp,
-                                            colors = drawerItemColors,
-                                            select = select,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        items(collectionDestinations) { drawerDestination ->
-                            DrawerDestinationItem(
-                                destination = drawerDestination,
-                                selectedDestination = destination,
-                                icon = drawerIcon(drawerDestination),
-                                indentation = 0.dp,
-                                colors = drawerItemColors,
-                                select = select,
-                            )
-                        }
-                        if (visibleUtilityDestinations.isNotEmpty()) item {
-                            NavigationDrawerItem(
-                                label = { Text("Utility") },
-                                selected = !utilityExpanded && destination in visibleUtilityDestinations,
-                                onClick = { utilityExpanded = !utilityExpanded },
-                                icon = { Icon(Icons.Default.Build, null) },
-                                badge = {
-                                    IconButton(onClick = { utilityExpanded = !utilityExpanded }) {
-                                        Icon(
-                                            if (utilityExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            if (utilityExpanded) "Collapse Utility" else "Expand Utility",
-                                        )
-                                    }
-                                },
-                                colors = drawerItemColors,
-                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                            )
-                            AnimatedVisibility(visible = utilityExpanded) {
-                                Column {
-                                    visibleUtilityDestinations.forEach { utilityDestination ->
-                                        DrawerDestinationItem(
-                                            destination = utilityDestination,
-                                            selectedDestination = destination,
-                                            icon = drawerIcon(utilityDestination),
-                                            indentation = 20.dp,
-                                            colors = drawerItemColors,
-                                            select = select,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        item { DrawerDestinationItem(Destination.TRASH, destination, Icons.Default.Delete, 0.dp, drawerItemColors, select) }
-                        if (visibleAdminDestinations.isNotEmpty()) item {
-                            NavigationDrawerItem(
-                                label = { Text("Admin") },
-                                selected = !adminExpanded && destination.isAdminPage(),
-                                onClick = {
-                                    if (destination.isAdminPage()) {
-                                        adminExpanded = !adminExpanded
-                                    } else {
-                                        adminExpanded = true
-                                        select(Destination.ADMIN_IMPORT)
-                                    }
-                                },
-                                icon = { Icon(Icons.Default.AdminPanelSettings, null) },
-                                badge = {
-                                    IconButton(onClick = { adminExpanded = !adminExpanded }) {
-                                        Icon(
-                                            if (adminExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            if (adminExpanded) "Collapse Admin" else "Expand Admin",
-                                        )
-                                    }
-                                },
-                                colors = drawerItemColors,
-                                modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
-                            )
-                            AnimatedVisibility(visible = adminExpanded) {
-                                Column {
-                                    visibleAdminDestinations.forEach { adminDestination ->
-                                        DrawerDestinationItem(
-                                            destination = adminDestination,
-                                            selectedDestination = destination,
-                                            icon = drawerIcon(adminDestination),
-                                            indentation = 20.dp,
-                                            colors = drawerItemColors,
-                                            select = select,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    HorizontalDivider()
-                    DrawerDestinationItem(Destination.SETTINGS, destination, Icons.Default.Settings, 0.dp, drawerItemColors, select)
-                    NavigationDrawerItem(
-                        label = { Text("Logout") },
-                        selected = false,
-                        onClick = logout,
-                        icon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                        colors = drawerItemColors,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                if (!collapsed) {
+                    MomentoBrandMark(36.dp, Modifier)
+                    Text(
+                        "Momento", Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
+                if (toggleRail != null) {
+                    IconButton(onClick = toggleRail) {
+                        Icon(
+                            if (collapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            if (collapsed) "Expand navigation" else "Collapse navigation",
+                        )
+                    }
+                }
+            }
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp)) {
+                item {
+                    DrawerGroup(
+                        "Timeline", Icons.Default.PhotoLibrary, visibleTimelineDestinations, destination,
+                        active = destination == Destination.TIMELINE || ((collapsed || !timelineExpanded) && destination.isTimelinePage()),
+                        collapsed = collapsed, expanded = timelineExpanded, colors = drawerItemColors,
+                        toggle = { timelineExpanded = !timelineExpanded },
+                        open = {
+                            if (collapsed) {
+                                timelineExpanded = true
+                                toggleRail?.invoke()
+                            } else if (destination == Destination.TIMELINE) timelineExpanded = !timelineExpanded
+                            else select(Destination.TIMELINE)
+                        },
+                        select = select,
+                    )
+                }
+                items(collectionDestinations) { item ->
+                    DrawerDestinationItem(item, destination, collapsed, drawerItemColors, select)
+                }
+                if (visibleUtilityDestinations.isNotEmpty()) item {
+                    DrawerGroup(
+                        "Utility", Icons.Default.Build, visibleUtilityDestinations, destination,
+                        active = (collapsed || !utilityExpanded) && destination in visibleUtilityDestinations,
+                        collapsed = collapsed, expanded = utilityExpanded, colors = drawerItemColors,
+                        toggle = { utilityExpanded = !utilityExpanded },
+                        open = {
+                            utilityExpanded = collapsed || !utilityExpanded
+                            if (collapsed) toggleRail?.invoke()
+                        },
+                        select = select,
+                    )
+                }
+                item {
+                    DrawerDestinationItem(Destination.TRASH, destination, collapsed, drawerItemColors, select)
+                }
+                if (visibleAdminDestinations.isNotEmpty()) item {
+                    DrawerGroup(
+                        "Admin", Icons.Default.AdminPanelSettings, visibleAdminDestinations, destination,
+                        active = (collapsed || !adminExpanded) && destination.isAdminPage(),
+                        collapsed = collapsed, expanded = adminExpanded, colors = drawerItemColors,
+                        toggle = { adminExpanded = !adminExpanded },
+                        open = {
+                            if (collapsed) {
+                                adminExpanded = true
+                                toggleRail?.invoke()
+                            } else if (destination.isAdminPage()) adminExpanded = !adminExpanded
+                            else {
+                                adminExpanded = true
+                                select(Destination.ADMIN_IMPORT)
+                            }
+                        },
+                        select = select,
+                    )
+                }
+            }
+            HorizontalDivider()
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                DrawerDestinationItem(Destination.SETTINGS, destination, collapsed, drawerItemColors, select)
+                DrawerItem("Logout", Icons.AutoMirrored.Filled.Logout, false, collapsed, drawerItemColors, logout)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerGroup(
+    title: String,
+    icon: ImageVector,
+    children: List<Destination>,
+    destination: Destination,
+    active: Boolean,
+    collapsed: Boolean,
+    expanded: Boolean,
+    colors: NavigationDrawerItemColors,
+    toggle: () -> Unit,
+    open: () -> Unit,
+    select: (Destination) -> Unit,
+) {
+    DrawerItem(title, icon, active, collapsed, colors, open, badge = {
+        IconButton(onClick = toggle) {
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                if (expanded) "Collapse $title" else "Expand $title",
+            )
+        }
+    })
+    if (!collapsed) AnimatedVisibility(visible = expanded) {
+        Column(Modifier.padding(start = 20.dp)) {
+            children.forEach { item ->
+                DrawerDestinationItem(item, destination, false, colors, select)
             }
         }
     }
@@ -932,24 +947,49 @@ private fun MainNavigationDrawer(
 
 @Composable
 private fun DrawerDestinationItem(
-    destination: Destination,
-    selectedDestination: Destination,
-    icon: ImageVector,
-    indentation: Dp,
+    item: Destination,
+    selected: Destination,
+    collapsed: Boolean,
     colors: NavigationDrawerItemColors,
     select: (Destination) -> Unit,
 ) {
-    NavigationDrawerItem(
-        label = { Text(destination.label) },
-        selected = destination == selectedDestination,
-        onClick = { select(destination) },
-        icon = { Icon(icon, null) },
-        colors = colors,
-        modifier = Modifier.padding(start = indentation, top = 2.dp, bottom = 2.dp),
-    )
+    DrawerItem(item.label, drawerIcon(item), item == selected, collapsed, colors, { select(item) })
+}
+
+@Composable
+private fun DrawerItem(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    collapsed: Boolean,
+    colors: NavigationDrawerItemColors,
+    onClick: () -> Unit,
+    badge: (@Composable () -> Unit)? = null,
+) {
+    if (collapsed) {
+        val panel = momentoGlassPanelColors()
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                .background(if (selected) panel.selected else Color.Transparent, MaterialTheme.shapes.large)
+                .selectable(selected, role = Role.Tab, onClick = onClick).size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = title, tint = panel.content) }
+    } else {
+        NavigationDrawerItem(
+            label = { Text(title) },
+            selected = selected,
+            onClick = onClick,
+            icon = { Icon(icon, null) },
+            badge = badge,
+            colors = colors,
+            modifier = Modifier.padding(vertical = 2.dp),
+        )
+    }
 }
 
 private fun drawerIcon(destination: Destination) = when (destination) {
+    Destination.TIMELINE -> Icons.Default.PhotoLibrary
+    Destination.SETTINGS -> Icons.Default.Settings
     Destination.PHOTOS -> Icons.Default.Image
     Destination.VIDEOS -> Icons.Default.Videocam
     Destination.SCREENSHOTS -> Icons.Default.Screenshot
@@ -964,7 +1004,6 @@ private fun drawerIcon(destination: Destination) = when (destination) {
     Destination.ADMIN_METADATA -> Icons.Default.Description
     Destination.ADMIN_AI -> Icons.Default.SmartToy
     Destination.ADMIN_USERS -> Icons.Default.People
-    else -> Icons.Default.Folder
 }
 
 @Composable
