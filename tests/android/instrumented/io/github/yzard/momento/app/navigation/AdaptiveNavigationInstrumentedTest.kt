@@ -3,12 +3,14 @@ package io.github.yzard.momento.app.navigation
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,6 +52,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -108,8 +112,10 @@ class AdaptiveNavigationInstrumentedTest {
                             screenWidthDp = window.width.value.toInt()
                             screenHeightDp = window.height.value.toInt()
                         }
-                        CompositionLocalProvider(LocalConfiguration provides configuration) {
-                            Box(Modifier.fillMaxSize().testTag("test-window")) {
+                        // Capture the landscape viewport at one pixel per dp.
+                        val density = if (window.width > window.height) Density(1f) else LocalDensity.current
+                        CompositionLocalProvider(LocalConfiguration provides configuration, LocalDensity provides density) {
+                            Box(Modifier.wrapContentSize().size(window).testTag("test-window")) {
                                 MomentoApplication(settings, repository, tokens)
                             }
                         }
@@ -124,25 +130,48 @@ class AdaptiveNavigationInstrumentedTest {
                 val drawer = panel.fetchSemanticsNode().boundsInRoot
                 assertEquals(phone.top, drawer.top, 1f)
                 assertEquals(phone.bottom, drawer.bottom, 1f)
+                rule.onNodeWithText("Settings").assertIsDisplayed()
+                assertNoSignOut()
+                for (title in listOf("Expand navigation", "Collapse navigation")) {
+                    rule.onNode(hasText(title) or hasContentDescription(title)).assertDoesNotExist()
+                }
                 saveScreenshot(window, "phone-drawer")
 
                 rule.runOnIdle { size.value = DpSize(1024.dp, 713.dp) }
                 menu.assertDoesNotExist()
                 rule.onNodeWithContentDescription("Albums").assertIsDisplayed()
-                val scale = window.fetchSemanticsNode().boundsInRoot.width / 1024f
-                assertEquals(80 * scale, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+                val landscape = window.fetchSemanticsNode().boundsInRoot
+                assertEquals(1024f, landscape.width, 0f)
+                assertEquals(713f, landscape.height, 0f)
+                assertEquals(80f, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+                val expand = rule.onNodeWithContentDescription("Expand navigation")
+                assertNoSignOut()
+                assertToggleBelowSettings(expand, rule.onNodeWithContentDescription("Settings"), panel)
                 saveScreenshot(window, "landscape-rail")
-                rule.onNodeWithContentDescription("Expand navigation").performClick()
+                expand.performClick()
                 rule.waitUntil(5_000) { rule.onAllNodes(hasText("Albums")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithText("Albums").assertIsDisplayed()
-                assertEquals(280 * scale, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
+                assertEquals(280f, panel.fetchSemanticsNode().boundsInRoot.width, 1f)
                 assertFalse(runBlocking { SettingsStore(context).settings.first().navigationRailCollapsed })
+                val collapse = rule.onNodeWithText("Collapse navigation")
+                assertNoSignOut()
+                assertToggleBelowSettings(collapse, rule.onNodeWithText("Settings"), panel)
                 saveScreenshot(window, "landscape-pane")
-                rule.onNodeWithContentDescription("Collapse navigation").performClick()
+                collapse.performClick()
                 rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Expand navigation")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithContentDescription("Timeline").performClick()
                 rule.waitUntil(5_000) { rule.onAllNodes(hasText("Photos")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithText("Photos").assertIsDisplayed()
+
+                rule.onNodeWithText("Settings").performClick()
+                val signOut = rule.onNodeWithText("Sign out")
+                signOut.assertIsDisplayed()
+                saveScreenshot(window, "settings-sign-out")
+                signOut.performClick()
+                rule.onNodeWithText("Sign out?").assertIsDisplayed()
+                rule.onNodeWithText("Cancel").performClick()
+                rule.onNodeWithText("Sign out?").assertDoesNotExist()
+                signOut.assertIsDisplayed()
             } finally {
                 tokens.clear()
                 runBlocking {
@@ -151,6 +180,23 @@ class AdaptiveNavigationInstrumentedTest {
                 }
             }
         }
+    }
+
+    private fun assertNoSignOut() {
+        for (title in listOf("Logout", "Sign out")) {
+            rule.onNode(hasText(title) or hasContentDescription(title)).assertDoesNotExist()
+        }
+    }
+
+    private fun assertToggleBelowSettings(
+        toggle: SemanticsNodeInteraction,
+        settings: SemanticsNodeInteraction,
+        panel: SemanticsNodeInteraction,
+    ) {
+        val toggleBounds = toggle.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val settingsBounds = settings.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("Toggle $toggleBounds must sit below Settings $settingsBounds", toggleBounds.top >= settingsBounds.bottom)
+        assertTrue("Toggle must sit in the bottom half of the panel", toggleBounds.bottom > panel.fetchSemanticsNode().boundsInRoot.center.y)
     }
 
     private fun saveScreenshot(node: SemanticsNodeInteraction, name: String) {
