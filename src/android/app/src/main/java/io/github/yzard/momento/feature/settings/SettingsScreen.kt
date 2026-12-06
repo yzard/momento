@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.core.data.MomentoRepository
 import io.github.yzard.momento.core.data.Settings
@@ -38,6 +39,7 @@ fun SettingsScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = true,
         bottomContent = null,

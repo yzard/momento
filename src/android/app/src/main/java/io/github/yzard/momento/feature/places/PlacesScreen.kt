@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
@@ -120,6 +121,7 @@ fun PlacesScreen(
         backContentDescription = null,
         onBack = null,
         trailingContent = null,
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

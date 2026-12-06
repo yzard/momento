@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yzard.momento.app.designsystem.MomentoActionChip
 import io.github.yzard.momento.app.designsystem.MomentoAlertDialog
 import io.github.yzard.momento.app.designsystem.MomentoCollectionCard
+import io.github.yzard.momento.app.designsystem.MomentoPageHeaderStyle
 import io.github.yzard.momento.app.designsystem.MomentoPageScaffold
 import io.github.yzard.momento.app.navigation.LibraryChange
 import io.github.yzard.momento.core.data.MomentoRepository
@@ -130,6 +131,7 @@ fun AlbumsScreen(
                 modifier = Modifier,
             )
         },
+        headerStyle = MomentoPageHeaderStyle.BACKDROP,
         reserveBottomControls = true,
         edgeToEdgeContent = false,
         bottomContent = null,

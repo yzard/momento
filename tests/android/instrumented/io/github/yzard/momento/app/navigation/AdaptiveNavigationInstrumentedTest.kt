@@ -1,7 +1,9 @@
 package io.github.yzard.momento.app.navigation
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -12,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -44,6 +47,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.yzard.momento.app.MomentoApplication
 import io.github.yzard.momento.app.designsystem.MomentoTheme
@@ -56,6 +61,7 @@ import io.github.yzard.momento.core.data.SettingsStore
 import io.github.yzard.momento.core.data.ThemePreference
 import io.github.yzard.momento.core.model.TokenPair
 import io.github.yzard.momento.core.network.NetworkClient
+import io.github.yzard.momento.feature.map.initializeOpenStreetMap
 import io.github.yzard.momento.feature.timeline.TimelinePeriod
 import io.github.yzard.momento.feature.timeline.TimelinePeriodPicker
 import java.io.File
@@ -72,6 +78,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.osmdroid.views.MapView
 
 class AdaptiveNavigationInstrumentedTest {
     @get:Rule val rule = createComposeRule()
@@ -273,6 +280,116 @@ class AdaptiveNavigationInstrumentedTest {
         }
     }
 
+    private fun withMapWindow(exercise: (SettingsStore, MutableState<DpSize>) -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val location = context.getSharedPreferences("map-location", Context.MODE_PRIVATE)
+        val requested = location.all["requested"] as Boolean?
+        try {
+            // Keep the system permission dialog out of the map gesture.
+            location.edit().putBoolean("requested", true).commit()
+            initializeOpenStreetMap(context)
+            withNavigationWindow { settings, size, _ -> exercise(settings, size) }
+        } finally {
+            val edit = location.edit()
+            if (requested == null) edit.remove("requested") else edit.putBoolean("requested", requested)
+            edit.commit()
+        }
+    }
+
+    private fun selectRailMap() {
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(hasContentDescription("Map")).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithContentDescription("Map").performClick()
+        rule.onNodeWithText("Map").assertIsDisplayed()
+    }
+
+    private fun mapZoom(): Double {
+        var zoom = Double.NaN
+        onView(isAssignableFrom(MapView::class.java)).check { view, error ->
+            if (error != null) throw error
+            zoom = (view as MapView).zoomLevelDouble
+        }
+        return zoom
+    }
+
+    @Test fun mapPinchKeepsPermanentRail() {
+        withMapWindow { settings, size ->
+            rule.runOnIdle { size.value = DpSize(1024.dp, 713.dp) }
+            selectRailMap()
+            val window = rule.onNodeWithTag("test-window")
+            val changedFrames = mutableListOf<String>()
+            for (theme in listOf(ThemePreference.LIGHT, ThemePreference.DARK)) {
+                runBlocking { settings.setThemePreference(theme) }
+                for (collapsed in listOf(true, false)) {
+                    val mode = if (collapsed) "rail" else "pane"
+                    val toggle = if (collapsed) rule.onNodeWithContentDescription("Expand navigation")
+                        else rule.onNodeWithText("Collapse navigation")
+                    val panel = rule.onNodeWithTag("navigation-panel")
+                    val bounds = panel.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    val width = if (collapsed) 80 else 280
+                    assertEquals(width.toFloat(), bounds.width, 0f)
+                    toggle.assertIsDisplayed()
+                    val name = "$mode-${theme.name.lowercase()}"
+                    val baseline = saveScreenshot(window, "map-$name")
+                    fun column(frame: Bitmap) = Bitmap.createBitmap(frame, 0, 0, width, frame.height)
+                    val reference = column(baseline)
+                    val initialZoom = mapZoom()
+                    var peakZoom = initialZoom
+                    val target = rule.onNodeWithTag("map-view").assertIsDisplayed()
+                    val mapBounds = target.fetchSemanticsNode().boundsInRoot
+                    val centerX = mapBounds.width / 2f
+                    val centerY = mapBounds.height / 2f
+                    target.performTouchInput {
+                        down(0, Offset(centerX - 48f, centerY))
+                        down(1, Offset(centerX + 48f, centerY))
+                    }
+                    try {
+                        for ((index, radius) in listOf(52f, 72f, 104f, 140f, 104f, 72f, 48f).withIndex()) {
+                            target.performTouchInput {
+                                updatePointerTo(0, Offset(centerX - radius, centerY))
+                                updatePointerTo(1, Offset(centerX + radius, centerY))
+                                move(48L)
+                            }
+                            val frame = saveScreenshot(window, "zoom-$name-step${index + 1}")
+                            val label = "$name frame ${index + 1}"
+                            assertEquals(label, bounds, panel.assertIsDisplayed().fetchSemanticsNode().boundsInRoot)
+                            toggle.assertIsDisplayed()
+                            if (!reference.sameAs(column(frame))) changedFrames.add(label)
+                            val zoom = mapZoom()
+                            Log.i("MapPinchTest", "$label zoom=$zoom initial=$initialZoom bounds=$bounds")
+                            peakZoom = maxOf(peakZoom, zoom)
+                        }
+                    } finally {
+                        target.performTouchInput {
+                            up(1)
+                            up(0)
+                        }
+                    }
+                    assertTrue("$name zoom stayed at $initialZoom (peak $peakZoom)", peakZoom > initialZoom + 0.1)
+                    toggle.performClick()
+                }
+            }
+            assertTrue("Navigation pixels changed in $changedFrames", changedFrames.isEmpty())
+        }
+    }
+
+    @Test fun foldSizedMapSwitchesFromRailToModalWhenDimensionsSwap() {
+        withMapWindow { _, size ->
+            rule.runOnIdle { size.value = DpSize(832.dp, 750.dp) }
+            selectRailMap()
+            val window = rule.onNodeWithTag("test-window")
+            rule.onNodeWithContentDescription("Expand navigation").assertIsDisplayed()
+            saveScreenshot(window, "map-fold-landscape")
+            rule.runOnIdle { size.value = DpSize(750.dp, 832.dp) }
+            rule.onNodeWithContentDescription("Expand navigation").assertDoesNotExist()
+            val menu = rule.onNodeWithContentDescription("Open navigation menu").assertIsDisplayed()
+            saveScreenshot(window, "map-fold-portrait")
+            menu.performClick()
+            rule.onNodeWithTag("navigation-panel").assertIsDisplayed()
+        }
+    }
+
     private fun assertContinuousBackground(image: Bitmap, panelWidth: Int, background: Color) {
         val expected = background.toArgb()
         assertEquals("Page background", expected, image.getPixel(900, 500))
@@ -305,6 +422,8 @@ class AdaptiveNavigationInstrumentedTest {
                     val body = when (request.path) {
                         "/api/v1/client/capabilities" -> """{"appVersion":"1","apiVersion":1,"supportedMediaExtensions":[],"features":{"llm":false,"imageTagging":false,"deduplicate":true,"faceDetection":true,"imageAesthetics":false,"screenshotDetection":true,"documentDetection":true},"backup":{"enabled":false,"protocolVersion":1,"maxUploadBytes":0,"maxChunkBytes":0,"sessionExpiryHours":1}}"""
                         "/api/v1/user/get" -> """{"id":1,"username":"fixture","email":"","role":"admin","isReserved":false,"mustChangePassword":false,"isActive":true,"createdAt":""}"""
+                        "/api/v1/map/version" -> """{"mapVersion":"1"}"""
+                        "/api/v1/map/clusters" -> """{"mapVersion":"1","totalCount":0,"clusters":[]}"""
                         "/api/v1/album/list" -> """{"albums":[]}"""
                         "/api/v1/timeline/list" -> """{"groups":[],"nextCursor":null,"previousCursor":null,"hasOlder":false,"hasNewer":false}"""
                         else -> return MockResponse().setResponseCode(404)
