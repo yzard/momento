@@ -109,6 +109,11 @@ final class PhysicalBrowsingTests: XCTestCase {
         let settings = app.buttons["nav.Settings"]
         XCTAssertTrue(settings.isHittable)
         XCTAssertGreaterThanOrEqual(toggle.frame.minY, settings.frame.maxY)
+        if toggle.label == "Expand navigation" {
+            XCTAssertLessThanOrEqual(toggle.frame.width, 80)
+        } else {
+            XCTAssertGreaterThan(toggle.frame.width, 80)
+        }
         XCTAssertFalse(app.buttons["nav.Logout"].exists)
         capture(app, toggle.label == "Expand navigation" ? "Timeline landscape rail" : "Timeline landscape pane")
     }
