@@ -1,0 +1,350 @@
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/zyin/dev/momento/build/ios/Momento.xcodeproj
+test_loopback_binding_does_not_resolve_hostnames (test_fixture_server.FixtureServerTests.test_loopback_binding_does_not_resolve_hostnames) ... ok
+test_mutual_trust_matches_exact_domain_and_app (test_prepare_autofill.AutoFillTests.test_mutual_trust_matches_exact_domain_and_app) ... ok
+test_rejects_non_domain_input_before_writing (test_prepare_autofill.AutoFillTests.test_rejects_non_domain_input_before_writing) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.018s
+
+OK
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/zyin/dev/momento/build/ios/Momento.xcodeproj -scheme Momento -derivedDataPath /Users/zyin/dev/momento/build/ios/DerivedData MOMENTO_DEFAULT_SERVER_ORIGIN= -configuration Debug -destination "platform=iOS Simulator,name=iPhone 17 Pro" -resultBundlePath /Users/zyin/.local/state/momento/ios/verification-20261206-130939.xcresult CODE_SIGN_IDENTITY=- "MOMENTO_UI_TEST_ORIGIN=http://127.0.0.1:62545" test
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = -
+    MOMENTO_DEFAULT_SERVER_ORIGIN = 
+    MOMENTO_UI_TEST_ORIGIN = http://127.0.0.1:62545
+
+Writing result bundle at path:
+	/Users/zyin/.local/state/momento/ios/verification-20261206-130939.xcresult
+
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'MomentoUITests' in project 'Momento'
+        ➜ Explicit dependency on target 'Momento' in project 'Momento'
+    Target 'MomentoTests' in project 'Momento'
+        ➜ Explicit dependency on target 'Momento' in project 'Momento'
+    Target 'Momento' in project 'Momento' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/zyin/dev/momento/src/ios/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 1a38198ed4bbf5c225c73ff990cbf836
+Build description path: /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/XCBuildData/1a38198ed4bbf5c225c73ff990cbf836.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+    cd /Users/zyin/dev/momento/build/ios/Momento.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -o /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+
+ProcessInfoPlistFile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Info.plist /Users/zyin/dev/momento/src/ios/Resources/Info.plist (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-infoPlistUtility /Users/zyin/dev/momento/src/ios/Resources/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/assetcatalog_generated_info.plist -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Info.plist
+
+SwiftDriver Momento normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Momento -Onone @/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento.SwiftFileList -DDEBUG -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/zyin/dev/momento/build/ios/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -F /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -emit-localized-strings -emit-localized-strings-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64 -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache -output-file-map /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento_const_extract_protocols.json -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-generated-files.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-own-target-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-all-target-headers.hmap -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-project-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources-normal/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento-Swift.h -working-directory /Users/zyin/dev/momento/build/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftCompile normal arm64 Compiling\ Models.swift,\ MomentoApp.swift,\ NavigationDrawer.swift,\ PhotoLibrary.swift,\ PhotoLibraryOriginalExport.swift,\ PhotoOriginalIdentity.swift,\ ProminentGlassButtonStyle.swift /Users/zyin/dev/momento/src/ios/Core/Model/Models.swift /Users/zyin/dev/momento/src/ios/App/MomentoApp.swift /Users/zyin/dev/momento/src/ios/App/NavigationDrawer.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibrary.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibraryOriginalExport.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoOriginalIdentity.swift /Users/zyin/dev/momento/src/ios/Core/Interface/ProminentGlassButtonStyle.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/Models.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile Models.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/App/MomentoApp.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MomentoApp.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/App/NavigationDrawer.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile NavigationDrawer.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibrary.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile PhotoLibrary.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibraryOriginalExport.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile PhotoLibraryOriginalExport.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoOriginalIdentity.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile PhotoOriginalIdentity.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/ProminentGlassButtonStyle.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile ProminentGlassButtonStyle.swift
+
+SwiftCompile normal arm64 Compiling\ MapTileGrid.swift,\ MapTileStore.swift,\ MediaAssetRef.swift,\ MediaCache.swift,\ MediaGrid.swift,\ MediaLoadSession.swift,\ MediaViewer.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileStore.swift /Users/zyin/dev/momento/src/ios/Core/Storage/MediaAssetRef.swift /Users/zyin/dev/momento/src/ios/Core/Storage/MediaCache.swift /Users/zyin/dev/momento/src/ios/Feature/Library/MediaGrid.swift /Users/zyin/dev/momento/src/ios/Core/Network/MediaLoadSession.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/MediaViewer.swift (in target 'Momento' from project 'Momento')
+/Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift:20:28: error: tuple pattern cannot match values of non-tuple type 'Any'
+18 |         var tiles = Set<MapTileID>()
+19 |         let ranges = bounds.west <= bounds.east ? [(bounds.west,bounds.east)] : [(bounds.west,180),(-180,bounds.east)]
+20 |         for (west,east) in ranges {
+   |                            `- error: tuple pattern cannot match values of non-tuple type 'Any'
+21 |             for x in index(west,360,side)...index(east,360,side) {
+22 |                 for y in index(bounds.south,180,side)...index(bounds.north,180,side) {
+Failed frontend command:
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MapTileGrid.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileStore.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MapTileStore.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Storage/MediaAssetRef.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MediaAssetRef.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Storage/MediaCache.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MediaCache.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/MediaGrid.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MediaGrid.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Network/MediaLoadSession.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MediaLoadSession.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/MediaViewer.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MediaViewer.swift
+
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/zyin/dev/momento/src/ios/Core/Network/APIClient.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminComponents.swift /Users/zyin/dev/momento/src/ios/Core/Model/AdminModels.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminPolicy.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminView.swift /Users/zyin/dev/momento/src/ios/Feature/Library/AlbumEditor.swift /Users/zyin/dev/momento/src/ios/Core/Model/AlbumModels.swift /Users/zyin/dev/momento/src/ios/App/AppModel.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/AuthenticatedAssetLoader.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchController.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchPayload.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupChunkTransfer.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupController.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupPresentation.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupRecord.swift /Users/zyin/dev/momento/src/ios/Core/Storage/CacheUsageFormat.swift /Users/zyin/dev/momento/src/ios/Core/Model/CapabilityBackupModels.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionCards.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionDetail.swift /Users/zyin/dev/momento/src/ios/Core/Model/CollectionModels.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionsView.swift /Users/zyin/dev/momento/src/ios/Feature/Map/CurrentLocationProvider.swift /Users/zyin/dev/momento/src/ios/Core/Interface/FloatingGlass.swift /Users/zyin/dev/momento/src/ios/Core/Interface/InterfaceMetrics.swift /Users/zyin/dev/momento/src/ios/Core/Model/JSONValue.swift /Users/zyin/dev/momento/src/ios/Feature/Map/LibraryMapView.swift /Users/zyin/dev/momento/src/ios/App/MainShell.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapClusterMarker.swift -primary-file /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift -primary-file /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileStore.swift -primary-file /Users/zyin/dev/momento/src/ios/Core/Storage/MediaAssetRef.swift -primary-file /Users/zyin/dev/momento/src/ios/Core/Storage/MediaCache.swift -primary-file /Users/zyin/dev/momento/src/ios/Feature/Library/MediaGrid.swift -primary-file /Users/zyin/dev/momento/src/ios/Core/Network/MediaLoadSession.swift -primary-file /Users/zyin/dev/momento/src/ios/Feature/Viewer/MediaViewer.swift /Users/zyin/dev/momento/src/ios/Core/Model/Models.swift /Users/zyin/dev/momento/src/ios/App/MomentoApp.swift /Users/zyin/dev/momento/src/ios/App/NavigationDrawer.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibrary.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoLibraryOriginalExport.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/PhotoOriginalIdentity.swift /Users/zyin/dev/momento/src/ios/Core/Interface/ProminentGlassButtonStyle.swift /Users/zyin/dev/momento/src/ios/Core/Network/SameOriginDelegate.swift /Users/zyin/dev/momento/src/ios/Core/Interface/SelectionMark.swift /Users/zyin/dev/momento/src/ios/Core/Storage/SessionVault.swift /Users/zyin/dev/momento/src/ios/Feature/Settings/SettingsView.swift /Users/zyin/dev/momento/src/ios/Core/Interface/ShellTrailing.swift /Users/zyin/dev/momento/src/ios/Core/Interface/SystemSwitchToggleStyle.swift /Users/zyin/dev/momento/src/ios/Feature/Library/TimelineView.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlayback.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlaybackView.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerFilmstrip.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerLoadPlan.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerPrefetcher.swift /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources/GeneratedAssetSymbols.swift -supplementary-output-file-map /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/supplementaryOutputs-5 -emit-localized-strings -emit-localized-strings-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64 -target arm64-apple-ios26.0-simulator -module-can-import-version DeveloperToolsSupport 24.20.2 24.20.2 -disable-cross-import-overlay-search -swift-module-cross-import AVKit /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/System/Library/Frameworks/AVKit.framework/Modules/AVKit.swiftcrossimport/SwiftUI.swiftoverlay -swift-module-cross-import AVKit /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/System/Library/Frameworks/AVKit.framework/Modules/AVKit.swiftcrossimport/SwiftUI.swiftoverlay -swift-module-cross-import MapKit /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/System/Library/Frameworks/MapKit.framework/Modules/MapKit.swiftcrossimport/SwiftUI.swiftoverlay -swift-module-cross-import MapKit /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/System/Library/Frameworks/MapKit.framework/Modules/MapKit.swiftcrossimport/SwiftUI.swiftoverlay -swift-module-cross-import Photos /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk/System/Library/Frameworks/Photos.framework/Modules/Photos.swiftcrossimport/AppIntents.swiftoverlay -swift-module-cross-import Photos /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/System/Library/Frameworks/Photos.framework/Modules/Photos.swiftcrossimport/AppIntents.swiftoverlay -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libFoundationMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#FoundationMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#ObservationMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#PreviewsMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libSwiftMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#SwiftMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#SwiftUIMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libTipKitMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server\#TipKitMacros -disable-implicit-swift-modules -Xcc -fno-implicit-modules -Xcc -fno-implicit-module-maps -explicit-swift-module-map-file /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento-dependencies-1.json -Xllvm -aarch64-use-tbi -enable-objc-interop -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -I /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -F /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -no-color-diagnostics -Xcc -fno-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=5 -profile-generate -profile-coverage-mapping -swift-version 6 -Onone -D DEBUG -serialize-debugging-options -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/zyin/dev/momento/build/ios -enable-anonymous-context-mangled-names -file-compilation-dir /Users/zyin/dev/momento/build/ios -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -ivfsstatcache -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-generated-files.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-own-target-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-all-target-headers.hmap -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Momento-project-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources-normal/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name Momento -const-gather-protocols-file /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento_const_extract_protocols.json -disable-clang-spi -clang-target arm64-apple-ios27.2-simulator -target-sdk-version 27.2 -target-sdk-name iphonesimulator27.2 -in-process-plugin-server-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MapTileGrid.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MapTileStore.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaAssetRef.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaCache.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaGrid.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaLoadSession.o -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaViewer.o -debug-module-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/Momento.swiftmodule -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MapTileGrid.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MapTileStore.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaAssetRef.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaCache.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaGrid.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaLoadSession.o -index-unit-output-path /Momento.build/Debug-iphonesimulator/Momento.build/Objects-normal/arm64/MediaViewer.o -index-store-path /Users/zyin/dev/momento/build/ios/DerivedData/Index.noindex/DataStore -index-system-modules
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Momento (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    
+
+SwiftCompile normal arm64 Compiling\ APIClient.swift,\ AdminComponents.swift,\ AdminModels.swift,\ AdminPolicy.swift,\ AdminView.swift,\ AlbumEditor.swift,\ AlbumModels.swift /Users/zyin/dev/momento/src/ios/Core/Network/APIClient.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminComponents.swift /Users/zyin/dev/momento/src/ios/Core/Model/AdminModels.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminPolicy.swift /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminView.swift /Users/zyin/dev/momento/src/ios/Feature/Library/AlbumEditor.swift /Users/zyin/dev/momento/src/ios/Core/Model/AlbumModels.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Network/APIClient.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile APIClient.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminComponents.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AdminComponents.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/AdminModels.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AdminModels.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminPolicy.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AdminPolicy.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Admin/AdminView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AdminView.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/AlbumEditor.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AlbumEditor.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/AlbumModels.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AlbumModels.swift
+
+SwiftCompile normal arm64 Compiling\ CurrentLocationProvider.swift,\ FloatingGlass.swift,\ InterfaceMetrics.swift,\ JSONValue.swift,\ LibraryMapView.swift,\ MainShell.swift,\ MapClusterMarker.swift /Users/zyin/dev/momento/src/ios/Feature/Map/CurrentLocationProvider.swift /Users/zyin/dev/momento/src/ios/Core/Interface/FloatingGlass.swift /Users/zyin/dev/momento/src/ios/Core/Interface/InterfaceMetrics.swift /Users/zyin/dev/momento/src/ios/Core/Model/JSONValue.swift /Users/zyin/dev/momento/src/ios/Feature/Map/LibraryMapView.swift /Users/zyin/dev/momento/src/ios/App/MainShell.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapClusterMarker.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/CurrentLocationProvider.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CurrentLocationProvider.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/FloatingGlass.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile FloatingGlass.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/InterfaceMetrics.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile InterfaceMetrics.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/JSONValue.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile JSONValue.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/LibraryMapView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile LibraryMapView.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/App/MainShell.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MainShell.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/MapClusterMarker.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile MapClusterMarker.swift
+
+SwiftCompile normal arm64 Compiling\ SameOriginDelegate.swift,\ SelectionMark.swift,\ SessionVault.swift,\ SettingsView.swift,\ ShellTrailing.swift,\ SystemSwitchToggleStyle.swift,\ TimelineView.swift /Users/zyin/dev/momento/src/ios/Core/Network/SameOriginDelegate.swift /Users/zyin/dev/momento/src/ios/Core/Interface/SelectionMark.swift /Users/zyin/dev/momento/src/ios/Core/Storage/SessionVault.swift /Users/zyin/dev/momento/src/ios/Feature/Settings/SettingsView.swift /Users/zyin/dev/momento/src/ios/Core/Interface/ShellTrailing.swift /Users/zyin/dev/momento/src/ios/Core/Interface/SystemSwitchToggleStyle.swift /Users/zyin/dev/momento/src/ios/Feature/Library/TimelineView.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Network/SameOriginDelegate.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile SameOriginDelegate.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/SelectionMark.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile SelectionMark.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Storage/SessionVault.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile SessionVault.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Settings/SettingsView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile SettingsView.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/ShellTrailing.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile ShellTrailing.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Interface/SystemSwitchToggleStyle.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile SystemSwitchToggleStyle.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/TimelineView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile TimelineView.swift
+
+SwiftCompile normal arm64 Compiling\ VideoPlayback.swift,\ VideoPlaybackView.swift,\ ViewerFilmstrip.swift,\ ViewerLoadPlan.swift,\ ViewerPrefetcher.swift,\ GeneratedAssetSymbols.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlayback.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlaybackView.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerFilmstrip.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerLoadPlan.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerPrefetcher.swift /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlayback.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile VideoPlayback.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/VideoPlaybackView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile VideoPlaybackView.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerFilmstrip.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile ViewerFilmstrip.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerLoadPlan.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile ViewerLoadPlan.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/ViewerPrefetcher.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile ViewerPrefetcher.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile GeneratedAssetSymbols.swift
+
+SwiftCompile normal arm64 Compiling\ AppModel.swift,\ AuthenticatedAssetLoader.swift,\ BackupBatchController.swift,\ BackupBatchPayload.swift,\ BackupChunkTransfer.swift,\ BackupController.swift,\ BackupPresentation.swift /Users/zyin/dev/momento/src/ios/App/AppModel.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/AuthenticatedAssetLoader.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchController.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchPayload.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupChunkTransfer.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupController.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupPresentation.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/App/AppModel.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AppModel.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Viewer/AuthenticatedAssetLoader.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile AuthenticatedAssetLoader.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchController.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupBatchController.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupBatchPayload.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupBatchPayload.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupChunkTransfer.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupChunkTransfer.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupController.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupController.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupPresentation.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupPresentation.swift
+
+SwiftCompile normal arm64 Compiling\ BackupRecord.swift,\ CacheUsageFormat.swift,\ CapabilityBackupModels.swift,\ CollectionCards.swift,\ CollectionDetail.swift,\ CollectionModels.swift,\ CollectionsView.swift /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupRecord.swift /Users/zyin/dev/momento/src/ios/Core/Storage/CacheUsageFormat.swift /Users/zyin/dev/momento/src/ios/Core/Model/CapabilityBackupModels.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionCards.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionDetail.swift /Users/zyin/dev/momento/src/ios/Core/Model/CollectionModels.swift /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionsView.swift (in target 'Momento' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Backup/BackupRecord.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile BackupRecord.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Storage/CacheUsageFormat.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CacheUsageFormat.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/CapabilityBackupModels.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CapabilityBackupModels.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionCards.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CollectionCards.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionDetail.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CollectionDetail.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Core/Model/CollectionModels.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CollectionModels.swift
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Library/CollectionsView.swift (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile CollectionsView.swift
+
+SwiftDriverJobDiscovery normal arm64 Compiling VideoPlayback.swift, VideoPlaybackView.swift, ViewerFilmstrip.swift, ViewerLoadPlan.swift, ViewerPrefetcher.swift, GeneratedAssetSymbols.swift (in target 'Momento' from project 'Momento')
+
+SwiftDriverJobDiscovery normal arm64 Compiling AppModel.swift, AuthenticatedAssetLoader.swift, BackupBatchController.swift, BackupBatchPayload.swift, BackupChunkTransfer.swift, BackupController.swift, BackupPresentation.swift (in target 'Momento' from project 'Momento')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Models.swift, MomentoApp.swift, NavigationDrawer.swift, PhotoLibrary.swift, PhotoLibraryOriginalExport.swift, PhotoOriginalIdentity.swift, ProminentGlassButtonStyle.swift (in target 'Momento' from project 'Momento')
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+
+Test session results, code coverage, and logs:
+	/Users/zyin/.local/state/momento/ios/verification-20261206-130939.xcresult
+
+Testing failed:
+	Tuple pattern cannot match values of non-tuple type 'Any'
+	Testing cancelled because the build failed.
+
+** TEST FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift (in target 'Momento' from project 'Momento')
+	SwiftCompile normal arm64 Compiling\ MapTileGrid.swift,\ MapTileStore.swift,\ MediaAssetRef.swift,\ MediaCache.swift,\ MediaGrid.swift,\ MediaLoadSession.swift,\ MediaViewer.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileGrid.swift /Users/zyin/dev/momento/src/ios/Feature/Map/MapTileStore.swift /Users/zyin/dev/momento/src/ios/Core/Storage/MediaAssetRef.swift /Users/zyin/dev/momento/src/ios/Core/Storage/MediaCache.swift /Users/zyin/dev/momento/src/ios/Feature/Library/MediaGrid.swift /Users/zyin/dev/momento/src/ios/Core/Network/MediaLoadSession.swift /Users/zyin/dev/momento/src/ios/Feature/Viewer/MediaViewer.swift (in target 'Momento' from project 'Momento')
+	Testing project Momento with scheme Momento
+(3 failures)

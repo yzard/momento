@@ -1,0 +1,428 @@
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/zyin/dev/momento/build/ios/Momento.xcodeproj
+phone exit=0
+Exported 44 attachments for: VerificationAFDTests/testANavigation():
+File: AAF99196-D98E-439E-AD61-27CEDC03C23E.txt, suggested name: "iphone-signed-out-tree_0_E8ED1935-3EBE-4194-8413-994718903DDB.txt"
+File: A3E8A427-F5FF-4757-80F3-61D48E912E17.png, suggested name: "iphone-signed-out_0_04BACD84-166D-4FA4-9D5C-2B92E344906C.png"
+File: 5D76A8BE-6B0D-4365-98FD-BC7B170D832D.txt, suggested name: "iphone-settings-signout-tree_0_99ED5494-79CE-49F5-82B6-538FA977900E.txt"
+File: 43176686-7891-4315-94B1-4C342532FCFD.png, suggested name: "iphone-settings-signout_0_FAFC7AF9-4D8B-41A3-93FA-3DBE7B4D340B.png"
+File: 38152A71-6977-491C-8C8D-C1DE8D35CCFE.txt, suggested name: "iphone-group-row-admin-tree_0_4F608962-2EB7-470D-A641-7A0FEC3E1D29.txt"
+File: E8135166-9D9B-4DD3-8471-234FFB8AD0C8.png, suggested name: "iphone-group-row-admin_0_AB288EA9-FFDC-496A-B535-F7DDBB50A759.png"
+File: 869EB76E-1DB9-4467-B559-D4B35A90C457.txt, suggested name: "iphone-group-row-utility-tree_0_1444960A-F2CF-4E2C-9143-E81773DDC407.txt"
+File: 716AC18E-B1F6-4280-9874-80D8D051AE63.png, suggested name: "iphone-group-row-utility_0_F52463C8-7AEC-4476-AFD8-5968EE77A04E.png"
+File: 6400FFD9-E98C-4C22-964D-2398602026BD.txt, suggested name: "iphone-group-row-timeline-tree_0_AF5FDE43-AEC2-4C4D-A554-7A10A72FAF6A.txt"
+File: B81BAB8F-6B56-4AA9-B108-FE730DF30E94.png, suggested name: "iphone-group-row-timeline_0_E750EF92-08A2-43E0-BA5D-B88F660836F8.png"
+File: 07C1A517-921F-492E-8A8E-1A5EA8F7D511.txt, suggested name: "iphone-leaf-trash-tree_0_A409F074-C7E3-4C79-82CF-7674E1420675.txt"
+File: 6993AC04-5E77-4CDB-8951-1144FAE2F668.png, suggested name: "iphone-leaf-trash_0_A08A8C85-9F9D-492B-92D1-7A07C04C698A.png"
+File: 69D026C6-4C64-412C-AE72-97EA69CE8370.txt, suggested name: "iphone-destination-trash-tree_0_BA0FD0D4-09CB-434D-A3C1-AA0B94A78D73.txt"
+File: 6D732580-D67D-49B3-B6CE-04F3093A5655.png, suggested name: "iphone-destination-trash_0_4B61FE22-98F1-4226-BE64-7AF73D6E11C0.png"
+File: 17E95E66-CB2F-43D3-B92F-B57A11E4C5F1.txt, suggested name: "iphone-leaf-faces-tree_0_1C7B9A8B-8E39-4C22-B9F8-02E76DF0B79F.txt"
+File: 368887FE-1E80-4FDE-A617-EBCF363E2329.png, suggested name: "iphone-leaf-faces_0_30E744F9-E2F2-4497-A86D-BDB2D3A31A36.png"
+File: 90AF0EBA-5462-4EC6-94CA-BB821C1C3C7B.txt, suggested name: "iphone-destination-faces-tree_0_40BE2035-A746-48DB-97AF-2C3D71D6B1DB.txt"
+File: BAEEEEC2-55AC-4964-BB56-489A24EE0D1B.png, suggested name: "iphone-destination-faces_0_42F58BDC-C580-4F70-B452-470D618FF568.png"
+File: 14AA43D7-7F3A-48D0-8E09-6E4316CEA00D.txt, suggested name: "iphone-leaf-places-tree_0_3239FB02-4457-4FEF-A163-5190BF1DFDA7.txt"
+File: 893A6BCD-0EF6-431A-8373-A9F7208F824A.png, suggested name: "iphone-leaf-places_0_F7EBD500-D39F-4B46-A424-4B631A4B2218.png"
+File: 1F36405E-E61B-4B12-936A-8B30924C6023.txt, suggested name: "iphone-destination-places-tree_0_E964E5C9-05A9-4EDD-9077-B7D5C37C93CC.txt"
+File: 527A782B-5F29-460A-AA8E-7EF7A38C8B7E.png, suggested name: "iphone-destination-places_0_587F1943-4DAC-41E9-BE5A-52D616F39A89.png"
+File: A1B0D9BC-7585-42A8-9F14-D03084D64F84.txt, suggested name: "iphone-leaf-map-tree_0_7C32A394-73B2-43C7-ADCC-7A86905D09D1.txt"
+File: 001DA4F9-1DA5-4B1F-A691-42929A260693.png, suggested name: "iphone-leaf-map_0_153D4654-6C18-49CA-8445-561B0309ADC5.png"
+File: 4919C16B-C6A6-46E9-8F13-27CF417AB2A3.txt, suggested name: "iphone-destination-map-tree_0_E0E1A8EF-2BDF-4442-A3DB-159182AFAC4D.txt"
+File: 6D008A33-B2B5-4992-87F5-A2C1A0430D90.png, suggested name: "iphone-destination-map_0_8861B8DD-BA07-4D57-B492-7E508F34FAB3.png"
+File: D510EAA0-08A1-4FC6-AF00-3330A0986D79.txt, suggested name: "iphone-leaf-albums-tree_0_AF1DC04B-7CAA-4251-BA39-1AAFA2321ECA.txt"
+File: 599552E3-5181-43DB-8824-13FDBB93A113.png, suggested name: "iphone-leaf-albums_0_D105B38E-74F0-4C5F-B85C-DA9576144773.png"
+File: F0233609-D815-4E9E-A146-067E27940439.txt, suggested name: "iphone-destination-albums-tree_0_77E1813D-23BC-4C5F-888D-E2F32549D01C.txt"
+File: CDB6FB35-94A4-44EF-A565-210BB3C4AF2B.png, suggested name: "iphone-destination-albums_0_3D71047C-9ED2-4933-B764-29755382F5A9.png"
+File: 7083E48B-E595-4606-BB98-D29ECEA77ADA.txt, suggested name: "iphone-admin-opened-tree_0_4C9FFC4F-7F13-4A47-BE39-3C24640460E0.txt"
+File: 5BCCDAEB-7764-41B9-B461-C8CF75FEA933.png, suggested name: "iphone-admin-opened_0_791B62ED-8755-43B4-847D-9B30FF398FD4.png"
+File: 3CFB021C-55CA-4CA2-8D77-56400B7B3A86.txt, suggested name: "iphone-admin-folded-tree_0_A6004372-99DE-4ED2-A7F7-1BD84DB94D5B.txt"
+File: 8EFD18C9-B558-49E8-93CF-4C5DE90345E3.png, suggested name: "iphone-admin-folded_0_59E041BF-B38F-4822-A572-E8C8CCF48AE7.png"
+File: 469248F5-9BE7-4232-ADCE-D1CE5D06B2EE.txt, suggested name: "iphone-utility-opened-tree_0_40A1F59E-EC62-494F-BA61-C5BB5E3ADA84.txt"
+File: 2C1998D2-3B75-41E8-90AE-BA586F54CBFD.png, suggested name: "iphone-utility-opened_0_251AD122-E86F-446A-BC6C-3A0E19D5567D.png"
+File: 793C0B6C-3088-4D86-AF9A-FA1C6661FD1F.txt, suggested name: "iphone-utility-folded-tree_0_B421D29E-7979-4C49-87C4-FB5EC6FC409E.txt"
+File: F02EEE86-1238-4F77-9CE8-4810FD074AF0.png, suggested name: "iphone-utility-folded_0_018778EF-A5C7-43B2-B4DD-034EF37E1D78.png"
+File: 61BD8481-7E91-4ACC-905F-AE36A6C1BEB7.txt, suggested name: "iphone-timeline-opened-tree_0_1900BEF8-5DBD-48B3-AC0D-FE0F5A287EBE.txt"
+File: A4CE8D47-376D-4024-A22A-62DA1A5222E1.png, suggested name: "iphone-timeline-opened_0_DF38AA13-7DAA-415A-A1DE-E4E8465F7CFC.png"
+File: C7BAF5EA-734A-42D7-8FBE-BC6C7A591DCB.txt, suggested name: "iphone-timeline-folded-tree_0_04B17DD4-B3E9-4747-AC88-61F319331322.txt"
+File: 8536479E-CB0F-4550-8F25-33B1061B9068.png, suggested name: "iphone-timeline-folded_0_B40E49CB-D8FE-4089-9929-C67DDF6F183C.png"
+File: AE14B58D-FBEC-4EEE-BEA6-5A31BB07D441.txt, suggested name: "iphone-drawer-initial-tree_0_30099FD1-E9D1-40B3-9445-6859B24B1619.txt"
+File: 9E319AB5-6867-499B-9BC1-98FFDF3F821C.png, suggested name: "iphone-drawer-initial_0_22435119-C58B-43CA-9E3F-2C9B972A6439.png"
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_afd6fcb_work/attachments-phone/manifest.json
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Unable to shutdown device in current state: Shutdown
+Monitoring boot status for Momento afd6fcb disposable ipad (96C7F8F9-7F72-416D-93C8-BAC5E864D9F9).
+[2026-12-06 06:52:23 +0000] Status=2, isTerminal=NO, Elapsed=00:02.
+	Waiting on Data Migration
+		Reason:(null)
+		Migration Elapsed:00:00 seconds
+
+[2026-12-06 06:52:23 +0000] Status=2, isTerminal=NO, Elapsed=00:02.
+	Waiting on Data Migration
+		Reason:Gathering plugins
+		Migration Elapsed:00:00 seconds
+
+[2026-12-06 06:52:24 +0000] Status=2, isTerminal=NO, Elapsed=00:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:01 seconds
+
+[2026-12-06 06:52:25 +0000] Status=2, isTerminal=NO, Elapsed=00:04.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:02 seconds
+
+[2026-12-06 06:52:26 +0000] Status=2, isTerminal=NO, Elapsed=00:05.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:03 seconds
+
+[2026-12-06 06:52:27 +0000] Status=2, isTerminal=NO, Elapsed=00:06.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:04 seconds
+
+[2026-12-06 06:52:28 +0000] Status=2, isTerminal=NO, Elapsed=00:07.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:05 seconds
+
+[2026-12-06 06:52:29 +0000] Status=2, isTerminal=NO, Elapsed=00:08.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:06 seconds
+
+[2026-12-06 06:52:30 +0000] Status=2, isTerminal=NO, Elapsed=00:09.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:07 seconds
+
+[2026-12-06 06:52:31 +0000] Status=2, isTerminal=NO, Elapsed=00:10.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:08 seconds
+
+[2026-12-06 06:52:32 +0000] Status=2, isTerminal=NO, Elapsed=00:11.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:09 seconds
+
+[2026-12-06 06:52:33 +0000] Status=2, isTerminal=NO, Elapsed=00:12.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:10 seconds
+
+[2026-12-06 06:52:34 +0000] Status=2, isTerminal=NO, Elapsed=00:13.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:11 seconds
+
+[2026-12-06 06:52:35 +0000] Status=2, isTerminal=NO, Elapsed=00:14.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:12 seconds
+
+[2026-12-06 06:52:36 +0000] Status=2, isTerminal=NO, Elapsed=00:15.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:13 seconds
+
+[2026-12-06 06:52:37 +0000] Status=2, isTerminal=NO, Elapsed=00:16.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:14 seconds
+
+[2026-12-06 06:52:38 +0000] Status=2, isTerminal=NO, Elapsed=00:17.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:15 seconds
+
+[2026-12-06 06:52:39 +0000] Status=2, isTerminal=NO, Elapsed=00:18.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:16 seconds
+
+[2026-12-06 06:52:40 +0000] Status=2, isTerminal=NO, Elapsed=00:19.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:17 seconds
+
+[2026-12-06 06:52:41 +0000] Status=2, isTerminal=NO, Elapsed=00:20.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:18 seconds
+
+[2026-12-06 06:52:42 +0000] Status=2, isTerminal=NO, Elapsed=00:21.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:19 seconds
+
+[2026-12-06 06:52:43 +0000] Status=2, isTerminal=NO, Elapsed=00:22.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:20 seconds
+
+[2026-12-06 06:52:44 +0000] Status=2, isTerminal=NO, Elapsed=00:23.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:21 seconds
+
+[2026-12-06 06:52:45 +0000] Status=2, isTerminal=NO, Elapsed=00:24.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:22 seconds
+
+[2026-12-06 06:52:46 +0000] Status=2, isTerminal=NO, Elapsed=00:25.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:23 seconds
+
+[2026-12-06 06:52:47 +0000] Status=2, isTerminal=NO, Elapsed=00:26.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:00:24 seconds
+
+[2026-12-06 06:52:48 +0000] Status=4, isTerminal=NO, Elapsed=00:27.
+	Waiting on System App
+
+[2026-12-06 06:52:49 +0000] Status=4, isTerminal=NO, Elapsed=00:28.
+	Waiting on System App
+
+[2026-12-06 06:52:51 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:30.
+	Finished
+
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+0
+Monitoring boot status for Momento afd6fcb disposable ipad (96C7F8F9-7F72-416D-93C8-BAC5E864D9F9).
+[2026-12-06 06:53:00 +0000] Status=2, isTerminal=NO, Elapsed=00:02.
+	Waiting on Data Migration
+		Reason:(null)
+		Migration Elapsed:00:00 seconds
+
+[2026-12-06 06:53:01 +0000] Status=4, isTerminal=NO, Elapsed=00:02.
+	Waiting on System App
+
+[2026-12-06 06:53:02 +0000] Status=4, isTerminal=NO, Elapsed=00:03.
+	Waiting on System App
+
+[2026-12-06 06:53:02 +0000] Status=4, isTerminal=NO, Elapsed=00:04.
+	Waiting on System App
+
+[2026-12-06 06:53:04 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-06 06:53:05 +0000] Status=4, isTerminal=NO, Elapsed=00:06.
+	Waiting on System App
+
+[2026-12-06 06:53:06 +0000] Status=4, isTerminal=NO, Elapsed=00:07.
+	Waiting on System App
+
+[2026-12-06 06:53:07 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:09.
+	Finished
+
+toggle exit=0
+Exported 22 attachments for: VerificationAFDTests/testBToggle():
+File: 91E4533D-EFB7-42A0-A2F3-F8808F73CDE0.txt, suggested name: "ipad-toggle-collapsed-relaunch-tree_0_0711A514-2CB1-4516-8A5C-2DB95091B89D.txt"
+File: 21086740-F880-43CA-8ACD-4723E1842B24.png, suggested name: "ipad-toggle-collapsed-relaunch_0_48BE1524-DFD9-4FE5-9208-0D2D85769795.png"
+File: EA590435-E6E0-4FAB-A304-A4538D3BF16F.txt, suggested name: "ipad-toggle-cycle05-expand-immediate-toggle_0_611975D0-A0C5-45DF-95D4-0A31D9988291.txt"
+File: 1B0FFE20-F998-4238-9874-5ACBC7335661.png, suggested name: "ipad-toggle-cycle05-expand-immediate_0_0D40D7AA-8548-485E-AE80-9DFC5D28994C.png"
+File: 0ED8D0E1-9859-4471-80B1-320461313B1B.txt, suggested name: "ipad-toggle-cycle05-collapse-immediate-toggle_0_22118C2E-2BF0-4455-875A-1D79478152CC.txt"
+File: 568C6C8B-B3FC-48AF-A6D7-8F8FA5B8BD6B.png, suggested name: "ipad-toggle-cycle05-collapse-immediate_0_2312C0B7-B83C-4D68-91A3-2271EE8593B9.png"
+File: E33F8C32-67E5-463C-AB2B-E45E74EC06EF.txt, suggested name: "ipad-toggle-cycle04-expand-immediate-toggle_0_ED53CEE4-3176-4080-A0F3-5653AA52A7D6.txt"
+File: 672CA9D1-AA18-4695-9F3B-87BC5A00A864.png, suggested name: "ipad-toggle-cycle04-expand-immediate_0_4F08A8E1-E759-40F8-87C3-A93FE82D9F75.png"
+File: 41DA1295-75EB-441E-98A2-98114C9C3F3C.txt, suggested name: "ipad-toggle-cycle04-collapse-immediate-toggle_0_89DF751D-8A42-4D6F-B695-10960313F300.txt"
+File: 487952F1-FCEB-4ACD-B68F-28B427AA9483.png, suggested name: "ipad-toggle-cycle04-collapse-immediate_0_E4AEB1E7-D6C8-4F5E-8203-D347C30BBEBA.png"
+File: 2F12B623-C607-4C74-8A9D-9FD44D917C19.txt, suggested name: "ipad-toggle-cycle03-expand-immediate-toggle_0_BFD036F5-3583-4FAB-847A-60B33179F111.txt"
+File: D5620E2D-1176-488F-94C4-C8505A380585.png, suggested name: "ipad-toggle-cycle03-expand-immediate_0_DCD62F17-4169-46F6-92CC-E777C3E15DAA.png"
+File: BC2C9154-3BC4-4E9A-B438-F42CE0639908.txt, suggested name: "ipad-toggle-cycle03-collapse-immediate-toggle_0_D67DEAD9-CCB2-4614-88EA-43D37DD939B1.txt"
+File: 6C5F9EC8-2241-46C7-A293-6767101ED9AE.png, suggested name: "ipad-toggle-cycle03-collapse-immediate_0_D69A2CE3-F7DB-45C1-B60C-947643B5D797.png"
+File: E5716FD7-48B1-45B0-BD66-3DA0580E42AB.txt, suggested name: "ipad-toggle-cycle02-expand-immediate-toggle_0_CF588BE9-CD7A-4A9F-B992-C4B5B7D83688.txt"
+File: B6DDC520-AEFC-4505-85D3-6B6BA6805F10.png, suggested name: "ipad-toggle-cycle02-expand-immediate_0_23AA9974-00EC-4F8B-9897-BE67677BFDEB.png"
+File: 2C8E8C1F-06F6-4E5C-A2CB-9D1DA608A73E.txt, suggested name: "ipad-toggle-cycle02-collapse-immediate-toggle_0_332795B7-7022-4D7D-B0D0-D19D6F8EDC23.txt"
+File: 279E21A5-F685-4703-BFC0-62279624AC8C.png, suggested name: "ipad-toggle-cycle02-collapse-immediate_0_BDC2D168-9717-42E1-9ED2-6EB874BB9D41.png"
+File: A190BB57-EE1A-48B5-BD44-2DB4A34C3C4F.txt, suggested name: "ipad-toggle-cycle01-expand-immediate-toggle_0_C04A9A72-E71C-4E5F-886D-E3974EE0A9D0.txt"
+File: 0DEA1093-4EFE-4280-AA93-483E62D34340.png, suggested name: "ipad-toggle-cycle01-expand-immediate_0_19AAC1BB-50AC-4C6D-A16D-58A20F77649B.png"
+File: DEF0CA65-E9E3-4FFC-89AC-DD07E2E56ED6.txt, suggested name: "ipad-toggle-cycle01-collapse-immediate-toggle_0_ECC9B462-93A8-4F26-9795-45259F5F1DE6.txt"
+File: 047F29AC-C30C-437F-94B8-D44B5F192403.png, suggested name: "ipad-toggle-cycle01-collapse-immediate_0_82F793FE-7B5A-4711-ADA6-FC4082858B72.png"
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_afd6fcb_work/attachments-toggle/manifest.json
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+1
+Monitoring boot status for Momento afd6fcb disposable ipad (96C7F8F9-7F72-416D-93C8-BAC5E864D9F9).
+[2026-12-06 06:54:18 +0000] Status=2, isTerminal=NO, Elapsed=00:02.
+	Waiting on Data Migration
+		Reason:(null)
+		Migration Elapsed:00:00 seconds
+
+[2026-12-06 06:54:18 +0000] Status=4, isTerminal=NO, Elapsed=00:02.
+	Waiting on System App
+
+[2026-12-06 06:54:21 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-06 06:54:23 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:06.
+	Finished
+
+reducemotion-on exit=0
+Exported 22 attachments for: VerificationAFDTests/testCReduceMotionOn():
+File: 287A2D00-3CE1-48BE-8744-CD80FB94B0AA.txt, suggested name: "ipad-reducemotion-on-collapsed-relaunch-tree_0_6F98FE6B-B32E-47DF-9D21-AF824723B520.txt"
+File: 1442CB2A-1E72-4A05-A669-7C97572B2B2E.png, suggested name: "ipad-reducemotion-on-collapsed-relaunch_0_E5AA562C-4496-4DBC-BF6B-0D512B403322.png"
+File: 036EEC04-55BD-4DFC-ABAA-21B7706A505B.txt, suggested name: "ipad-reducemotion-on-cycle05-expand-immediate-toggle_0_39945D7E-77D8-410A-BA8F-DB86825BB79E.txt"
+File: 8B89D37C-E632-46EE-836D-2009BA655B79.png, suggested name: "ipad-reducemotion-on-cycle05-expand-immediate_0_61720554-B77D-4DF7-9F11-A287C6F39532.png"
+File: 8AC94C54-DAFE-42DB-B866-98B7F9BEE386.txt, suggested name: "ipad-reducemotion-on-cycle05-collapse-immediate-toggle_0_E477346F-9796-46BA-87E5-3F0B746319AE.txt"
+File: 7604BCA2-999D-4F87-9E0D-781F731E63F2.png, suggested name: "ipad-reducemotion-on-cycle05-collapse-immediate_0_B0F582E9-D135-4BA5-94F9-195D6549A889.png"
+File: 29AF1705-A2B8-42A4-AD9C-33A0EA160CEC.txt, suggested name: "ipad-reducemotion-on-cycle04-expand-immediate-toggle_0_F0E1B704-0016-4EC7-8FA9-D9312ECF381A.txt"
+File: F4DF3559-EC10-4E12-9570-F860EF392A66.png, suggested name: "ipad-reducemotion-on-cycle04-expand-immediate_0_4453C30A-59CF-4137-AD45-7728BEA7403E.png"
+File: 0BC3DDD1-C4FF-4A6C-B18F-3E5394A339B5.txt, suggested name: "ipad-reducemotion-on-cycle04-collapse-immediate-toggle_0_8529EE5F-26D4-4060-8300-342FC0F933C8.txt"
+File: FF973EE5-0E15-4306-B5F7-44CF76BBB3A3.png, suggested name: "ipad-reducemotion-on-cycle04-collapse-immediate_0_7C8123E0-3873-4A6B-91E7-B3BA2347C31F.png"
+File: E6CDF027-A7DD-441E-9763-769750FF3233.txt, suggested name: "ipad-reducemotion-on-cycle03-expand-immediate-toggle_0_208E35ED-2C48-4C73-ACF3-DB9ADFA2EF6C.txt"
+File: 261B5473-AD50-4D0B-B5DE-3782D1486DC9.png, suggested name: "ipad-reducemotion-on-cycle03-expand-immediate_0_44512FBB-2796-4AE5-A08E-69AAACD3E0EA.png"
+File: 8F0A6859-6D3E-406A-B433-42833F3D36C2.txt, suggested name: "ipad-reducemotion-on-cycle03-collapse-immediate-toggle_0_03D77CDB-8A63-4961-B9F6-08C7D4E32661.txt"
+File: 41EE208A-9538-447B-95E6-8E1DFF243272.png, suggested name: "ipad-reducemotion-on-cycle03-collapse-immediate_0_B445B085-CBC9-4DFF-ACDC-68141409F263.png"
+File: CA4E4F91-759C-45F1-84E5-D463714105ED.txt, suggested name: "ipad-reducemotion-on-cycle02-expand-immediate-toggle_0_2270890A-EDFA-4587-A80A-E6CF9CEFA1AC.txt"
+File: 012B2436-6761-43DE-857F-5FBAB01CBF52.png, suggested name: "ipad-reducemotion-on-cycle02-expand-immediate_0_2548A026-A4DA-40AE-905F-608D637BF3D4.png"
+File: 8BCC0DC7-5A09-4221-8188-B216B95B5703.txt, suggested name: "ipad-reducemotion-on-cycle02-collapse-immediate-toggle_0_2BF05CBD-BAD1-421B-B802-752A00303499.txt"
+File: AB8DC772-A145-4D2D-9809-A89E809F6605.png, suggested name: "ipad-reducemotion-on-cycle02-collapse-immediate_0_B8C20187-5C01-46E3-BA05-F93F8A081487.png"
+File: 8D65891D-BA47-44CA-A033-FEECBE3186C5.txt, suggested name: "ipad-reducemotion-on-cycle01-expand-immediate-toggle_0_AC566143-D88A-490F-B2FB-7089404BB1B5.txt"
+File: 31CC313E-5A82-4C42-BC82-FAFA9A3208DF.png, suggested name: "ipad-reducemotion-on-cycle01-expand-immediate_0_727A5A22-C060-4D1C-A16B-127ED14429F9.png"
+File: 9FF2E125-AD16-4F09-9A29-406388024829.txt, suggested name: "ipad-reducemotion-on-cycle01-collapse-immediate-toggle_0_829DE8C6-F4DB-451B-BDC3-D7908607FE08.txt"
+File: 731B80D5-65F3-42C2-9C2A-176FEC5BBBE3.png, suggested name: "ipad-reducemotion-on-cycle01-collapse-immediate_0_857F3A59-01B9-4010-8FFE-A1FBA5E06675.png"
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_afd6fcb_work/attachments-reducemotion-on/manifest.json
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+0
+Monitoring boot status for Momento afd6fcb disposable ipad (96C7F8F9-7F72-416D-93C8-BAC5E864D9F9).
+[2026-12-06 06:55:28 +0000] Status=2, isTerminal=NO, Elapsed=00:02.
+	Waiting on Data Migration
+		Reason:(null)
+		Migration Elapsed:00:00 seconds
+
+[2026-12-06 06:55:28 +0000] Status=4, isTerminal=NO, Elapsed=00:02.
+	Waiting on System App
+
+[2026-12-06 06:55:29 +0000] Status=4, isTerminal=NO, Elapsed=00:03.
+	Waiting on System App
+
+[2026-12-06 06:55:30 +0000] Status=4, isTerminal=NO, Elapsed=00:04.
+	Waiting on System App
+
+[2026-12-06 06:55:31 +0000] Status=4, isTerminal=NO, Elapsed=00:05.
+	Waiting on System App
+
+[2026-12-06 06:55:32 +0000] Status=4, isTerminal=NO, Elapsed=00:06.
+	Waiting on System App
+
+[2026-12-06 06:55:33 +0000] Status=4, isTerminal=NO, Elapsed=00:07.
+	Waiting on System App
+
+[2026-12-06 06:55:34 +0000] Status=4, isTerminal=NO, Elapsed=00:08.
+	Waiting on System App
+
+[2026-12-06 06:55:35 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:09.
+	Finished
+
+reducemotion-off exit=0
+Exported 22 attachments for: VerificationAFDTests/testDReduceMotionOff():
+File: 8FC87041-0ACA-4E32-8B36-ACBD683CF349.txt, suggested name: "ipad-reducemotion-off-collapsed-relaunch-tree_0_1699A01B-70B4-46DB-80CD-6A17EE9259CB.txt"
+File: A8E10E6C-1F4E-4285-9EF8-9150AFF9D4B1.png, suggested name: "ipad-reducemotion-off-collapsed-relaunch_0_BEFD0C57-BD7D-4B23-837C-7ECA9A1FA6D0.png"
+File: 12F748A0-1039-443F-AB7E-CE95BCE6E5E6.txt, suggested name: "ipad-reducemotion-off-cycle05-expand-immediate-toggle_0_7A90A27F-AD4B-4DCD-96C9-0BB622848241.txt"
+File: C5B46AA6-6F91-428E-9494-427E575CDBE2.png, suggested name: "ipad-reducemotion-off-cycle05-expand-immediate_0_95ADDCBD-AE33-4709-B5F6-23667EE86897.png"
+File: 16E89579-DFA6-416E-A8E1-4F910AB64C48.txt, suggested name: "ipad-reducemotion-off-cycle05-collapse-immediate-toggle_0_A42B5723-A8B3-4794-BF6C-7F6C3518F7BC.txt"
+File: DF241B93-1747-4CF6-86CB-1453D0AD06DB.png, suggested name: "ipad-reducemotion-off-cycle05-collapse-immediate_0_DAB22EA9-4B3B-4F45-A1F4-70AB1F0C1975.png"
+File: C32EFBD9-7FDE-4970-86C7-4EFBDD09F876.txt, suggested name: "ipad-reducemotion-off-cycle04-expand-immediate-toggle_0_62ACD8D9-0F39-4B15-B19B-731DC03B04FB.txt"
+File: 7E87560A-388E-4724-908D-1179FD597099.png, suggested name: "ipad-reducemotion-off-cycle04-expand-immediate_0_EC6D4F47-5A5F-476F-A88D-52645AF1E697.png"
+File: 6192FFAF-7961-4558-B3AF-C0CCC4DFB530.txt, suggested name: "ipad-reducemotion-off-cycle04-collapse-immediate-toggle_0_AD417B29-5695-427F-8A46-35CCB3516153.txt"
+File: F8F3E3DF-E392-42BE-AE38-7ED3B2CDDB93.png, suggested name: "ipad-reducemotion-off-cycle04-collapse-immediate_0_CCA8477F-A87F-40FE-B34E-919274C8F01E.png"
+File: FE671B52-248A-4C4F-9C50-61AADBF4C7CC.txt, suggested name: "ipad-reducemotion-off-cycle03-expand-immediate-toggle_0_82A4EA36-1393-4DAE-9D7C-B44A05078F32.txt"
+File: 4AA5774C-B05B-4560-B906-F6BA6E916F53.png, suggested name: "ipad-reducemotion-off-cycle03-expand-immediate_0_D4D4AA14-2661-4B33-8F9D-47562AF523E5.png"
+File: 96F91C5D-E7A1-4E3D-863B-CED61996593C.txt, suggested name: "ipad-reducemotion-off-cycle03-collapse-immediate-toggle_0_00BE34E6-CC21-45EF-B3FB-DD5EBB4A7311.txt"
+File: 07A5E196-1BA6-4453-85AF-F6A55BDC8600.png, suggested name: "ipad-reducemotion-off-cycle03-collapse-immediate_0_DE2EBC84-6060-4EFE-8442-5E3D1E02C71F.png"
+File: 0CDB7AA0-0A78-45CC-87E2-D2EB7DF18E54.txt, suggested name: "ipad-reducemotion-off-cycle02-expand-immediate-toggle_0_8237B770-9DFE-4FEA-AB1C-0A00AAC752BD.txt"
+File: 1743FF75-654C-4CCF-B2BB-D4FAD38EC568.png, suggested name: "ipad-reducemotion-off-cycle02-expand-immediate_0_6F01A1B1-FC61-4927-8DED-42359EE0CE43.png"
+File: E2C56BBF-A756-4D00-918C-F240FBF44450.txt, suggested name: "ipad-reducemotion-off-cycle02-collapse-immediate-toggle_0_3A15754A-DE3D-4095-BE6E-A549C6701538.txt"
+File: ED234456-3568-4060-B8F2-AD4865172171.png, suggested name: "ipad-reducemotion-off-cycle02-collapse-immediate_0_20213AD2-952E-4261-9906-86A4EF8AF034.png"
+File: E98403C5-1A5D-4AAF-85EF-F5FE9BDD50C4.txt, suggested name: "ipad-reducemotion-off-cycle01-expand-immediate-toggle_0_CB3BE48E-55A7-423C-9BA2-D53147D0C314.txt"
+File: 977A0F47-BD0B-41E0-8679-52C6EE58BBF3.png, suggested name: "ipad-reducemotion-off-cycle01-expand-immediate_0_47ADD6C9-947A-4442-976C-90CE29B33987.png"
+File: 3D5CCA64-FF1E-433D-A963-7284DB399FA4.txt, suggested name: "ipad-reducemotion-off-cycle01-collapse-immediate-toggle_0_B1005A48-57BC-43C8-B76F-870CED949A19.txt"
+File: 4B938C29-F5FE-453D-8879-FEE6CD39D2AF.png, suggested name: "ipad-reducemotion-off-cycle01-collapse-immediate_0_FD6173E2-BA7E-471F-859B-0C50039E7889.png"
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_afd6fcb_work/attachments-reducemotion-off/manifest.json
+ipad exit=0
+Exported 74 attachments for: VerificationAFDTests/testANavigation():
+File: AA287EEC-BA13-4086-9B34-1FC737CB09D5.txt, suggested name: "ipad-signed-out-tree_0_5F14856D-A31A-4816-93E7-63363D766787.txt"
+File: 46C383FB-2BD0-4FEF-9B4E-4CD1DE303A8C.png, suggested name: "ipad-signed-out_0_A66348C1-E1E1-4D02-BD06-1AA1B4197B33.png"
+File: FD81545B-C901-404E-965F-6A78ABF4B731.txt, suggested name: "ipad-settings-signout-tree_0_CA0C310B-5D18-4D50-94B1-F087E56AD0C6.txt"
+File: 5CBCD0CA-5B01-4B32-A947-86624C2806F7.png, suggested name: "ipad-settings-signout_0_E3ACE4BD-9D50-45AE-8C6F-0C4DAAA921ED.png"
+File: 628756C2-B922-49C0-88BB-BC3655A3B2D1.txt, suggested name: "ipad-collapsed-landscape-tree_0_10DCCDFB-F3AF-44C6-9F59-133EA6B6992A.txt"
+File: 43308618-9ACF-4946-B230-60527DAC6661.png, suggested name: "ipad-collapsed-landscape_0_FBF7F0E2-B35A-4FC0-AEF1-173C5635238B.png"
+File: 555E50AF-7077-4A9C-815E-CFCA62F0C130.png, suggested name: "ipad-collapsed-immediate_0_4F6111AC-1F89-4F5C-836A-D0C4824D8859.png"
+File: 5C6D7913-9682-40A0-979D-63BD594A7081.txt, suggested name: "ipad-expanded-landscape-tree_0_9B39A635-1DCB-4CA2-B2B7-57512C17D65B.txt"
+File: 582996E0-9C81-4A02-94D3-30F57BFA06F0.png, suggested name: "ipad-expanded-landscape_0_BEC26E81-98CD-4463-B9E0-173593CF01D5.png"
+File: 9038112E-6649-4C7F-BF5E-BCC62BB67124.txt, suggested name: "ipad-group-row-admin-tree_0_73D51994-E0F0-41F8-9DB9-EAF2948D0E91.txt"
+File: 1B5DB1DC-2C7E-4E87-930A-28DE78C8D786.png, suggested name: "ipad-group-row-admin_0_49E393CC-DEB7-4961-9A1C-C746639A429E.png"
+File: 2C6EE168-5779-486B-BF3D-9FB2488AE5A6.txt, suggested name: "ipad-group-row-utility-tree_0_A699AA15-51DF-42A9-BA3C-D0CA086CD2CE.txt"
+File: 06B5B9BD-64A9-4F61-BE85-ED60318232AC.png, suggested name: "ipad-group-row-utility_0_10D40587-B7E0-4D49-AA75-9FC8BF583018.png"
+File: 2980E21B-5D97-412A-A20A-C9EBBFB1E5F0.txt, suggested name: "ipad-group-row-timeline-tree_0_E69F20B9-F615-40FD-9619-511E2050E5B5.txt"
+File: 6342C88B-4FE6-4C34-83A3-B1EA8AEBF4F6.png, suggested name: "ipad-group-row-timeline_0_A0F1B8D0-76D0-403A-850B-6EFABFE43229.png"
+File: EA589137-4727-463F-A34E-1D9E00401469.txt, suggested name: "ipad-leaf-trash-tree_0_0ED2895A-DB19-4F59-81AA-23145DCCA382.txt"
+File: 0FEE7516-025C-454C-9FF8-37E67185459A.png, suggested name: "ipad-leaf-trash_0_32537B23-726C-425F-907D-F571C3D7EE95.png"
+File: AB4F00C4-9435-46D5-BAE0-041F08A05D43.txt, suggested name: "ipad-destination-trash-tree_0_33778EF8-5FAA-4E35-B971-57F7123236CA.txt"
+File: D283C71F-55E4-47E7-B56D-43742F109281.png, suggested name: "ipad-destination-trash_0_3B1CE0B0-E567-4D5F-9785-5EADFA894A6A.png"
+File: B4C020B6-E640-42C2-B9B4-B118126CFA9A.txt, suggested name: "ipad-leaf-faces-tree_0_3031B742-CEBA-4595-BD9E-16DC9FC0913E.txt"
+File: E4ED620F-F930-460E-9917-2CDDB08A1080.png, suggested name: "ipad-leaf-faces_0_103F1D1C-BA47-4494-A175-26B3DEA2AF19.png"
+File: E2256FC8-892A-4A3C-93DB-20F2A75153BC.txt, suggested name: "ipad-destination-faces-tree_0_E66E8228-CF2A-425C-8FC5-C38E1A15B125.txt"
+File: 16028F6A-3023-4192-BB2F-EED062A9FF8D.png, suggested name: "ipad-destination-faces_0_4EB34A76-BAAB-4F20-A91A-FA13CEC52DCD.png"
+File: 1D3A992E-2488-4611-84D1-51286FC8B96D.txt, suggested name: "ipad-leaf-places-tree_0_B55FFB44-A47A-433D-9B52-ECCE2587B213.txt"
+File: 39856B8D-D882-4ED0-89C9-3A85A09F4430.png, suggested name: "ipad-leaf-places_0_93B1BBA2-7EE1-4EBC-93E2-A2A4D78BDF0A.png"
+File: 801B5E8E-088D-48F2-A522-189BCF3D510F.txt, suggested name: "ipad-destination-places-tree_0_89C4D208-6F61-4C1D-9F5B-ADAD39EBA4B9.txt"
+File: 6F089D40-F81F-4588-8A23-170F20764E6F.png, suggested name: "ipad-destination-places_0_B3C7BF4E-8F7E-47BD-BD0B-DC0208815076.png"
+File: F385501A-4068-429E-B457-77FA3649F33F.txt, suggested name: "ipad-leaf-map-tree_0_38F11E4C-0C54-4CA6-B970-211B7422E329.txt"
+File: BEE85DA4-8177-4E1F-84F5-966295EE4546.png, suggested name: "ipad-leaf-map_0_0AFC6972-F27B-44A3-A941-3906E0BC9716.png"
+File: 2443F0C7-CAE2-4BEE-92C4-867834B3085F.txt, suggested name: "ipad-destination-map-tree_0_F63765BC-8673-4019-8F0E-82F57F51708A.txt"
+File: 2C96005B-966B-4C27-A675-594977586C96.png, suggested name: "ipad-destination-map_0_5F976B9B-6FC6-4E93-9534-D202FA5A64C3.png"
+File: 4078D791-2F8C-4F79-B71E-ADB912F76F11.txt, suggested name: "ipad-leaf-albums-tree_0_987853E4-EB1C-4440-BCDB-1C38976113E4.txt"
+File: 779A613C-BA18-481B-94A9-4BE9D165A763.png, suggested name: "ipad-leaf-albums_0_B5348B3D-7161-470C-8FBB-C1C34270CBC8.png"
+File: 4575D049-78EF-4B5D-BF99-1EAC81FD5A10.txt, suggested name: "ipad-destination-albums-tree_0_ADD27692-E2E4-4E69-9158-E256838A2E3E.txt"
+File: 80A08D6A-D080-421B-9E41-6EA54CD5D2E5.png, suggested name: "ipad-destination-albums_0_1F676100-A324-4ACD-8D74-9E76A446C5BB.png"
+File: 7521ED07-7074-4A5E-8F7A-A166E1184A32.txt, suggested name: "ipad-admin-opened-tree_0_95710D63-4E05-4B77-882B-EE0A27F87B0D.txt"
+File: 5FD6E6B8-A4DB-4558-B0DD-AA1EA6976BDD.png, suggested name: "ipad-admin-opened_0_08CC1685-150B-466C-B891-A8B1CA4BA84E.png"
+File: 29452794-F3FC-4B05-9784-AA62DE181738.txt, suggested name: "ipad-admin-folded-tree_0_25DC1A4D-2353-41DA-81DB-94441505B78B.txt"
+File: 36020058-6472-4350-A32C-463CDDEB13A4.png, suggested name: "ipad-admin-folded_0_9CC0A282-605B-4933-9B6F-243035928BEE.png"
+File: E5F1B3AF-0F82-4491-AF54-19417BCC8E59.txt, suggested name: "ipad-utility-opened-tree_0_13739D9C-7932-4C31-A075-6135444A5095.txt"
+File: 44066DEF-6694-4147-BBA6-651DA6DCA104.png, suggested name: "ipad-utility-opened_0_457F605A-2938-4CFB-A89C-5AAF55496154.png"
+File: C3F6BC36-9F31-4190-826C-248F98BE4230.txt, suggested name: "ipad-utility-folded-tree_0_324D5727-BCE8-4E74-8A75-C9D8D2897905.txt"
+File: F75949AD-FA6D-47DA-9B6C-AC531D826DA5.png, suggested name: "ipad-utility-folded_0_F30EDE9A-609D-41C8-BDAC-7EE19161005F.png"
+File: 54275F0E-C19E-4ACA-B108-2EF06D377F41.txt, suggested name: "ipad-timeline-opened-tree_0_F61274C0-3F39-46B3-8C5A-6DF0B13BBC62.txt"
+File: 74A77CF2-BAC4-42D8-B31F-D20082F1D20B.png, suggested name: "ipad-timeline-opened_0_741C96C3-018F-4ABC-89C3-745B245C07C4.png"
+File: D7B87F83-AD20-46DD-8CB1-CCC67CBADBDB.txt, suggested name: "ipad-timeline-folded-tree_0_1E1583E3-6854-41B0-809C-ED338D5BA5F2.txt"
+File: 3A854BD6-36FF-4C27-81CA-8DE657D2FC05.png, suggested name: "ipad-timeline-folded_0_C03A08AF-6C59-403D-B193-7C47E8FF8017.png"
+File: FBC948E0-1917-4705-AA48-F90F0F8EDA67.txt, suggested name: "ipad-expanded-portrait-tree_0_92B05336-99D4-4657-9C78-57281FE51CD4.txt"
+File: 1A14E20A-99C8-4135-A560-42B91AF8277D.png, suggested name: "ipad-expanded-portrait_0_BC9C1D53-F635-46C2-8244-F44B652D4FCB.png"
+File: A9A848E7-5354-43BC-BDF0-3E3E83F60602.png, suggested name: "ipad-expanded-immediate_0_F3397254-57B5-4FAA-91B2-B1896315C775.png"
+File: BF403B2F-5701-427B-9A44-9D455C917E58.txt, suggested name: "ipad-collapsed-relaunch-tree_0_C7DACB83-FB44-4DD9-8DBE-8A2FD694CE90.txt"
+File: 72A745B8-3A10-4853-95F1-84E39AD88853.png, suggested name: "ipad-collapsed-relaunch_0_973D9644-A203-470C-9E43-E3FA876C0D88.png"
+File: A3A12168-21AB-406D-8EE4-4D6BE14E9759.txt, suggested name: "ipad-collapsed-admin-opened-tree_0_32C25072-5F2D-4510-AC3C-26F4FD7DCDA8.txt"
+File: 713FCE38-12DB-4C82-B418-0729A43A14C8.png, suggested name: "ipad-collapsed-admin-opened_0_6A84D601-9AF2-4BBE-BD6D-6DA63904BCD9.png"
+File: 26B3AB6B-EE49-4609-A3A0-C49E93B16A51.txt, suggested name: "ipad-collapsed-admin-folded-tree_0_F0353A95-652E-451B-A3C8-A70C992959CB.txt"
+File: 26F2CAA0-CFF5-482B-B630-EB649762436A.png, suggested name: "ipad-collapsed-admin-folded_0_BFE9877B-87B4-4A8B-8E7D-40821177B912.png"
+File: 5AC3551F-D4C3-4D54-9677-025E89A9EC42.txt, suggested name: "ipad-collapsed-utility-opened-tree_0_D6C1CEE6-761A-4ABB-A284-9F2F03F7E2F0.txt"
+File: 902B6751-E1A1-44F7-B822-29389F038DE2.png, suggested name: "ipad-collapsed-utility-opened_0_563FB666-9378-49BE-95E2-7B46631C0BD9.png"
+File: E0BE98C3-954B-45E2-A7B9-F9855FBDD111.txt, suggested name: "ipad-collapsed-utility-folded-tree_0_D7225A7B-3DB4-42C0-82AF-2A59B9C3E627.txt"
+File: 15A92B60-F453-4250-811A-11EDD262130A.png, suggested name: "ipad-collapsed-utility-folded_0_18CD4C16-9B9F-4927-8C46-43645DA1B172.png"
+File: 360D9FC7-4356-4B83-BF2A-E66FA17BD5F1.txt, suggested name: "ipad-collapsed-timeline-opened-tree_0_11C030ED-5738-463B-9B53-68A4B93DF671.txt"
+File: 69D85FFE-DCDD-488F-8B58-70C64E2487C6.png, suggested name: "ipad-collapsed-timeline-opened_0_942B5CCE-3FA8-47F5-B76F-1046745E9B24.png"
+File: A31D64E0-3B59-4EA8-ADAA-27994B61D906.txt, suggested name: "ipad-collapsed-timeline-folded-tree_0_8D82ADE4-254B-49AC-B213-4A5A3404501D.txt"
+File: 78FEB4BA-67CC-494E-A96C-CB7EF5163717.png, suggested name: "ipad-collapsed-timeline-folded_0_E90AF794-04FE-4FE7-8CD9-FCD5D04D83BE.png"
+File: FCD2E44A-1102-4EE0-9C24-BD606F60894C.txt, suggested name: "ipad-collapsed-documents-tree_0_BA856D3E-947B-45AF-A31C-90338C3427D2.txt"
+File: 24193E80-221B-4C3C-977E-081AD7C1B430.png, suggested name: "ipad-collapsed-documents_0_92A03955-5EE2-4EA6-A27F-7E4DC3818837.png"
+File: 74646229-A0C7-4EBD-AEFC-EF2297EC596A.txt, suggested name: "ipad-collapsed-screenshots-tree_0_A48F841B-B843-486F-8A53-B7695FD66C25.txt"
+File: 7C33888C-42EF-46D7-AB96-9B383C4FDE08.png, suggested name: "ipad-collapsed-screenshots_0_7A51A458-4698-4A85-81F1-35C31DACA131.png"
+File: BD966746-5C96-471F-8EA5-D9C2BD2A929E.txt, suggested name: "ipad-collapsed-videos-tree_0_A0E35C2C-65D4-4BB4-BC2D-49AF49228989.txt"
+File: 9CBD1ED9-0F3D-4F5A-B651-E75FAC356F93.png, suggested name: "ipad-collapsed-videos_0_E95A63EA-B6E1-47A8-A1C2-EF03F35CF2FF.png"
+File: A1BB2ADE-EC16-468B-AE60-55578A48B408.txt, suggested name: "ipad-collapsed-photos-tree_0_38183A73-F4D3-492B-86C6-A4B035588641.txt"
+File: 6EA19508-E0CC-41FF-A3B1-53A917912103.png, suggested name: "ipad-collapsed-photos_0_D1578BCF-20EE-428A-ABAD-4DD3CB74143C.png"
+File: 5D937308-CAA8-4C35-8E28-E346ABDEFD59.txt, suggested name: "ipad-collapsed-initial-tree_0_20024163-B595-4890-B3EA-AC4EC402228B.txt"
+File: AE5D66CB-AFF9-492C-9345-12FF19E09809.png, suggested name: "ipad-collapsed-initial_0_68FB8668-1BA7-46A9-9387-2342BA5F543B.png"
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_afd6fcb_work/attachments-ipad/manifest.json

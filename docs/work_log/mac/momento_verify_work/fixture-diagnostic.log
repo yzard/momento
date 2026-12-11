@@ -1,0 +1,10 @@
+Timeout (0:00:03)!
+Thread 0x00000001f4621300 (most recent call first):
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/socket.py", line 826 in getfqdn
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/http/server.py", line 124 in server_bind
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/socketserver.py", line 454 in __init__
+  File "tests/ios/UI/fixture_server.py", line 215 in <module>
+  File "<frozen runpy>", line 87 in _run_code
+  File "<frozen runpy>", line 97 in _run_module_code
+  File "<frozen runpy>", line 292 in run_path
+  File "<string>", line 1 in <module>
