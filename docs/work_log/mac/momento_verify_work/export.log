@@ -1,0 +1,207 @@
+Skipped export for CacheUsageFormatTests/testBinaryThresholdsAndItemCounts(): no matching attachments
+
+Skipped export for MapTileGridTests/testPrecisionDateLinePolesAndEdges(): no matching attachments
+
+Skipped export for APIClientTests/rejectsInvalidReleaseOrigins(_:): no matching attachments
+
+Skipped export for APIClientTests/acceptsLocalDebugOrigin(): no matching attachments
+
+Skipped export for APIClientTests/normalizesServerIdentityForBackupIsolation(): no matching attachments
+
+Skipped export for APIClientTests/sendsBearerAndTypedJSON(): no matching attachments
+
+Skipped export for APIClientTests/refreshesAndReplaysOnlyOnce(): no matching attachments
+
+Skipped export for APIClientTests/testPreviewNotReadyMapsToPreviewPending(): no matching attachments
+
+Skipped export for APIClientTests/testTilePreviewNotReadyIsTerminal(): no matching attachments
+
+Skipped export for APIClientTests/assetHintsRequireServerSupportAndRotateWithLogin(): no matching attachments
+
+Skipped export for APIClientTests/exposesServerDetail(): no matching attachments
+
+Skipped export for APIClientTests/chunkUsesByteRangeHashAndMobilePolicy(): no matching attachments
+
+Skipped export for APIClientTests/lostChunkAcknowledgementReconcilesWithoutResending(): no matching attachments
+
+Skipped export for APIClientTests/reconciliationRejectsWrongOriginal(): no matching attachments
+
+Skipped export for APIClientTests/authenticatedVideoRangesPreserveBounds(): no matching attachments
+
+Skipped export for APIClientTests/refusesUnboundedOrMismatchedVideoResponse(): no matching attachments
+
+Skipped export for MapTileStoreTests/testGapFetchesSurviveReopenAndVersionChanges(): no matching attachments
+
+Skipped export for MapTileStoreTests/testLegacyAgeAndEmptyTile(): no matching attachments
+
+Skipped export for AdminPolicyTests/protectsCurrentAndReservedUsers(): no matching attachments
+
+Skipped export for AdminPolicyTests/validatesFiveIndependentCronFields(): no matching attachments
+
+Skipped export for AdminPolicyTests/activeStatesPreventCleaning(): no matching attachments
+
+Skipped export for MediaCacheTests/testAppModelFollowsUsageAndClear(): no matching attachments
+
+Skipped export for MediaCacheTests/testCancelledBodyCannotPublishAndAnotherLoginCannotReadTheUnit(): no matching attachments
+
+Skipped export for MediaCacheTests/testClearRejectsPendingWriterAndIncompleteBody(): no matching attachments
+
+Skipped export for MediaCacheTests/testFaceAndPlaceHitsAndVersionChangesAcrossRestart(): no matching attachments
+
+Skipped export for MediaCacheTests/testLargePreviewIsBoundedAndKeptInMemory(): no matching attachments
+
+Skipped export for MediaCacheTests/testPartialVersionChangeAndMemoryOnlyUnknownVersion(): no matching attachments
+
+Skipped export for MediaCacheTests/testPersistentHitsBypassOccupiedQueueAndDoNotOpenSession(): no matching attachments
+
+Skipped export for MediaCacheTests/testPinnedPreviewSurvivesClearOfOtherEntries(): no matching attachments
+
+Skipped export for MediaCacheTests/testReceivedPreviewCommitsBeforeCancelledDeliveryAndReopensLocally(): no matching attachments
+
+Skipped export for MediaCacheTests/testTileAndMediaRecencyAcrossRestart(): no matching attachments
+
+Skipped export for MediaCacheTests/testTinyUsesLocalNormalThumbnailAndIsolatesItsDecodedPixels(): no matching attachments
+
+Skipped export for MediaCacheTests/testWholeUnitLRUAndLateWriter(): no matching attachments
+
+Skipped export for AppModelTests/remainsBusyUntilEveryConcurrentOperationFinishes(): no matching attachments
+
+Skipped export for MediaLoadSessionTests/testCancelStopsPreviewPolling(): no matching attachments
+
+Skipped export for MediaLoadSessionTests/testOnlyAMissOpensTheSession(): no matching attachments
+
+Skipped export for MediaLoadSessionTests/testPreviewPendingPollsBeyondSixAttempts(): no matching attachments
+
+Skipped export for BackupBatchTests/groupsByOriginalBytesAndKeepsOversizedFilesAlone(): no matching attachments
+
+Skipped export for BackupBatchTests/writesLengthFramedOriginalsAndDetectsChangedSnapshots(): no matching attachments
+
+Skipped export for BackupBatchTests/rejectsMissingDuplicateAndAmbiguousAcknowledgements(): no matching attachments
+
+Skipped export for BackupBatchTests/uploadsTwoOriginalsInOneFileBackedRequest(): no matching attachments
+
+Skipped export for ViewerFilmstripTests/testFirstRenderUsesDecodedTinyWithoutAnImageTask(): no matching attachments
+
+Skipped export for BackupControllerTests/idleCancellationLeavesFailedHistoryAvailableForRetry(): no matching attachments
+
+Skipped export for BackupControllerTests/cancellingAnActiveBatchStopsItsNetworkRequestAndPreservesIntent(): no matching attachments
+
+Skipped export for BackupControllerTests/logoutStopsScheduledBackupBeforeTheSessionCanChange(): no matching attachments
+
+Skipped export for BackupPresentationTests/byteCountsUseAtLeastMBAndAtMostTwoDecimalPlaces(): no matching attachments
+
+Skipped export for BackupPresentationTests/progressAndLogsFillTheCompactAndExpandedSettingsWidth(_:): no matching attachments
+
+Skipped export for BackupPresentationTests/failuresKeepOriginalNamesAndExcludeFilteredMediaFromTheTotal(): no matching attachments
+
+Skipped export for BackupTests/completionRequiresMatchingHashAndAllBytes(): no matching attachments
+
+Skipped export for BackupTests/rejectsInvalidOffset(_:): no matching attachments
+
+Skipped export for BackupTests/serverQueueIsNotCompletion(_:): no matching attachments
+
+Skipped export for BackupTests/unknownStateFailsClosed(): no matching attachments
+
+Skipped export for BackupTests/rejectsUnrelatedUpload(_:_:): no matching attachments
+
+Skipped export for BackupTests/hashesOriginalBytes(): no matching attachments
+
+Skipped export for BackupTests/durableCancellationSurvivesLateChunkAcknowledgement(): no matching attachments
+
+Skipped export for BackupTests/cannotClearActiveHistory(): no matching attachments
+
+Skipped export for BackupTests/preservesResourceMetadata(): no matching attachments
+
+Skipped export for BackupTests/quarantinesCorruptRecordsWithoutBlockingValidBackups(): no matching attachments
+
+Skipped export for CollectionPolicyTests/keepsAtLeastOneOriginalInEveryDuplicateGroup(): no matching attachments
+
+Skipped export for CollectionPolicyTests/trashRetentionRoundsUpAndStopsAtZero(): no matching attachments
+
+Skipped export for CollectionPolicyTests/foldAndWideWindowColumnCountsMatchAndroid(): no matching attachments
+
+Skipped export for CurrentLocationProviderTests/recentFixAvoidsASecondRequest(): no matching attachments
+
+Skipped export for CurrentLocationProviderTests/deniedAndTimeoutLeaveTheViewportAlone(): no matching attachments
+
+Skipped export for FloatingGlassTests/visibleSizesKeepAccessibleHitAreas(): no matching attachments
+
+Skipped export for MapClusterMarkerTests/representativePhotoHasOneUpperRightBadgeWithoutACaptionRow(): no matching attachments
+
+Skipped export for MediaViewerTests/testViewerContentStateNeverOffersThumbnail(): no matching attachments
+
+Skipped export for MediaViewerTests/chromeUsesLocalDateAndOnlyWidensTheSelectedThumbnail(): no matching attachments
+
+Skipped export for MediaViewerTests/fitsUprightPreviewOnBothViewportOrientations(): no matching attachments
+
+Skipped export for MediaViewerTests/fitsLandscapePreviewWithoutMetadata(): no matching attachments
+
+Skipped export for MediaViewerTests/placeholderNeedsValidMediaDimensions(): no matching attachments
+
+Skipped export for PaletteTests/accentAdaptsToBlackAndWhiteWithOpaqueContrast(): no matching attachments
+
+Skipped export for PaletteTests/sharedBrandMarkLoads(): no matching attachments
+
+Skipped export for PhotoKitBackupTests/readsMovieCameraMetadataFromAnOpaqueSnapshot(_:_:): no matching attachments
+
+Skipped export for PhotoKitBackupTests/corruptMoviesRemainFailuresInsteadOfBeingSilentlyExcluded(): no matching attachments
+
+Skipped export for PhotoKitBackupTests/exportsAndVerifiesAnUnmodifiedPhotoKitOriginal(): no matching attachments
+
+Skipped export for PhotoLibraryDeviceTests/readsAnExplicitlySelectedOriginalWithoutUploading(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/transientPhotosFailureRetriesTheSameOriginalWithoutKeepingPartialBytes(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/unavailableOriginalStaysAFailureAndRetainsItsUnderlyingCause(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/cancellationDoesNotRetryOrPublishPartialBytes(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/diskErrorsDoNotRetryAndPreserveTheActualReason(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/transportFailuresKeepTheTypeThatPausesTheBackupRun(): no matching attachments
+
+Skipped export for PhotoLibraryOriginalExportTests/emptyExportsAreRejectedAndSavedSnapshotsArePreserved(): no matching attachments
+
+Skipped export for PhotoOriginalDeviceAuditTests/auditsSelectedBackupFailuresWithoutUploadingOrReadingEditedResources(): no matching attachments
+
+Skipped export for PhotoOriginalIdentityTests/reorderedResourcesAndChangedAssetMetadataStillLocateTheUneditedOriginal(): no matching attachments
+
+Skipped export for PhotoOriginalIdentityTests/editedOnlyMissingChangedTypeAndAmbiguousResourcesNeverSubstituteForAnOriginal(): no matching attachments
+
+Skipped export for PhotoOriginalIdentityTests/persistedRecordsWithoutUTIStillRequireAnUneditedResourceOfTheSameType(): no matching attachments
+
+Skipped export for PhotoOriginalIdentityTests/duplicateMetadataVersionsPreserveVerifiedHistoryAndExcludeOnlyUnpreparedTrackingEntries(): no matching attachments
+
+Skipped export for PhotoOriginalIdentityTests/duplicatesNeverCancelOrReplaceAnInflightOrHashedOriginal(): no matching attachments
+
+Skipped export for SystemSwitchTests/enabledSwitchStaysGreenUnderWhiteButtonTint(): no matching attachments
+
+Skipped export for TimelineTests/newerFilterResponseWinsOverAnOlderInFlightRequest(): no matching attachments
+
+Skipped export for TimelineTests/removesOnlyAffectedMediaAndSelection(): no matching attachments
+
+Skipped export for VideoPlaybackTests/fragmentedVideoPrimesAdvancesSeeksAndUsesPlaybackAudio(): no matching attachments
+
+Skipped export for VideoPlaybackTests/invalidTimesNeverAppearInControls(): no matching attachments
+
+Skipped export for ViewerLoadPlanTests/stripKeepsTwelveNeighborsOnEachSide(): no matching attachments
+
+Skipped export for ViewerLoadPlanTests/plansForwardFirstAndOnlyPrefetchesImagePreviews(): no matching attachments
+
+Skipped export for ViewerPrefetcherTests/focusKeepsAPendingTinyAtTheWarmWindowEdge(): no matching attachments
+
+Skipped export for ViewerPrefetcherTests/focusChangeCancelsUnwantedWorkAndKeepsAnOverlappingRead(): no matching attachments
+
+Skipped export for LaunchTests/testALoginSurvivesRotationAndProtectsPassword(): no matching attachments
+
+Skipped export for LaunchTests/testBLibraryKeepsDataAcrossNavigationAndAlbumEditing(): no matching attachments
+
+Skipped export for LaunchTests/testCSettingsRowsAndChoicesPreserveAccount(): no matching attachments
+
+Skipped export for LaunchTests/testDMediaShowsImmediatelyAndVideoControlsPlaySeekAndMute(): no matching attachments
+
+Skipped export for PhysicalBrowsingTests/testMediaPlaybackReadOnly(): no matching attachments
+
+Skipped export for PhysicalBrowsingTests/testSignedInLibraryReadOnly(): no matching attachments
+
+Generated manifest file with attachment details: /Users/zyin/dev/momento_verify_work/failed-attachments/manifest.json

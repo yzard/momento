@@ -1,0 +1,6 @@
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+0
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+1
+xcrun simctl spawn 96C7F8F9-7F72-416D-93C8-BAC5E864D9F9 defaults write com.apple.Accessibility ReduceMotionEnabled -bool false
+0

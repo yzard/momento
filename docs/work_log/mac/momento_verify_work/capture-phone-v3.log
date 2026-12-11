@@ -1,0 +1,710 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project build/ios/Momento.xcodeproj -scheme Momento -derivedDataPath build/ios/DerivedData -configuration Debug CODE_SIGN_IDENTITY=- "MOMENTO_UI_TEST_ORIGIN=http://127.0.0.1:63465" -parallel-testing-enabled NO "-only-testing:MomentoUITests/Verification7553Tests" -destination "platform=iOS Simulator,id=B1DDC9E5-E130-4633-BE2D-1F9A77FA72DE" -resultBundlePath /Users/zyin/.local/state/momento/ios/capture-7553-phone-v3.xcresult test
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = -
+    MOMENTO_UI_TEST_ORIGIN = http://127.0.0.1:63465
+
+Writing result bundle at path:
+	/Users/zyin/.local/state/momento/ios/capture-7553-phone-v3.xcresult
+
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (3 targets)
+    Target 'MomentoUITests' in project 'Momento'
+        ➜ Explicit dependency on target 'Momento' in project 'Momento'
+    Target 'MomentoTests' in project 'Momento'
+        ➜ Explicit dependency on target 'Momento' in project 'Momento'
+    Target 'Momento' in project 'Momento' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/zyin/dev/momento/src/ios/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 353bd2f81f1c25dbde29b859b7ca1548
+Build description path: /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/XCBuildData/353bd2f81f1c25dbde29b859b7ca1548.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+    cd /Users/zyin/dev/momento/build/ios/Momento.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -o /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+
+ProcessInfoPlistFile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Info.plist /Users/zyin/dev/momento/src/ios/Resources/Info.plist (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-infoPlistUtility /Users/zyin/dev/momento/src/ios/Resources/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/assetcatalog_generated_info.plist -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Info.plist
+
+CopySwiftLibs /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app (in target 'Momento' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Momento.debug.dylib --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Frameworks --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/SystemExtensions --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/Momento.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ProcessInfoPlistFile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/Info.plist /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoTests.build/empty-MomentoTests.plist (in target 'MomentoTests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-infoPlistUtility /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoTests.build/empty-MomentoTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -format binary -platform iphonesimulator -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/Info.plist
+
+SwiftDriver MomentoUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name MomentoUITests -Onone @/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/zyin/dev/momento/build/ios/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache -output-file-map /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-generated-files.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-own-target-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-project-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-Swift.h -working-directory /Users/zyin/dev/momento/build/ios -experimental-emit-module-separately -disable-cmo
+
+CopySwiftLibs /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest (in target 'MomentoTests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/MomentoTests --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/Frameworks --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/PlugIns --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/SystemExtensions --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/Momento.app/PlugIns/MomentoTests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ MomentoUITests (in target 'MomentoUITests' from project 'Momento')
+
+SwiftCompile normal arm64 (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    
+
+SwiftCompile normal arm64 Compiling\ Verification7553Tests.swift /Users/zyin/dev/momento/tests/ios/UI/App/Verification7553Tests.swift (in target 'MomentoUITests' from project 'Momento')
+
+SwiftCompile normal arm64 /Users/zyin/dev/momento/tests/ios/UI/App/Verification7553Tests.swift (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-SwiftPerFileCompile Verification7553Tests.swift
+
+SwiftDriverJobDiscovery normal arm64 Compiling Verification7553Tests.swift (in target 'MomentoUITests' from project 'Momento')
+
+SwiftDriver\ Compilation MomentoUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name MomentoUITests -Onone @/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/zyin/dev/momento/build/ios/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache -output-file-map /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-generated-files.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-own-target-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-project-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-Swift.h -working-directory /Users/zyin/dev/momento/build/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for MomentoUITests (in target 'MomentoUITests' from project 'Momento')
+
+SwiftDriver\ Compilation\ Requirements MomentoUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name MomentoUITests -Onone @/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios26.0-simulator -g -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -profile-coverage-mapping -profile-generate -enable-testing -index-store-path /Users/zyin/dev/momento/build/ios/DerivedData/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -c -j8 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache -output-file-map /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex -sdk-module-cache-path /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/zyin/dev/momento/build/ios/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-generated-files.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-own-target-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-all-target-headers.hmap -Xcc -iquote -Xcc /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests-project-headers.hmap -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources/arm64 -Xcc -I/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests-Swift.h -working-directory /Users/zyin/dev/momento/build/ios -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.abi.json (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.abi.json /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftsourceinfo (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftsourceinfo /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+Ld /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/MomentoUITests normal (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios26.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -filelist /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.LinkFileList -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -debug_variant -Xlinker -dependency_info -Xlinker /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_dependency_info.dat -fobjc-link-runtime -fprofile-instr-generate -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests.xctest-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests.xctest-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/MomentoUITests
+
+ExtractAppIntentsMetadata (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name MomentoUITests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 26.0 --bundle-identifier io.github.yzard.momento.ios.uitests --output /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest --target-triple arm64-apple-ios26.0-simulator --binary-file /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/MomentoUITests --dependency-file /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests_dependency_info.dat --stringsdata-file /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.SwiftFileList --metadata-file-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests.DependencyMetadataFileList --static-metadata-file-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/MomentoUITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/Objects-normal/arm64/MomentoUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-06 13:19:56.201 appintentsmetadataprocessor[39112:2155420] Starting App Intents metadata extraction
+2026-12-06 13:19:56.211 appintentsmetadataprocessor[39112:2155420] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+ProcessInfoPlistFile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/Info.plist /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/empty-MomentoUITests.plist (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-infoPlistUtility /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/empty-MomentoUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/Info.plist
+
+CopySwiftLibs /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/MomentoUITests --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/Frameworks --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/PlugIns --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/SystemExtensions --scan-folder /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/Momento.build/Debug-iphonesimulator/MomentoUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+CodeSign /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app/PlugIns/MomentoUITests.xctest
+
+CodeSign /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app (in target 'MomentoUITests' from project 'Momento')
+    cd /Users/zyin/dev/momento/build/ios
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app
+/Users/zyin/dev/momento/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/MomentoUITests-Runner.app: replacing existing signature
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/zyin/dev/momento/build/ios/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+2026-12-06 13:20:12.822009+0800 MomentoUITests-Runner[39273:2156930] [Default] Running tests...
+objc[39273]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1060ac310) and /Library/Developer/CoreSimulator/Volumes/iOS_23E254a/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.4.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106a18398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-06 13:20:14.976.
+Test Suite 'MomentoUITests.xctest' started at 2026-12-06 13:20:14.976.
+Test Suite 'Verification7553Tests' started at 2026-12-06 13:20:14.976.
+Test Case '-[MomentoUITests.Verification7553Tests testNavigationAndDatePicker]' started.
+    t =     0.00s Start Test at 2026-12-06 13:20:14.977
+    t =     0.19s Set Up
+    t =     0.20s Setting device orientation to Portrait
+    t =     0.20s     Device orientation changed to Portrait
+    t =     0.22s     Wait for com.apple.springboard to idle
+    t =     0.25s Open io.github.yzard.momento.ios
+    t =     0.25s     Launch io.github.yzard.momento.ios
+2026-12-06 13:20:15.490 xcodebuild[39099:2155299] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 13:20:15.490 xcodebuild[39099:2155299] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     3.19s         Setting up automation session
+    t =     4.00s         Wait for io.github.yzard.momento.ios to idle
+    t =     5.77s Waiting 5.0s for "server" TextField to exist
+    t =     6.84s     Checking `Expect predicate `existsNoRetry == 1` for object "server" TextField`
+    t =     6.84s         Checking existence of `"server" TextField`
+    t =     6.96s         Capturing element debug description
+    t =     7.79s     Checking `Expect predicate `existsNoRetry == 1` for object "server" TextField`
+    t =     7.80s         Checking existence of `"server" TextField`
+    t =     7.82s         Capturing element debug description
+    t =     8.85s     Checking `Expect predicate `existsNoRetry == 1` for object "server" TextField`
+    t =     8.85s         Checking existence of `"server" TextField`
+    t =     8.89s         Capturing element debug description
+    t =     9.81s     Checking `Expect predicate `existsNoRetry == 1` for object "server" TextField`
+    t =     9.81s         Checking existence of `"server" TextField`
+    t =     9.83s         Capturing element debug description
+    t =    10.77s     Checking `Expect predicate `existsNoRetry == 1` for object "server" TextField`
+    t =    10.77s         Checking existence of `"server" TextField`
+    t =    10.79s         Capturing element debug description
+    t =    10.79s     Checking existence of `"server" TextField`
+    t =    10.81s Collecting debug information to assist test failure triage
+    t =    10.81s     Requesting snapshot of accessibility hierarchy for app with pid 39309
+    t =    10.85s Waiting 20.0s for "photo-1.jpg" Button to exist
+    t =    11.89s     Checking `Expect predicate `existsNoRetry == 1` for object "photo-1.jpg" Button`
+    t =    11.89s         Checking existence of `"photo-1.jpg" Button`
+    t =    11.91s Waiting 2.0s for "Not Now" Button to exist
+    t =    12.92s     Checking `Expect predicate `existsNoRetry == 1` for object "Not Now" Button`
+    t =    12.92s         Checking existence of `"Not Now" Button`
+    t =    12.94s         Capturing element debug description
+    t =    13.93s     Checking `Expect predicate `existsNoRetry == 1` for object "Not Now" Button`
+    t =    13.93s         Checking existence of `"Not Now" Button`
+    t =    13.96s         Capturing element debug description
+    t =    13.96s     Checking existence of `"Not Now" Button`
+    t =    13.99s Collecting debug information to assist test failure triage
+    t =    13.99s     Requesting snapshot of accessibility hierarchy for app with pid 39309
+    t =    14.02s Terminate io.github.yzard.momento.ios:39309
+    t =    15.10s Open io.github.yzard.momento.ios
+    t =    15.10s     Launch io.github.yzard.momento.ios
+2026-12-06 13:20:30.078 xcodebuild[39099:2155299] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 13:20:30.078 xcodebuild[39099:2155299] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    15.32s         Setting up automation session
+    t =    16.17s         Wait for io.github.yzard.momento.ios to idle
+    t =    17.76s Waiting 15.0s for "photo-1.jpg" Button to exist
+    t =    18.83s     Checking `Expect predicate `existsNoRetry == 1` for object "photo-1.jpg" Button`
+    t =    18.83s         Checking existence of `"photo-1.jpg" Button`
+    t =    18.91s Find the Target Application 'io.github.yzard.momento.ios'
+    t =    18.92s Checking existence of `"navigationRailToggle" Button`
+    t =    18.94s Tap "Library" Button
+    t =    18.94s     Wait for io.github.yzard.momento.ios to idle
+    t =    18.94s     Find the "Library" Button
+    t =    18.97s     Check for interrupting elements affecting "line.3.horizontal" Button
+    t =    18.99s     Synthesize event
+    t =    19.40s     Wait for io.github.yzard.momento.ios to idle
+    t =    20.34s Waiting 5.0s for "libraryNavigation" Any to exist
+    t =    21.38s     Checking `Expect predicate `existsNoRetry == 1` for object "libraryNavigation" Any`
+    t =    21.38s         Checking existence of `"libraryNavigation" Any`
+    t =    21.52s Added attachment named 'iphone-drawer'
+    t =    21.52s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    21.66s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    21.69s Added attachment named 'iphone-drawer-tree'
+    t =    21.69s Find the Target Application 'io.github.yzard.momento.ios'
+VERIFICATION iphone-drawer: screen=(0.0, 0.0, 402.0, 874.0)
+    t =    21.70s Tap "nav.Photos" Button
+    t =    21.70s     Wait for io.github.yzard.momento.ios to idle
+    t =    21.70s     Find the "nav.Photos" Button
+    t =    21.73s     Check for interrupting elements affecting "nav.Photos" Button
+    t =    21.76s     Synthesize event
+    t =    22.05s     Wait for io.github.yzard.momento.ios to idle
+    t =    22.05s Waiting 5.0s for "Library" Button to exist
+    t =    23.11s     Checking `Expect predicate `existsNoRetry == 1` for object "Library" Button`
+    t =    23.12s         Checking existence of `"Library" Button`
+    t =    23.16s Find the Target Application 'io.github.yzard.momento.ios'
+    t =    23.18s Tap "timelineDate" Button
+    t =    23.18s     Wait for io.github.yzard.momento.ios to idle
+    t =    23.19s     Find the "timelineDate" Button
+    t =    23.21s     Check for interrupting elements affecting "timelineDate" Button
+    t =    23.24s     Synthesize event
+    t =    23.53s     Wait for io.github.yzard.momento.ios to idle
+    t =    24.17s Waiting 5.0s for "Jump to date" Switch to exist
+    t =    25.21s     Checking `Expect predicate `existsNoRetry == 1` for object "Jump to date" Switch`
+    t =    25.22s         Checking existence of `"Jump to date" Switch`
+    t =    25.31s Tap "Jump to date" Switch[0.88, 0.50]
+    t =    25.31s     Wait for io.github.yzard.momento.ios to idle
+    t =    25.31s     Find the "Jump to date" Switch
+    t =    25.35s     Check for interrupting elements affecting "Jump to date" Switch
+    t =    25.39s     Synthesize event
+    t =    25.40s         Find the "Jump to date" Switch
+    t =    25.44s         Find the "Jump to date" Switch
+    t =    25.49s         Find the "Jump to date" Switch
+    t =    25.82s     Wait for io.github.yzard.momento.ios to idle
+    t =    27.11s Waiting 5.0s for DatePicker (First Match) to exist
+    t =    28.15s     Checking `Expect predicate `existsNoRetry == 1` for object DatePicker (First Match)`
+    t =    28.15s         Checking existence of `DatePicker (First Match)`
+    t =    28.37s Added attachment named 'iphone-filters'
+    t =    28.37s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    28.65s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    28.71s Added attachment named 'iphone-filters-tree'
+    t =    28.72s Find the Target Application 'io.github.yzard.momento.ios'
+VERIFICATION iphone-filters: screen=(0.0, 0.0, 402.0, 874.0)
+    t =    28.75s Tap DatePicker (First Match)
+    t =    28.75s     Wait for io.github.yzard.momento.ios to idle
+    t =    28.76s     Find the DatePicker (First Match)
+    t =    28.85s     Check for interrupting elements affecting DatePicker
+    t =    28.89s     Synthesize event
+    t =    29.18s     Wait for io.github.yzard.momento.ios to idle
+    t =    30.28s Added attachment named 'iphone-datepicker'
+    t =    30.28s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    30.88s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    31.00s Added attachment named 'iphone-datepicker-tree'
+    t =    31.00s Find the Target Application 'io.github.yzard.momento.ios'
+VERIFICATION iphone-datepicker: screen=(0.0, 0.0, 402.0, 874.0)
+    t =    31.06s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    31.63s Requesting snapshot of accessibility hierarchy for app with pid 39323
+DATEPICKER TREE
+Attributes: Application, 0x11206e940, pid: 39323, label: 'Momento'
+Element subtree:
+ →Application, 0x11206e940, pid: 39323, label: 'Momento'
+    Window (Main), 0x11206d900, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x11206db80, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x11206df40, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x11206f0c0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x11206c140, {{-402.0, -874.0}, {1206.0, 2622.0}}, identifier: 'PopoverDismissRegion', label: 'dismiss popup'
+          Other, 0x11206fd40, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x11206c8c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x11206d7c0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x11206ca00, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11206e1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x11206d180, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x11206c640, {{0.0, 0.0}, {402.0, 874.0}}
+                        ScrollView, 0x11206e6c0, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x11206cb40, {{0.0, 62.0}, {402.0, 537.0}}
+                          Other, 0x11206dcc0, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                          Other, 0x11206f340, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                        Other, 0x11206e580, {{0.0, 0.0}, {0.0, 0.0}}
+                Other, 0x11206c780, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11206e800, {{0.0, 0.0}, {0.0, 0.0}}
+                  Other, 0x11206c280, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x11206e080, {{0.0, 0.0}, {402.0, 874.0}}
+                NavigationBar, 0x11206e440, {{0.0, 62.0}, {402.0, 106.0}}, identifier: 'Photos'
+                  StaticText, 0x11206d400, {{126.0, 62.0}, {149.7, 44.0}}, label: 'Photos'
+                    Other, 0x11206d2c0, {{126.0, 62.0}, {149.7, 44.0}}
+                      Button, 0x11206c3c0, {{126.0, 62.0}, {149.7, 44.0}}, identifier: 'timelineDate', label: 'Choose date: 2026-01-01'
+                        Image, 0x11206c000, {{144.3, 75.0}, {19.3, 17.7}}, identifier: 'calendar', label: 'Calendar'
+                        StaticText, 0x11206c500, {{126.0, 62.0}, {149.7, 44.0}}, label: '2026-01-01'
+                  Other, 0x11206f200, {{304.7, 62.0}, {77.3, 44.0}}, identifier: 'timelineSelection', label: 'Select'
+                    Other, 0x11206fe80, {{304.7, 62.0}, {77.3, 44.0}}
+                      Button, 0x11206cc80, {{304.7, 62.0}, {77.3, 44.0}}, identifier: 'timelineSelection', label: 'Select'
+                  StaticText, 0x11206d040, {{16.0, 119.7}, {111.7, 40.7}}, label: 'Photos'
+                Other, 0x11206d540, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x11206da40, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x11206cdc0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x11206cf00, {{0.0, 0.0}, {402.0, 874.0}}
+                        ScrollView, 0x11206d680, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x11206ebc0, {{0.0, 0.0}, {402.0, 874.0}}
+                            Other, 0x11206ed00, {{0.0, 0.0}, {402.0, 170.8}}
+                            Other, 0x11206ef80, {{0.0, 719.2}, {402.0, 154.8}}
+                          Other, 0x11206ea80, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x11206f480, {{0.0, 168.0}, {402.0, 537.0}}
+                            Other, 0x11206ee40, {{0.0, 168.0}, {402.0, 536.7}}
+                              Other, 0x11206e300, {{0.0, 168.0}, {402.0, 536.7}}
+                                Button, 0x11206de00, {{0.0, 168.0}, {132.7, 132.7}}, label: 'photo-1.jpg'
+                                Button, 0x102e13e80, {{134.7, 168.0}, {132.7, 132.7}}, label: 'photo-2.jpg'
+                                Button, 0x102e13c00, {{269.3, 168.0}, {132.7, 132.7}}, label: 'photo-3.jpg'
+                                Button, 0x102e13200, {{0.0, 302.7}, {132.7, 132.7}}, label: 'photo-4.jpg'
+                                Button, 0x102e12f80, {{134.7, 302.7}, {132.7, 132.7}}, label: 'photo-5.jpg'
+                                Button, 0x102e13340, {{269.3, 302.7}, {132.7, 132.7}}, label: 'photo-6.jpg'
+                                Button, 0x102e13700, {{0.0, 437.3}, {132.7, 132.7}}, label: 'photo-7.jpg'
+                                Button, 0x102e13980, {{134.7, 437.3}, {132.7, 132.7}}, label: 'photo-8.jpg'
+                                Button, 0x102e13840, {{269.3, 437.3}, {132.7, 132.7}}, label: 'photo-9.jpg'
+                                Button, 0x102e13d40, {{0.0, 572.0}, {132.7, 132.7}}, label: 'photo-10.jpg'
+                                Button, 0x102e13ac0, {{134.7, 572.0}, {132.7, 132.7}}, label: 'photo-11.jpg'
+                                Button, 0x102e130c0, {{269.3, 572.0}, {132.7, 132.7}}, label: 'photo-12.jpg'
+                          Other, 0x102e135c0, {{369.0, 116.0}, {30.0, 668.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x102e13480, {{396.0, 735.0}, {3.0, 46.0}}
+                          Other, 0x1120b9040, {{369.0, 116.0}, {30.0, 668.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x1120bbc00, {{396.0, 735.0}, {3.0, 46.0}}
+                        Button, 0x1120bbe80, {{16.0, 784.0}, {48.0, 48.0}}, identifier: 'line.3.horizontal', label: 'Library'
+                        Other, 0x1120b9900, {{105.0, 784.0}, {192.0, 48.0}}, identifier: 'timelinePeriodGroup'
+                          Button, 0x1120b9400, {{105.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.day', label: 'Day', Selected
+                          Button, 0x1120b9a40, {{153.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.week', label: 'Week'
+                          Button, 0x1120bae40, {{201.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.month', label: 'Month'
+                          Button, 0x1120b9540, {{249.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.year', label: 'Year'
+                        Button, 0x1120b9680, {{338.0, 784.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Search'
+                Other, 0x1120ba6c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1120ba080, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1120b97c0, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1120ba1c0, {{-402.0, -874.0}, {1206.0, 2622.0}}, identifier: 'PopoverDismissRegion', label: 'dismiss popup'
+        Other, 0x1120b9f40, {{8.0, 415.0}, {386.0, 451.0}}
+          Other, 0x1120ba300, {{8.0, 415.0}, {386.0, 451.0}}
+            Other, 0x1120ba580, {{8.0, 415.0}, {386.0, 451.0}}
+              Other, 0x1120ba440, {{8.0, 415.0}, {386.0, 451.0}}
+                Other, 0x1120b8b40, {{8.0, 415.0}, {386.0, 451.0}}
+                  Other, 0x1120baa80, {{8.0, 415.0}, {386.0, 451.0}}
+                    NavigationBar, 0x1120bb200, {{8.0, 430.4}, {386.0, 101.8}}, identifier: 'Timeline filters'
+                      Other, 0x1120bb340, {{27.2, 434.2}, {73.6, 34.6}}, label: 'Cancel'
+                        Other, 0x1120b8c80, {{27.2, 434.2}, {73.6, 34.6}}
+                          Button, 0x1120bb480, {{27.2, 434.2}, {73.6, 34.6}}, label: 'Cancel'
+                      Other, 0x1120b8dc0, {{307.3, 434.2}, {67.5, 34.6}}, label: 'Apply'
+                        Other, 0x1120bb700, {{307.3, 434.2}, {67.5, 34.6}}
+                          Button, 0x1120bbac0, {{307.3, 434.2}, {67.5, 34.6}}, label: 'Apply'
+                      StaticText, 0x1120b8640, {{23.4, 485.8}, {223.7, 39.0}}, label: 'Timeline filters'
+                    Other, 0x1120b8500, {{8.0, 415.0}, {386.0, 451.0}}
+                      Other, 0x1120bb980, {{8.0, 415.0}, {386.0, 451.0}}
+                        Other, 0x1120b8140, {{8.0, 415.0}, {386.0, 451.0}}
+                          Other, 0x1120b88c0, {{8.0, 415.0}, {386.0, 451.0}}
+                            CollectionView, 0x1120b9180, {{8.0, 415.0}, {386.0, 451.0}}
+                              Other, 0x1120b92c0, {{-7.4, -369.8}, {416.7, 1985.1}}
+                              Other, 0x1120bbd40, {{8.0, 415.0}, {386.0, 451.0}}
+                                Other, 0x1120b8000, {{8.0, 415.0}, {386.0, 119.8}}
+                              Other, 0x1120b8780, {{8.0, 415.0}, {386.0, 451.0}}
+                              Cell, 0x1120b8280, {{23.4, 532.2}, {355.3, 49.9}}
+                                Other, 0x1120b9b80, {{23.4, 532.2}, {355.3, 49.9}}
+                                  Other, 0x1120b83c0, {{23.4, 532.2}, {355.3, 49.9}}
+                                    Other, 0x1120b9cc0, {{23.4, 532.2}, {355.3, 49.9}}
+                                Other, 0x1120b9e00, {{23.4, 532.2}, {355.3, 49.9}}
+                                  Other, 0x1120bb5c0, {{23.4, 532.2}, {355.3, 49.9}}
+                                    Other, 0x1120b8a00, {{23.4, 532.2}, {355.3, 49.9}}
+                                      StaticText, 0x1120bb0c0, {{38.7, 547.4}, {67.2, 19.5}}, label: 'Group by'
+                                      Button, 0x1120bad00, {{38.7, 540.8}, {324.5, 33.0}}, label: 'Group by, Day'
+                                        StaticText, 0x1120b8f00, {{319.1, 547.5}, {28.5, 19.5}}, label: 'Day'
+                              Cell, 0x1120baf80, {{23.4, 582.1}, {355.3, 49.9}}
+                                Other, 0x1120babc0, {{23.4, 582.1}, {355.3, 49.9}}
+                                  Other, 0x1120ba800, {{23.4, 582.1}, {355.3, 49.9}}
+                                    Other, 0x1120ba940, {{23.4, 582.1}, {355.3, 49.9}}
+                                Other, 0x1067b0000, {{23.4, 582.1}, {355.3, 49.9}}
+                                  Other, 0x1067b0140, {{23.4, 582.1}, {355.3, 49.9}}
+                                    Other, 0x1067b0280, {{23.4, 582.1}, {355.3, 49.9}}
+                                      Switch, 0x1067b03c0, {{23.4, 582.1}, {355.3, 49.9}}, label: 'Jump to date', value: 1
+                                        StaticText, 0x1067b0500, {{38.7, 597.3}, {96.3, 19.5}}, label: 'Jump to date'
+                                        Switch, 0x1067b0640, {{304.7, 593.6}, {60.5, 26.9}}, value: 1
+                              Other, 0x1067b0780, {{38.7, 581.1}, {324.5, 1.0}}
+                                Other, 0x1067b08c0, {{38.7, 581.1}, {324.5, 1.0}}
+                              Cell, 0x1067b0a00, {{23.4, 632.0}, {355.3, 62.1}}
+                                Other, 0x1067b0b40, {{23.4, 632.0}, {355.3, 62.1}}
+                                  Other, 0x1067b0c80, {{23.4, 632.0}, {355.3, 62.1}}
+                                    Other, 0x1067b0dc0, {{23.4, 632.0}, {355.3, 62.1}}
+                                Other, 0x1067b0f00, {{23.4, 632.0}, {355.3, 62.1}}
+                                  Other, 0x1067b1040, {{23.4, 632.0}, {355.3, 62.1}}
+                                    Other, 0x1067b1180, {{23.4, 632.0}, {355.3, 62.1}}
+                                      StaticText, 0x1067b12c0, {{38.7, 653.3}, {34.6, 19.5}}, label: 'Date'
+                                      DatePicker, 0x1067b1400, {{250.0, 646.4}, {113.3, 33.0}}
+                                        Other, 0x1067b1540, {{250.0, 646.4}, {113.3, 33.0}}, label: 'Date Picker', value: Dec 6, 2026
+                              Other, 0x1067b1680, {{38.7, 631.1}, {324.5, 1.0}}
+                                Other, 0x1067b17c0, {{38.7, 631.1}, {324.5, 1.0}}
+                              Other, 0x1067b1900, {{362.3, 466.9}, {28.8, 345.2}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                Other, 0x1067b1a40, {{388.2, 589.8}, {2.9, 219.2}}
+                              Other, 0x1067b1b80, {{362.3, 466.9}, {28.8, 345.2}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                Other, 0x1067b1cc0, {{388.2, 589.8}, {2.9, 219.2}}
+                    Other, 0x1067b1e00, {{8.0, 415.0}, {386.0, 451.0}}
+                      Other, 0x1067b1f40, {{8.0, 415.0}, {386.0, 451.0}}
+          Other, 0x1067b2080, {{8.0, 415.0}, {386.0, 451.0}}
+            Other, 0x1067b21c0, {{8.0, 415.0}, {386.0, 451.0}}
+              Other, 0x1067b2300, {{8.0, 415.0}, {386.0, 451.0}}
+                Other, 0x1067b2440, {{8.0, 415.0}, {386.0, 451.0}}
+                  Other, 0x1067b2580, {{8.0, 415.0}, {386.0, 451.0}}
+                    Other, 0x1067b26c0, {{8.0, 415.0}, {386.0, 451.0}}
+                Other, 0x1067b2800, {{8.0, 415.0}, {386.0, 451.0}}
+                  Other, 0x1067b2940, {{8.0, 415.0}, {386.0, 451.0}}
+      Other, 0x1067b2a80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1067b2bc0, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1067b2d00, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1067b2e40, {{46.7, 306.0}, {320.0, 332.0}}
+              Other, 0x1067b2f80, {{46.7, 306.0}, {320.0, 332.0}}
+                DatePicker, 0x1067b30c0, {{46.7, 306.0}, {320.0, 332.0}}
+                  Other, 0x1067b3200, {{46.7, 306.0}, {320.0, 332.0}}
+                    Other, 0x1067b3340, {{46.7, 306.0}, {320.0, 332.0}}
+                      Other, 0x1067b3480, {{46.7, 306.0}, {320.0, 332.0}}
+                        Button, 0x1067b35c0, {{46.7, 322.0}, {320.0, 37.7}}, label: 'Month', value: December 2026
+                          Button, 0x1067b3700, {{278.0, 322.0}, {43.3, 37.7}}, identifier: 'DatePicker.PreviousMonth', label: 'Previous Month'
+                          Button, 0x1067b3840, {{321.3, 322.0}, {43.3, 37.7}}, identifier: 'DatePicker.NextMonth', label: 'Next Month'
+                          Button, 0x1067b3980, {{62.7, 322.0}, {151.3, 37.7}}, identifier: 'DatePicker.Show', label: 'Show year picker', value: December 2026
+                            StaticText, 0x1067b3ac0, {{66.7, 326.0}, {129.0, 29.7}}, label: 'December 2026'
+                        Other, 0x1067b3c00, {{46.7, 375.7}, {320.0, 15.7}}
+                        CollectionView, 0x1067b3d40, {{46.7, 391.3}, {320.0, 230.7}}
+                          Button, 0x1067b3e80, {{142.3, 392.3}, {42.7, 45.7}}, label: 'Tuesday, December 1'
+                            Other, 0x106420000, {{142.3, 392.3}, {42.7, 45.7}}
+                              Other, 0x106420140, {{142.3, 392.3}, {42.7, 45.7}}
+                                Other, 0x106420280, {{142.3, 393.8}, {42.7, 42.7}}
+                                StaticText, 0x1064203c0, {{159.2, 403.2}, {9.0, 24.0}}, label: '1'
+                          Button, 0x106420500, {{185.0, 392.3}, {42.7, 45.7}}, label: 'Wednesday, December 2'
+                            Other, 0x106420640, {{185.0, 392.3}, {42.7, 45.7}}
+                              Other, 0x106420780, {{185.0, 392.3}, {42.7, 45.7}}
+                                Other, 0x1064208c0, {{185.0, 393.8}, {42.7, 42.7}}
+                                StaticText, 0x106420a00, {{200.5, 403.2}, {11.7, 24.0}}, label: '2'
+                          Button, 0x106420b40, {{227.7, 392.3}, {42.7, 45.7}}, label: 'Thursday, December 3'
+                            Other, 0x106420c80, {{227.7, 392.3}, {42.7, 45.7}}
+                              Other, 0x106420dc0, {{227.7, 392.3}, {42.7, 45.7}}
+                                Other, 0x106420f00, {{227.7, 393.8}, {42.7, 42.7}}
+                                StaticText, 0x106421040, {{243.0, 403.2}, {12.0, 24.0}}, label: '3'
+                          Button, 0x106421180, {{270.3, 392.3}, {42.7, 45.7}}, label: 'Friday, December 4'
+                            Other, 0x1064212c0, {{270.3, 392.3}, {42.7, 45.7}}
+                              Other, 0x106421400, {{270.3, 392.3}, {42.7, 45.7}}
+                                Other, 0x106421540, {{270.3, 393.8}, {42.7, 42.7}}
+                                StaticText, 0x106421680, {{285.5, 403.2}, {12.3, 24.0}}, label: '4'
+                          Button, 0x1064217c0, {{313.0, 392.3}, {42.7, 45.7}}, label: 'Saturday, December 5'
+                            Other, 0x106421900, {{313.0, 392.3}, {42.7, 45.7}}
+                              Other, 0x106421a40, {{313.0, 392.3}, {42.7, 45.7}}
+                                Other, 0x106421b80, {{313.0, 393.8}, {42.7, 42.7}}
+                                StaticText, 0x106421cc0, {{328.3, 403.2}, {12.0, 24.0}}, label: '5'
+                          Button, 0x106421e00, {{57.0, 438.0}, {42.7, 45.7}}, label: 'Today, Sunday, December 6', Selected
+                            Other, 0x106421f40, {{57.0, 438.0}, {42.7, 45.7}}
+                              Other, 0x106422080, {{57.0, 438.0}, {42.7, 45.7}}
+                                Other, 0x1064221c0, {{57.0, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x106422300, {{71.8, 448.8}, {13.0, 24.0}}, label: '6'
+                          Button, 0x106422440, {{99.7, 438.0}, {42.7, 45.7}}, label: 'Monday, December 7'
+                            Other, 0x106422580, {{99.7, 438.0}, {42.7, 45.7}}
+                              Other, 0x1064226c0, {{99.7, 438.0}, {42.7, 45.7}}
+                                Other, 0x106422800, {{99.7, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x106422940, {{115.5, 448.8}, {11.0, 24.0}}, label: '7'
+                          Button, 0x106422a80, {{142.3, 438.0}, {42.7, 45.7}}, label: 'Tuesday, December 8'
+                            Other, 0x106422bc0, {{142.3, 438.0}, {42.7, 45.7}}
+                              Other, 0x106422d00, {{142.3, 438.0}, {42.7, 45.7}}
+                                Other, 0x106422e40, {{142.3, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x106422f80, {{157.5, 448.8}, {12.3, 24.0}}, label: '8'
+                          Button, 0x1064230c0, {{185.0, 438.0}, {42.7, 45.7}}, label: 'Wednesday, December 9'
+                            Other, 0x106423200, {{185.0, 438.0}, {42.7, 45.7}}
+                              Other, 0x106423340, {{185.0, 438.0}, {42.7, 45.7}}
+                                Other, 0x106423480, {{185.0, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x1064235c0, {{200.2, 448.8}, {12.3, 24.0}}, label: '9'
+                          Button, 0x106423700, {{227.7, 438.0}, {42.7, 45.7}}, label: 'Thursday, December 10'
+                            Other, 0x106423840, {{227.7, 438.0}, {42.7, 45.7}}
+                              Other, 0x106423980, {{227.7, 438.0}, {42.7, 45.7}}
+                                Other, 0x106423ac0, {{227.7, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x106423c00, {{238.5, 448.8}, {21.0, 24.0}}, label: '10'
+                          Button, 0x106423d40, {{270.3, 438.0}, {42.7, 45.7}}, label: 'Friday, December 11'
+                            Other, 0x106423e80, {{270.3, 438.0}, {42.7, 45.7}}
+                              Other, 0x10679c000, {{270.3, 438.0}, {42.7, 45.7}}
+                                Other, 0x10679c140, {{270.3, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x10679c280, {{282.8, 448.8}, {17.7, 24.0}}, label: '11'
+                          Button, 0x10679c3c0, {{313.0, 438.0}, {42.7, 45.7}}, label: 'Saturday, December 12'
+                            Other, 0x10679c500, {{313.0, 438.0}, {42.7, 45.7}}
+                              Other, 0x10679c640, {{313.0, 438.0}, {42.7, 45.7}}
+                                Other, 0x10679c780, {{313.0, 439.5}, {42.7, 42.7}}
+                                StaticText, 0x10679c8c0, {{324.2, 448.8}, {20.3, 24.0}}, label: '12'
+                          Button, 0x10679ca00, {{57.0, 483.7}, {42.7, 45.7}}, label: 'Sunday, December 13'
+                            Other, 0x10679cb40, {{57.0, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679cc80, {{57.0, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679cdc0, {{57.0, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679cf00, {{68.0, 494.5}, {20.7, 24.0}}, label: '13'
+                          Button, 0x10679d040, {{99.7, 483.7}, {42.7, 45.7}}, label: 'Monday, December 14'
+                            Other, 0x10679d180, {{99.7, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679d2c0, {{99.7, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679d400, {{99.7, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679d540, {{110.5, 494.5}, {21.0, 24.0}}, label: '14'
+                          Button, 0x10679d680, {{142.3, 483.7}, {42.7, 45.7}}, label: 'Tuesday, December 15'
+                            Other, 0x10679d7c0, {{142.3, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679d900, {{142.3, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679da40, {{142.3, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679db80, {{153.3, 494.5}, {20.7, 24.0}}, label: '15'
+                          Button, 0x10679dcc0, {{185.0, 483.7}, {42.7, 45.7}}, label: 'Wednesday, December 16'
+                            Other, 0x10679de00, {{185.0, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679df40, {{185.0, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679e080, {{185.0, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679e1c0, {{195.8, 494.5}, {21.0, 24.0}}, label: '16'
+                          Button, 0x10679e300, {{227.7, 483.7}, {42.7, 45.7}}, label: 'Thursday, December 17'
+                            Other, 0x10679e440, {{227.7, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679e580, {{227.7, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679e6c0, {{227.7, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679e800, {{239.2, 494.5}, {19.7, 24.0}}, label: '17'
+                          Button, 0x10679e940, {{270.3, 483.7}, {42.7, 45.7}}, label: 'Friday, December 18'
+                            Other, 0x10679ea80, {{270.3, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679ebc0, {{270.3, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679ed00, {{270.3, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679ee40, {{281.2, 494.5}, {21.0, 24.0}}, label: '18'
+                          Button, 0x10679ef80, {{313.0, 483.7}, {42.7, 45.7}}, label: 'Saturday, December 19'
+                            Other, 0x10679f0c0, {{313.0, 483.7}, {42.7, 45.7}}
+                              Other, 0x10679f200, {{313.0, 483.7}, {42.7, 45.7}}
+                                Other, 0x10679f340, {{313.0, 485.2}, {42.7, 42.7}}
+                                StaticText, 0x10679f480, {{323.8, 494.5}, {21.0, 24.0}}, label: '19'
+                          Button, 0x10679f5c0, {{57.0, 529.3}, {42.7, 45.7}}, label: 'Sunday, December 20'
+                            Other, 0x10679f700, {{57.0, 529.3}, {42.7, 45.7}}
+                              Other, 0x10679f840, {{57.0, 529.3}, {42.7, 45.7}}
+                                Other, 0x10679f980, {{57.0, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x10679fac0, {{66.5, 540.2}, {23.7, 24.0}}, label: '20'
+                          Button, 0x10679fc00, {{99.7, 529.3}, {42.7, 45.7}}, label: 'Monday, December 21'
+                            Other, 0x10679fd40, {{99.7, 529.3}, {42.7, 45.7}}
+                              Other, 0x10679fe80, {{99.7, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a0000, {{99.7, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a0140, {{110.8, 540.2}, {20.3, 24.0}}, label: '21'
+                          Button, 0x1067a0280, {{142.3, 529.3}, {42.7, 45.7}}, label: 'Tuesday, December 22'
+                            Other, 0x1067a03c0, {{142.3, 529.3}, {42.7, 45.7}}
+                              Other, 0x1067a0500, {{142.3, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a0640, {{142.3, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a0780, {{152.2, 540.2}, {23.0, 24.0}}, label: '22'
+                          Button, 0x1067a08c0, {{185.0, 529.3}, {42.7, 45.7}}, label: 'Wednesday, December 23'
+                            Other, 0x1067a0a00, {{185.0, 529.3}, {42.7, 45.7}}
+                              Other, 0x1067a0b40, {{185.0, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a0c80, {{185.0, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a0dc0, {{194.5, 540.2}, {23.7, 24.0}}, label: '23'
+                          Button, 0x1067a0f00, {{227.7, 529.3}, {42.7, 45.7}}, label: 'Thursday, December 24'
+                            Other, 0x1067a1040, {{227.7, 529.3}, {42.7, 45.7}}
+                              Other, 0x1067a1180, {{227.7, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a12c0, {{227.7, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a1400, {{237.2, 540.2}, {23.7, 24.0}}, label: '24'
+                          Button, 0x1067a1540, {{270.3, 529.3}, {42.7, 45.7}}, label: 'Friday, December 25'
+                            Other, 0x1067a1680, {{270.3, 529.3}, {42.7, 45.7}}
+                              Other, 0x1067a17c0, {{270.3, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a1900, {{270.3, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a1a40, {{280.0, 540.2}, {23.3, 24.0}}, label: '25'
+                          Button, 0x1067a1b80, {{313.0, 529.3}, {42.7, 45.7}}, label: 'Saturday, December 26'
+                            Other, 0x1067a1cc0, {{313.0, 529.3}, {42.7, 45.7}}
+                              Other, 0x1067a1e00, {{313.0, 529.3}, {42.7, 45.7}}
+                                Other, 0x1067a1f40, {{313.0, 530.8}, {42.7, 42.7}}
+                                StaticText, 0x1067a2080, {{322.5, 540.2}, {23.7, 24.0}}, label: '26'
+                          Button, 0x1067a21c0, {{57.0, 575.0}, {42.7, 45.7}}, label: 'Sunday, December 27'
+                            Other, 0x1067a2300, {{57.0, 575.0}, {42.7, 45.7}}
+                              Other, 0x1067a2440, {{57.0, 575.0}, {42.7, 45.7}}
+                                Other, 0x1067a2580, {{57.0, 576.5}, {42.7, 42.7}}
+                                StaticText, 0x1067a26c0, {{67.2, 585.8}, {22.3, 24.0}}, label: '27'
+                          Button, 0x1067a2800, {{99.7, 575.0}, {42.7, 45.7}}, label: 'Monday, December 28'
+                            Other, 0x1067a2940, {{99.7, 575.0}, {42.7, 45.7}}
+                              Other, 0x1067a2a80, {{99.7, 575.0}, {42.7, 45.7}}
+                                Other, 0x1067a2bc0, {{99.7, 576.5}, {42.7, 42.7}}
+                                StaticText, 0x1067a2d00, {{109.2, 585.8}, {23.7, 24.0}}, label: '28'
+                          Button, 0x1067a2e40, {{142.3, 575.0}, {42.7, 45.7}}, label: 'Tuesday, December 29'
+                            Other, 0x1067a2f80, {{142.3, 575.0}, {42.7, 45.7}}
+                              Other, 0x1067a30c0, {{142.3, 575.0}, {42.7, 45.7}}
+                                Other, 0x1067a3200, {{142.3, 576.5}, {42.7, 42.7}}
+                                StaticText, 0x1067a3340, {{151.8, 585.8}, {23.7, 24.0}}, label: '29'
+                          Button, 0x1067a3480, {{185.0, 575.0}, {42.7, 45.7}}, label: 'Wednesday, December 30'
+                            Other, 0x1067a35c0, {{185.0, 575.0}, {42.7, 45.7}}
+                              Other, 0x1067a3700, {{185.0, 575.0}, {42.7, 45.7}}
+                                Other, 0x1067a3840, {{185.0, 576.5}, {42.7, 42.7}}
+                                StaticText, 0x1067a3980, {{194.3, 585.8}, {24.0, 24.0}}, label: '30'
+                          Button, 0x1067a3ac0, {{227.7, 575.0}, {42.7, 45.7}}, label: 'Thursday, December 31'
+                            Other, 0x1067a3c00, {{227.7, 575.0}, {42.7, 45.7}}
+                              Other, 0x1067a3d40, {{227.7, 575.0}, {42.7, 45.7}}
+                                Other, 0x1067a3e80, {{227.7, 576.5}, {42.7, 42.7}}
+                                StaticText, 0x1067a4000, {{238.7, 585.8}, {20.7, 24.0}}, label: '31'
+          Button, 0x1067a4140, {{0.0, 0.0}, {402.0, 874.0}}, identifier: 'PopoverDismissRegion', label: 'dismiss popup'
+Path to element:
+ →Application, 0x11206e940, pid: 39323, label: 'Momento'
+Query chain:
+ →Find: Target Application 'io.github.yzard.momento.ios'
+  Output: {
+    Application, 0x1067a4280, pid: 39323, label: 'Momento'
+  }
+
+    t =    31.76s Checking existence of `Button (First Match)`
+    t =    31.80s Tap Button (First Match)
+    t =    31.80s     Wait for io.github.yzard.momento.ios to idle
+    t =    31.80s     Find the Button (First Match)
+    t =    31.84s     Check for interrupting elements affecting "timelineDate" Button
+    t =    31.91s     Synthesize event
+    t =    31.93s         Scroll element to visible
+    t =    31.93s         Find the "timelineDate" Button
+    t =    31.98s         Computed hit point {-1, -1} after scrolling to visible
+    t =    32.27s     Wait for io.github.yzard.momento.ios to idle
+    t =    33.38s Added attachment named 'iphone-datepicker-year'
+    t =    33.38s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    33.51s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    33.54s Added attachment named 'iphone-datepicker-year-tree'
+    t =    33.54s Find the Target Application 'io.github.yzard.momento.ios'
+VERIFICATION iphone-datepicker-year: screen=(0.0, 0.0, 402.0, 874.0)
+    t =    33.56s Requesting snapshot of accessibility hierarchy for app with pid 39323
+    t =    33.69s Requesting snapshot of accessibility hierarchy for app with pid 39323
+YEAR TREE
+Attributes: Application, 0x1120b9680, pid: 39323, label: 'Momento'
+Element subtree:
+ →Application, 0x1120b9680, pid: 39323, label: 'Momento'
+    Window (Main), 0x1120b8b40, {{0.0, 0.0}, {402.0, 874.0}}
+      Other, 0x1120baa80, {{0.0, 0.0}, {402.0, 874.0}}
+        Other, 0x1120b8500, {{0.0, 0.0}, {402.0, 874.0}}
+          Other, 0x1120bb980, {{0.0, 0.0}, {402.0, 874.0}}
+            Other, 0x1120ba6c0, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1120bbac0, {{0.0, 0.0}, {402.0, 874.0}}
+                Other, 0x1120ba1c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1120bb480, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1120b8c80, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1120bb340, {{0.0, 0.0}, {402.0, 874.0}}
+                        ScrollView, 0x1120bb700, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x1120b8140, {{0.0, 62.0}, {402.0, 537.0}}
+                          Other, 0x1120b8640, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                          Other, 0x1120b8dc0, {{369.0, 62.0}, {30.0, 750.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                        Other, 0x1120b92c0, {{0.0, 0.0}, {0.0, 0.0}}
+                Other, 0x1120bb200, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1120ba800, {{0.0, 0.0}, {0.0, 0.0}}
+                  Other, 0x1120ba940, {{0.0, 0.0}, {402.0, 874.0}}
+              Other, 0x1120b8280, {{0.0, 0.0}, {402.0, 874.0}}
+                NavigationBar, 0x1120b8000, {{0.0, 62.0}, {402.0, 106.0}}, identifier: 'Photos'
+                  StaticText, 0x1120bbd40, {{126.0, 62.0}, {149.7, 44.0}}, label: 'Photos'
+                    Other, 0x1120b8780, {{126.0, 62.0}, {149.7, 44.0}}
+                      Button, 0x1120b9cc0, {{126.0, 62.0}, {149.7, 44.0}}, identifier: 'timelineDate', label: 'Choose date: 2026-01-01'
+                        Image, 0x1120b83c0, {{144.3, 75.0}, {19.3, 17.7}}, identifier: 'calendar', label: 'Calendar'
+                        StaticText, 0x1120b9b80, {{126.0, 62.0}, {149.7, 44.0}}, label: '2026-01-01'
+                  Other, 0x1120bb0c0, {{304.7, 62.0}, {77.3, 44.0}}, identifier: 'timelineSelection', label: 'Select'
+                    Other, 0x1120b8f00, {{304.7, 62.0}, {77.3, 44.0}}
+                      Button, 0x1120bad00, {{304.7, 62.0}, {77.3, 44.0}}, identifier: 'timelineSelection', label: 'Select'
+                  StaticText, 0x1120b8a00, {{16.0, 119.7}, {111.7, 40.7}}, label: 'Photos'
+                Other, 0x1120bb5c0, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1120b9e00, {{0.0, 0.0}, {402.0, 874.0}}
+                    Other, 0x1120babc0, {{0.0, 0.0}, {402.0, 874.0}}
+                      Other, 0x1120b88c0, {{0.0, 0.0}, {402.0, 874.0}}
+                        ScrollView, 0x1120baf80, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x1120b9180, {{0.0, 0.0}, {402.0, 874.0}}
+                            Other, 0x1120ba440, {{0.0, 0.0}, {402.0, 170.8}}
+                            Other, 0x1120b9f40, {{0.0, 719.2}, {402.0, 154.8}}
+                          Other, 0x1120ba300, {{0.0, 0.0}, {402.0, 874.0}}
+                          Other, 0x1120ba580, {{0.0, 168.0}, {402.0, 537.0}}
+                            Other, 0x1120b97c0, {{0.0, 168.0}, {402.0, 536.7}}
+                              Other, 0x1120b9900, {{0.0, 168.0}, {402.0, 536.7}}
+                                Button, 0x1120b9540, {{0.0, 168.0}, {132.7, 132.7}}, label: 'photo-1.jpg'
+                                Button, 0x1120bae40, {{134.7, 168.0}, {132.7, 132.7}}, label: 'photo-2.jpg'
+                                Button, 0x1120b9a40, {{269.3, 168.0}, {132.7, 132.7}}, label: 'photo-3.jpg'
+                                Button, 0x1120b9400, {{0.0, 302.7}, {132.7, 132.7}}, label: 'photo-4.jpg'
+                                Button, 0x1120bbe80, {{134.7, 302.7}, {132.7, 132.7}}, label: 'photo-5.jpg'
+                                Button, 0x1120b9040, {{269.3, 302.7}, {132.7, 132.7}}, label: 'photo-6.jpg'
+                                Button, 0x1120bbc00, {{0.0, 437.3}, {132.7, 132.7}}, label: 'photo-7.jpg'
+                                Button, 0x1067a7480, {{134.7, 437.3}, {132.7, 132.7}}, label: 'photo-8.jpg'
+                                Button, 0x1067a7840, {{269.3, 437.3}, {132.7, 132.7}}, label: 'photo-9.jpg'
+                                Button, 0x1067a7e80, {{0.0, 572.0}, {132.7, 132.7}}, label: 'photo-10.jpg'
+                                Button, 0x1067a7d40, {{134.7, 572.0}, {132.7, 132.7}}, label: 'photo-11.jpg'
+                                Button, 0x1067a7c00, {{269.3, 572.0}, {132.7, 132.7}}, label: 'photo-12.jpg'
+                          Other, 0x1067a7ac0, {{369.0, 116.0}, {30.0, 668.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x1067a6080, {{396.0, 735.0}, {3.0, 46.0}}
+                          Other, 0x1067a5180, {{369.0, 116.0}, {30.0, 668.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                            Other, 0x1067a57c0, {{396.0, 735.0}, {3.0, 46.0}}
+                        Button, 0x1067a52c0, {{16.0, 784.0}, {48.0, 48.0}}, identifier: 'line.3.horizontal', label: 'Library'
+                        Other, 0x1067a5680, {{105.0, 784.0}, {192.0, 48.0}}, identifier: 'timelinePeriodGroup'
+                          Button, 0x1067a5540, {{105.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.day', label: 'Day', Selected
+                          Button, 0x1067a5400, {{153.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.week', label: 'Week'
+                          Button, 0x1067a4500, {{201.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.month', label: 'Month'
+                          Button, 0x1067a48c0, {{249.0, 784.0}, {48.0, 48.0}}, identifier: 'timelinePeriod.year', label: 'Year'
+                        Button, 0x1067a61c0, {{338.0, 784.0}, {48.0, 48.0}}, identifier: 'magnifyingglass', label: 'Search'
+                Other, 0x1067a5040, {{0.0, 0.0}, {402.0, 874.0}}
+                  Other, 0x1067a5a40, {{0.0, 0.0}, {402.0, 874.0}}
+Path to element:
+ →Application, 0x1120b9680, pid: 39323, label: 'Momento'
+Query chain:
+ →Find: Target Application 'io.github.yzard.momento.ios'
+  Output: {
+    Application, 0x1067a4dc0, pid: 39323, label: 'Momento'
+  }
+
+    t =    33.72s Setting device orientation to Portrait
+    t =    33.72s     Wait for io.github.yzard.momento.ios to idle
+    t =    33.72s Tear Down
+Test Case '-[MomentoUITests.Verification7553Tests testNavigationAndDatePicker]' passed (34.036 seconds).
+Test Suite 'Verification7553Tests' passed at 2026-12-06 13:20:49.014.
+	 Executed 1 test, with 0 failures (0 unexpected) in 34.036 (34.038) seconds
+Test Suite 'MomentoUITests.xctest' passed at 2026-12-06 13:20:49.015.
+	 Executed 1 test, with 0 failures (0 unexpected) in 34.036 (34.039) seconds
+Test Suite 'Selected tests' passed at 2026-12-06 13:20:49.015.
+	 Executed 1 test, with 0 failures (0 unexpected) in 34.036 (34.039) seconds
+2026-12-06 13:20:49.348 xcodebuild[39099:2155299] [MT] IDETestOperationsObserverDebug: 53.073 elapsed -- Testing started completed.
+2026-12-06 13:20:49.348 xcodebuild[39099:2155299] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-06 13:20:49.349 xcodebuild[39099:2155299] [MT] IDETestOperationsObserverDebug: 53.073 sec, +53.073 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/zyin/.local/state/momento/ios/capture-7553-phone-v3.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
