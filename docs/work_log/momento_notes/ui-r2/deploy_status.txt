@@ -1,0 +1,1 @@
+OK Momento 1.0.28 passed production health checks, both Docker Hub tags match, and NAS retains only zhuoyin/momento:latest.

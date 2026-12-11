@@ -1,0 +1,1 @@
+OK: design.md written. It covers the rail arrow root cause (collapsed leaves drop the badge), the bare-title Map header with shadow tokens, the widthDp>=600 sidebar predicate with a truth table, the shared pane-style cover drawer with 256 ms tween parity, test changes, a screenshot plan, and the Codex file list. No source was edited and no shots were taken.

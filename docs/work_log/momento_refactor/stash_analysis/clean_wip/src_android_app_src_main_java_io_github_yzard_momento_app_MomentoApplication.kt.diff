@@ -1,0 +1,21 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt
+index 780b998..f8c9d4e 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt
+@@ -580,6 +580,8 @@ private fun MainShell(
+                 )
+             },
+         ) {
++            val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() }
++            androidx.compose.runtime.CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {
+             Box(Modifier.fillMaxSize()) {
+                 ShellDestination(
+                     route = shellState.contentRoute,
+@@ -612,6 +614,7 @@ private fun MainShell(
+                     )
+                 }
+             }
++            }
+         }
+         shellState.viewer?.let { viewer ->
+             ViewerScreen(

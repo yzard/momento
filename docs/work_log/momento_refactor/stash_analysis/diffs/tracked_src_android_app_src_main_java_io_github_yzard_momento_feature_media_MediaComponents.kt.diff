@@ -1,0 +1,120 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[1mindex 5409a4b..45783c9 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[36m@@ -1,43 +1,33 @@[m
+ package io.github.yzard.momento.feature.media[m
+ [m
+ import androidx.compose.foundation.background[m
+[31m-import androidx.compose.foundation.border[m
+ import androidx.compose.foundation.clickable[m
+[31m-import androidx.compose.foundation.layout.Arrangement[m
+ import androidx.compose.foundation.layout.Box[m
+[31m-import androidx.compose.foundation.layout.PaddingValues[m
+ import androidx.compose.foundation.layout.aspectRatio[m
+[32m+[m[32mimport androidx.compose.foundation.layout.Arrangement[m
+ import androidx.compose.foundation.layout.fillMaxSize[m
+[32m+[m[32mimport androidx.compose.foundation.layout.PaddingValues[m
+ import androidx.compose.foundation.layout.padding[m
+ import androidx.compose.foundation.lazy.grid.GridCells[m
+ import androidx.compose.foundation.lazy.grid.GridItemSpan[m
+ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid[m
+ import androidx.compose.foundation.lazy.grid.items[m
+[31m-import androidx.compose.foundation.shape.CircleShape[m
+[31m-import androidx.compose.foundation.shape.RoundedCornerShape[m
+[32m+[m[32mimport androidx.compose.material.icons.Icons[m
+[32m+[m[32mimport androidx.compose.material3.Icon[m
+ import androidx.compose.material3.MaterialTheme[m
+[31m-import androidx.compose.material3.Text[m
+ import androidx.compose.runtime.Composable[m
+ import androidx.compose.runtime.getValue[m
+ import androidx.compose.runtime.produceState[m
+[31m-import androidx.compose.ui.Alignment[m
+ import androidx.compose.ui.Modifier[m
+[31m-import androidx.compose.ui.draw.clip[m
+[31m-import androidx.compose.ui.graphics.Color[m
+[31m-import androidx.compose.ui.graphics.graphicsLayer[m
+ import androidx.compose.ui.layout.ContentScale[m
+[32m+[m[32mimport androidx.compose.ui.graphics.Color[m
+ import androidx.compose.ui.semantics.semantics[m
+ import androidx.compose.ui.semantics.stateDescription[m
+[31m-import androidx.compose.ui.text.font.FontWeight[m
+ import androidx.compose.ui.unit.dp[m
+[31m-import io.github.yzard.momento.app.designsystem.MomentoSelectionMark[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoGridGap[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoMediaScrim[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoTileRadius[m
+ import io.github.yzard.momento.core.data.AuthenticatedMediaRepository[m
+ import io.github.yzard.momento.core.model.Media[m
+ import io.github.yzard.momento.core.ui.MomentoAsyncImage[m
+[31m-import java.util.Locale[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.MomentoSelectionMark[m
+ [m
+ @Composable[m
+ fun MediaGrid([m
+[36m@@ -90,8 +80,8 @@[m [minternal fun <GridEntry> LazyMediaGrid([m
+         columns = GridCells.Adaptive(MINIMUM_MEDIA_CELL_SIZE),[m
+         modifier = modifier,[m
+         contentPadding = contentPadding,[m
+[31m-        horizontalArrangement = Arrangement.spacedBy(momentoGridGap),[m
+[31m-        verticalArrangement = Arrangement.spacedBy(momentoGridGap),[m
+[32m+[m[32m        horizontalArrangement = Arrangement.spacedBy(1.dp),[m
+[32m+[m[32m        verticalArrangement = Arrangement.spacedBy(1.dp),[m
+     ) {[m
+         headerContent?.let { header ->[m
+             item([m
+[36m@@ -139,47 +129,20 @@[m [mfun SelectableMediaThumbnail([m
+     selecting: Boolean,[m
+     modifier: Modifier,[m
+ ) {[m
+[31m-    val tileShape = RoundedCornerShape(momentoTileRadius)[m
+     Box([m
+[31m-        modifier[m
+[31m-            .clip(tileShape)[m
+[31m-            .semantics {[m
+[31m-                stateDescription = if (selected) "Selected" else "Not selected"[m
+[31m-            },[m
+[32m+[m[32m        modifier.semantics {[m
+[32m+[m[32m            stateDescription = if (selected) "Selected" else "Not selected"[m
+[32m+[m[32m        },[m
+     ) {[m
+[31m-        val innerModifier = if (selected) {[m
+[31m-            Modifier[m
+[31m-                .fillMaxSize()[m
+[31m-                .graphicsLayer {[m
+[31m-                    scaleX = 0.94f[m
+[31m-                    scaleY = 0.94f[m
+[31m-                }[m
+[31m-                .clip(tileShape)[m
+[31m-                .border(2.dp, MaterialTheme.colorScheme.onBackground, tileShape)[m
+[31m-        } else {[m
+[31m-            Modifier.fillMaxSize()[m
+[31m-        }[m
+[31m-        MediaThumbnail(media, repository, trashed, tiny, innerModifier)[m
+[31m-        if (media.mediaType == "video") {[m
+[31m-            val seconds = (media.durationSeconds ?: 0.0).toLong().coerceAtLeast(0L)[m
+[31m-            val durationLabel = String.format(Locale.ENGLISH, "%d:%02d", seconds / 60L, seconds % 60L)[m
+[31m-            Text([m
+[31m-                text = durationLabel,[m
+[31m-                color = Color.White,[m
+[31m-                style = MaterialTheme.typography.labelMedium,[m
+[31m-                fontWeight = FontWeight.SemiBold,[m
+[31m-                modifier = Modifier[m
+[31m-                    .align(Alignment.BottomEnd)[m
+[31m-                    .padding(6.dp)[m
+[31m-                    .background(momentoMediaScrim, CircleShape)[m
+[31m-                    .padding(horizontal = 7.dp, vertical = 2.dp),[m
+[31m-            )[m
+[32m+[m[32m        MediaThumbnail(media, repository, trashed, tiny, Modifier.fillMaxSize())[m
+[32m+[m[32m        if (selected) {[m
+[32m+[m[32m            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))[m
+         }[m
+         if (selecting) {[m
+             MomentoSelectionMark([m
+                 selected = selected,[m
+                 contentDescription = if (selected) "Selected" else "Not selected",[m
+[31m-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),[m
+[32m+[m[32m                modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp),[m
+             )[m
+         }[m
+     }[m

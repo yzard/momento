@@ -1,0 +1,58 @@
+{
+  "after_web_desktop_viewer_nav_grid_framelog": {
+    "frames": 75,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 0,
+    "previous_src_changes": 0,
+    "mutations": 9
+  },
+  "after_web_desktop_viewer_nav_warm_framelog": {
+    "frames": 75,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 0,
+    "previous_src_changes": 0,
+    "mutations": 9
+  },
+  "after_web_mobile_viewer_nav_grid_framelog": {
+    "frames": 76,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 0,
+    "previous_src_changes": 0,
+    "mutations": 9
+  },
+  "after_web_mobile_viewer_nav_warm_framelog": {
+    "frames": 74,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 0,
+    "previous_src_changes": 0,
+    "mutations": 9
+  },
+  "before_web_desktop_viewer_nav_grid_framelog": {
+    "frames": 70,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 258,
+    "previous_src_changes": 258,
+    "mutations": 527
+  },
+  "before_web_desktop_viewer_nav_warm_framelog": {
+    "frames": 69,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 259,
+    "previous_src_changes": 259,
+    "mutations": 529
+  },
+  "before_web_mobile_viewer_nav_grid_framelog": {
+    "frames": 69,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 105,
+    "previous_src_changes": 105,
+    "mutations": 221
+  },
+  "before_web_mobile_viewer_nav_warm_framelog": {
+    "frames": 68,
+    "previously_ready_unavailable_frames": 0,
+    "src_attribute_removals": 105,
+    "previous_src_changes": 105,
+    "mutations": 221
+  }
+}

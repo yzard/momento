@@ -1,0 +1,19 @@
+[1mdiff --git a/docs/architecture/configuration.md b/docs/architecture/configuration.md[m
+[1mindex 5fe86aa..feb4c90 100644[m
+[1m--- a/docs/architecture/configuration.md[m
+[1m+++ b/docs/architecture/configuration.md[m
+[36m@@ -17,10 +17,10 @@[m [mBoth binaries also support `--init-config`, which writes their source-owned comm[m
+ template and exits. The Docker entrypoints invoke it only when the expected config file is absent:[m
+ `/data/config.toml` for Momento and `/data/config_llm.toml` for llm-service. Each service owns all[m
+ of its fallback and operational-template values in its `config/defaults.rs`; its commented TOML[m
+[31m-source contains named placeholders for shared values. The playground uses the same entrypoints[m
+[31m-to create its local configuration files. Tests use the generated templates with test credentials.[m
+[31m-During normal startup, Momento only replaces its configuration file when it consumes the one-shot[m
+[31m-administrator password reset. It replaces the file atomically.[m
+[32m+[m[32msource contains named placeholders rather than duplicated values. The rendered templates exactly[m
+[32m+[m[32mmatch `playground/config.toml` and `playground/config_llm.toml`, including their environment[m
+[32m+[m[32mplaceholders. Normal startup never generates or replaces a configuration file except when atomically[m
+[32m+[m[32mconsuming the one-shot administrator password-reset request described below.[m
+ [m
+ Momento constructs one `ConfigManager` from the exact CLI config path and the fully validated[m
+ configuration. Runtime code reads immutable snapshots from that manager instead of retaining its[m

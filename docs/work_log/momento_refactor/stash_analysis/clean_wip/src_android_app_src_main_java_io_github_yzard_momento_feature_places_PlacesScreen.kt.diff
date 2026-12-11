@@ -1,0 +1,12 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt
+index 0925604..4fb865e 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt
+@@ -285,6 +285,7 @@ internal fun PlaceDetailScreen(
+         repository = repository,
+         pageState = pageState,
+         selectedMediaIds = emptySet(),
++        selecting = false,
+         reserveBottomControls = false,
+         bottomContent = null,
+         footerContent = if (pagingState.hasMore && pagingState.nextCursor != null) {

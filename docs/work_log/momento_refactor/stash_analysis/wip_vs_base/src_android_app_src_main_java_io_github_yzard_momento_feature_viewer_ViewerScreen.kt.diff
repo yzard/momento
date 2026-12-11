@@ -1,0 +1,211 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt[m
+[1mindex f684d96..0abe853 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt[m
+[36m@@ -47,11 +47,13 @@[m [mimport androidx.compose.foundation.pager.HorizontalPager[m
+ import androidx.compose.foundation.pager.rememberPagerState[m
+ import androidx.compose.foundation.shape.RoundedCornerShape[m
+ import androidx.compose.material.icons.Icons[m
+[32m+[m[32mimport androidx.compose.material.icons.automirrored.filled.ArrowBack[m
+ import androidx.compose.material.icons.automirrored.filled.VolumeOff[m
+ import androidx.compose.material.icons.automirrored.filled.VolumeUp[m
+ import androidx.compose.material.icons.filled.AddPhotoAlternate[m
+ import androidx.compose.material.icons.filled.Close[m
+ import androidx.compose.material.icons.filled.Delete[m
+[32m+[m[32mimport androidx.compose.material.icons.filled.MoreHoriz[m
+ import androidx.compose.material.icons.filled.Info[m
+ import androidx.compose.material.icons.filled.Pause[m
+ import androidx.compose.material.icons.filled.PlayArrow[m
+[36m@@ -63,6 +65,8 @@[m [mimport androidx.compose.material3.CircularProgressIndicator[m
+ import androidx.compose.material3.ExperimentalMaterial3Api[m
+ import androidx.compose.material3.HorizontalDivider[m
+ import androidx.compose.material3.Icon[m
+[32m+[m[32mimport androidx.compose.material3.DropdownMenu[m
+[32m+[m[32mimport androidx.compose.material3.DropdownMenuItem[m
+ import androidx.compose.material3.IconButton[m
+ import androidx.compose.material3.ListItem[m
+ import androidx.compose.material3.MaterialTheme[m
+[36m@@ -101,6 +105,7 @@[m [mimport androidx.compose.ui.platform.LocalView[m
+ import androidx.compose.ui.platform.LocalDensity[m
+ import androidx.compose.ui.input.pointer.PointerEvent[m
+ import androidx.compose.ui.input.pointer.pointerInput[m
+[32m+[m[32mimport androidx.compose.ui.text.style.TextOverflow[m
+ import androidx.compose.ui.unit.dp[m
+ import androidx.compose.ui.unit.Dp[m
+ import androidx.compose.ui.unit.IntSize[m
+[36m@@ -180,6 +185,10 @@[m [mfun viewerTimestamp(media: Media): ViewerTimestamp {[m
+     )[m
+ }[m
+ [m
+[32m+[m[32mfun viewerPlace(media: Media): String? =[m
+[32m+[m[32m    listOfNotNull(media.locationCity, media.locationState, media.locationCountry)[m
+[32m+[m[32m        .firstOrNull { it.isNotBlank() }[m
+[32m+[m
+ fun mediaMetadataRows(media: Media): List<Pair<String, String>> = listOfNotNull([m
+     "Media ID" to media.id.toString(),[m
+     "Filename" to media.originalFilename,[m
+[36m@@ -487,7 +496,18 @@[m [mfun ViewerScreen([m
+                         exit = fadeOut(),[m
+                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),[m
+                     ) {[m
+[31m-                        ViewerTopControls(timestamp = timestamp, close = close, modifier = Modifier.fillMaxWidth())[m
+[32m+[m[32m                        ViewerTopControls([m
+[32m+[m[32m                            timestamp = timestamp,[m
+[32m+[m[32m                            place = viewerPlace(item),[m
+[32m+[m[32m                            close = close,[m
+[32m+[m[32m                            albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },[m
+[32m+[m[32m                            information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },[m
+[32m+[m[32m                            share = { scope.launch { shareCurrent() } },[m
+[32m+[m[32m                            trash = { confirmTrash = true },[m
+[32m+[m[32m                            sharing = sharing,[m
+[32m+[m[32m                            interactionChanged = ::changeChromeInteraction,[m
+[32m+[m[32m                            modifier = Modifier.fillMaxWidth(),[m
+[32m+[m[32m                        )[m
+                     }[m
+                     androidx.compose.animation.AnimatedVisibility([m
+                         visible = chromeState.visible,[m
+[36m@@ -796,29 +816,62 @@[m [mprivate fun VideoViewer([m
+ }[m
+ [m
+ @Composable[m
+[31m-private fun ViewerTopControls(timestamp: ViewerTimestamp, close: () -> Unit, modifier: Modifier) {[m
+[32m+[m[32mprivate fun ViewerTopControls([m
+[32m+[m[32m    timestamp: ViewerTimestamp,[m
+[32m+[m[32m    place: String?,[m
+[32m+[m[32m    close: () -> Unit,[m
+[32m+[m[32m    albums: () -> Unit,[m
+[32m+[m[32m    information: () -> Unit,[m
+[32m+[m[32m    share: () -> Unit,[m
+[32m+[m[32m    trash: () -> Unit,[m
+[32m+[m[32m    sharing: Boolean,[m
+[32m+[m[32m    interactionChanged: (Boolean) -> Unit,[m
+[32m+[m[32m    modifier: Modifier,[m
+[32m+[m[32m) {[m
+     val floatingColors = momentoFloatingControlColors(darkTheme = true)[m
+[31m-    Box(modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {[m
+[31m-        Surface([m
+[31m-            modifier = Modifier.align(Alignment.TopCenter),[m
+[31m-            color = floatingColors.container,[m
+[31m-            contentColor = floatingColors.content,[m
+[31m-            shape = MaterialTheme.shapes.extraLarge,[m
+[31m-        ) {[m
+[31m-            Column([m
+[31m-                horizontalAlignment = Alignment.CenterHorizontally,[m
+[31m-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),[m
+[32m+[m[32m    var menuOpen by remember { mutableStateOf(false) }[m
+[32m+[m[32m    fun dismissMenu() { menuOpen = false; interactionChanged(false) }[m
+[32m+[m[32m    Row([m
+[32m+[m[32m        modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),[m
+[32m+[m[32m        verticalAlignment = Alignment.CenterVertically,[m
+[32m+[m[32m        horizontalArrangement = Arrangement.spacedBy(12.dp),[m
+[32m+[m[32m    ) {[m
+[32m+[m[32m        MomentoFloatingButton(modifier = Modifier, onClick = close) {[m
+[32m+[m[32m            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close media viewer")[m
+[32m+[m[32m        }[m
+[32m+[m[32m        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {[m
+[32m+[m[32m            Surface([m
+[32m+[m[32m                modifier = Modifier.height(56.dp).clickable(onClick = information),[m
+[32m+[m[32m                color = floatingColors.container,[m
+[32m+[m[32m                contentColor = floatingColors.content,[m
+[32m+[m[32m                shape = MaterialTheme.shapes.extraLarge,[m
+             ) {[m
+[31m-                Text(timestamp.date, style = MaterialTheme.typography.titleMedium)[m
+[31m-                if (timestamp.time.isNotEmpty()) {[m
+[31m-                    Text(timestamp.time, style = MaterialTheme.typography.labelSmall)[m
+[32m+[m[32m                Column([m
+[32m+[m[32m                    horizontalAlignment = Alignment.CenterHorizontally,[m
+[32m+[m[32m                    verticalArrangement = Arrangement.Center,[m
+[32m+[m[32m                    modifier = Modifier.padding(horizontal = 18.dp),[m
+[32m+[m[32m                ) {[m
+[32m+[m[32m                    Text(place ?: timestamp.date, style = MaterialTheme.typography.titleMedium,[m
+[32m+[m[32m                        maxLines = 1, overflow = TextOverflow.Ellipsis)[m
+[32m+[m[32m                    val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}"[m
+[32m+[m[32m                    if (subtitle.isNotBlank()) {[m
+[32m+[m[32m                        Text(subtitle, style = MaterialTheme.typography.labelSmall,[m
+[32m+[m[32m                            maxLines = 1, overflow = TextOverflow.Ellipsis)[m
+[32m+[m[32m                    }[m
+                 }[m
+             }[m
+         }[m
+[31m-        MomentoFloatingButton([m
+[31m-            modifier = Modifier.align(Alignment.TopEnd),[m
+[31m-            onClick = close,[m
+[31m-        ) { Icon(Icons.Default.Close, "Close media viewer") }[m
+[32m+[m[32m        Box {[m
+[32m+[m[32m            MomentoFloatingButton(modifier = Modifier, onClick = { menuOpen = true; interactionChanged(true) }) {[m
+[32m+[m[32m                Icon(Icons.Default.MoreHoriz, "More media actions")[m
+[32m+[m[32m            }[m
+[32m+[m[32m            DropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {[m
+[32m+[m[32m                DropdownMenuItem(text = { Text("Information") }, onClick = { dismissMenu(); information() })[m
+[32m+[m[32m                DropdownMenuItem(text = { Text("Add to album") }, onClick = { dismissMenu(); albums() })[m
+[32m+[m[32m                DropdownMenuItem(text = { Text("Share original") }, enabled = !sharing, onClick = { dismissMenu(); share() })[m
+[32m+[m[32m                DropdownMenuItem(text = { Text("Move to Trash") }, onClick = { dismissMenu(); trash() })[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+     }[m
+ }[m
+ [m
+[36m@@ -880,22 +933,12 @@[m [mprivate fun ViewerBottomControls([m
+                 contentColor = floatingColors.content,[m
+                 shape = MaterialTheme.shapes.extraLarge,[m
+             ) {[m
+[31m-                Row {[m
+[31m-                    TextButton([m
+[31m-                        onClick = { userInteracted(); albums() },[m
+[31m-                        colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),[m
+[31m-                    ) {[m
+[31m-                        Icon(Icons.Default.AddPhotoAlternate, null)[m
+[31m-                        Spacer(Modifier.width(6.dp))[m
+[31m-                        Text("Albums")[m
+[32m+[m[32m                Row(modifier = Modifier.height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {[m
+[32m+[m[32m                    IconButton(onClick = { userInteracted(); albums() }) {[m
+[32m+[m[32m                        Icon(Icons.Default.AddPhotoAlternate, "Add to album")[m
+                     }[m
+[31m-                    TextButton([m
+[31m-                        onClick = { userInteracted(); information() },[m
+[31m-                        colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),[m
+[31m-                    ) {[m
+[31m-                        Icon(Icons.Default.Info, null)[m
+[31m-                        Spacer(Modifier.width(6.dp))[m
+[31m-                        Text("Info")[m
+[32m+[m[32m                    IconButton(onClick = { userInteracted(); information() }) {[m
+[32m+[m[32m                        Icon(Icons.Default.Info, "Information")[m
+                     }[m
+                 }[m
+             }[m
+[36m@@ -941,8 +984,8 @@[m [mprivate fun ViewerFilmstrip([m
+             }[m
+     }[m
+ [m
+[31m-    BoxWithConstraints(modifier.height(58.dp)) {[m
+[31m-        val thumbnailSize = 46.dp[m
+[32m+[m[32m    BoxWithConstraints(modifier.height(52.dp)) {[m
+[32m+[m[32m        val thumbnailSize = 32.dp[m
+         val centeredPadding = ((maxWidth - thumbnailSize) / 2).coerceAtLeast(0.dp)[m
+         val edgeVisibility = filmstripEdgeVisibility([m
+             canScrollBackward = listState.canScrollBackward,[m
+[36m@@ -951,7 +994,7 @@[m [mprivate fun ViewerFilmstrip([m
+         LazyRow([m
+             state = listState,[m
+             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = centeredPadding),[m
+[31m-            horizontalArrangement = Arrangement.spacedBy(6.dp),[m
+[32m+[m[32m            horizontalArrangement = Arrangement.spacedBy(4.dp),[m
+             verticalAlignment = Alignment.CenterVertically,[m
+             modifier = Modifier.fillMaxSize(),[m
+         ) {[m
+[36m@@ -962,12 +1005,12 @@[m [mprivate fun ViewerFilmstrip([m
+                     trashed = false,[m
+                     tiny = true,[m
+                     modifier = Modifier[m
+[31m-                        .size(thumbnailSize)[m
+[31m-                        .clip(RoundedCornerShape(10.dp))[m
+[32m+[m[32m                        .width(thumbnailSize).height(44.dp)[m
+[32m+[m[32m                        .clip(RoundedCornerShape(4.dp))[m
+                         .border([m
+                             width = if (index == currentIndex) 2.dp else 0.dp,[m
+                             color = floatingColors.content,[m
+[31m-                            shape = RoundedCornerShape(10.dp),[m
+[32m+[m[32m                            shape = RoundedCornerShape(4.dp),[m
+                         )[m
+                         .clickable { navigate(index) },[m
+                 )[m

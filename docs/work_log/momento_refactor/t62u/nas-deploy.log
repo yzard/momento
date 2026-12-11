@@ -1,0 +1,5 @@
+time="2026-12-03T18:42:20-05:00" level=warning msg="Found orphan containers (xunlei, qbittorrent, unpackerr, radarr, nzbget, mylar, lidarr, prowlarr, sonarr, whisparr, jellyfin, bazarr, profilarr, jellyseerr, longlivehealth, receipts, download_manager, reverse_proxy, finance, syncthing, beszel-agent, beszel, record_server) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container momento-api Recreate 
+ Container momento-api Recreated 
+ Container momento-api Starting 
+ Container momento-api Started 

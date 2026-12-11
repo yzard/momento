@@ -1,0 +1,36 @@
+You will implement the date-header + icon-pinwheel design, verify it, and release it (web + Android 1.0.24 via the API image; iOS source/assets only). Do the work yourself. Do not start a second Codex or any Claude process. Never print signing keys, keystore passwords, registry credentials, or other secrets. Do not edit Caddy. Do not touch /home/zyin/dev/momento-security-ci. Keep git stash@{0} untouched. Do not bump the backend version. Do not use --remove-orphans. Do not run docker system/image prune. Never delete any Docker Hub tag. Do not delete the NAS files /data/docker/data/momento/database.before-faces-20260910.sqlite or database.before-faces-layout-fix-20260910.sqlite. Do not write to the production DB. Do not send the user any download link.
+
+Repo: /home/zyin/dev/momento, branch main, start HEAD 8114e9f4d4c7725bfb7f0bf0df5a3ac4213314a9 (must be HEAD until you commit). Git identity if needed: Zhuo Yin / zhuoyin@gmail.com. Android currently shipping 1.0.23 (versionCode 1000023). Currently deployed API image: zhuoyin/momento:latest = 20261203-8114e9f = 2a0c550140ec (Hub digest sha256:bfbc690401842244d9f7be1324b638fc94bf837212e4149e62fa1126e3acad6f).
+
+User complaint (verbatim): "momento的web版本的这个时间背景太没有apple design的品味了, 改掉它 / 还有就是momento的图标, 中间的风车有些图标小, 有些图标大, 例如android的app图标里的风车就大, 但是web的图标里的风车就小, 应该保持一致的比例, 而且风车应该比较大且突出". Screenshots: /home/zyin/momento_refactor/t58u/web_time_background.png and /home/zyin/momento_refactor/t58u/app_icon.png.
+
+## Design
+Implement /home/zyin/dev/momento/docs/date_header_icon_design.md exactly (it is uncommitted in the working tree; include it in your commit). Do not invent tokens or proportions; where the design leaves a decision, follow its stated default. Implement both parts: (1) web timeline date header Apple Photos–style treatment (and any Android/iOS parity the design puts in scope); (2) one master pinwheel source + generator, and regenerate every icon surface (Android adaptive foreground/background/monochrome + legacy/round mipmaps + play icon, web favicon/svg/png, apple-touch-icon, PWA/maskable manifest icons, iOS AppIcon assets) at the single target proportion. Add the tests the design asks for (header material assertions, icon pinwheel-ratio test across generated assets).
+Must not regress: square mobile tiles (no rounded corners), flush period-selector highlight, mirrored Locate-me, non-flickering viewer filmstrip, the existing gradient frosted-glass title bars and dark semi-transparent floating glass chrome, accessibility, reduced transparency/motion.
+
+## Evidence (you capture)
+mkdir -p /home/zyin/momento_refactor/t58u/after /home/zyin/momento_refactor/t58u/before. Capture before (at 8114e9f, e.g. a dev build/playground or the live site before deploy) and after:
+- Web timeline date header: desktop and mobile widths, light and dark theme (if the app has both), before/after, plus a side-by-side comparison PNG (name it web_header_compare.png).
+- Icons: contact sheet of every icon asset at its real size, before and after, plus a pinwheel-proportion overlay; comparison PNG icons_compare.png. Include an Android launcher rendering (emulator screenshot if feasible, else rendered adaptive icon under circle/squircle masks).
+- Android date header if the design changes it (emulator if feasible).
+Do not block the release if the emulator cannot start; record what you captured.
+
+## Independent verify (sequential; TMPDIR/TEMP/TMP=/home/zyin/dev/momento/build/tmp)
+1. If backend touched: cargo fmt --check, cargo clippy --release --all-targets, cargo test --release --all-targets in src/backend.
+2. src/frontend: pnpm lint, pnpm exec tsc -b --pretty false, pnpm test, pnpm build.
+3. Repo root: ./build_android_client.sh verify (the only Android entrypoint). Fix failures and re-run.
+
+## Release (after verify is green)
+1. If any Android resource/code changed (launcher icons will), bump only src/android/version.txt to 1.0.24. Move the existing 1.0.23 apk/aab from dist/android/ to /home/zyin/momento_refactor/dist-android-1.0.23/ so the build sees exactly one APK.
+2. Commit everything relevant (sources, regenerated assets, generator, tests, design doc, version) with a clear message; git push origin main; record full SHA. Confirm GitHub Actions "Dependency security" is green for the commit (gh run list/view; fix and re-push if it fails).
+3. BEFORE building/loading: tag rollback locally and on NAS: `docker tag zhuoyin/momento:latest zhuoyin/momento:rollback-20261203-8114e9f` and `ssh nas 'docker tag zhuoyin/momento:latest zhuoyin/momento:rollback-20261203-8114e9f'`; confirm both = 2a0c550140ec.
+4. Build API image + signed APK with the API-only wrapper:
+   WRAP=/home/zyin/momento_refactor/build_docker_api_only.sh; sed -e 's|^ROOT_DIR=.*|ROOT_DIR=/home/zyin/dev/momento|' -e 's/^BUILD_LLM=true$/BUILD_LLM=false/' /home/zyin/dev/momento/build_docker.sh > "$WRAP"; chmod +x "$WRAP"
+   TAG=20261203-<shortsha> bash "$WRAP" /home/zyin/signs/momento-client-signing
+   Confirm dist/android has exactly one APK; record ls -l, sha256sum, aapt versionName/versionCode (aapt at /home/zyin/.local/share/receipt-master-android/build-tools/36.0.0/aapt). Expect 1.0.24 / 1000024.
+5. Deploy: `docker save zhuoyin/momento:20261203-<shortsha> zhuoyin/momento:latest | ssh nas docker load`; `ssh nas 'docker compose -f /data/docker/6_photo.yaml up -d --pull never --force-recreate --no-deps momento-api'`. Record deploy time in America/New_York. Wait for "Starting Momento API on 0.0.0.0:8000". Safe inspect formats only.
+6. Health: https://photos.zhuoyin.info/ and /login 200 (Accept text/html); download /momento-android.apk and confirm sha256 + aapt 1.0.24 match the local signed APK; the web favicon/manifest/apple-touch icon URLs served match the new assets; unauthenticated API POSTs return 401 JSON; logs: no ERROR, no DatabaseTimeout. Confirm the in-app update check sees 1.0.24 if there is a version endpoint (check without credentials if possible). Then sample the momento-sqlite-writer thread (find the momento-api host pid and the first momento-sqlite- thread, /proc/<pid>/task/<tid>/stat every 2s for 3 minutes) and docker stats: it must be idle (no CPU regression). If unhealthy, roll back to rollback-20261203-8114e9f and report.
+7. Image policy: push zhuoyin/momento:20261203-<shortsha> and :latest to Docker Hub; verify with docker buildx imagetools inspect (same digest) and that 20261203-8114e9f, 20261201-adef50c, 1.0.0 remain. After healthy verify + push: NAS keeps ONLY zhuoyin/momento:latest (remove rollback tag, dated tag, and old image 2a0c550140ec via specific rmi only); Arch keeps only latest + the new dated tag (remove 20261203-8114e9f and rollback tags after Hub has them). Leave momento-llm-service and other images alone. Report final docker images on both hosts.
+
+## Report
+Write /home/zyin/momento_refactor/IMPLEMENTATION_T58U.md: design summary as implemented (header tokens, target pinwheel proportion per surface), files changed, tests and results, screenshot/contact-sheet paths, commit SHA+message, CI run, image tag/ID/Hub digest, APK path/bytes/sha256/versionName/versionCode, deploy time ET, health, writer CPU samples, final image lists, anything not done. Leave no background processes (local or NAS). Then stop.

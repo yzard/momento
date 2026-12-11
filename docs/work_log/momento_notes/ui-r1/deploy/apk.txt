@@ -1,0 +1,4 @@
+/home/zyin/dev/momento/dist/android/momento-client-android-1.0.27.apk
+16923280 bytes
+sha256 cf14a3c4e86030ea7745db54994a978f8f556767bed99d607e32aed820257ae2
+package: name='io.github.yzard.momento' versionCode='1000027' versionName='1.0.27'

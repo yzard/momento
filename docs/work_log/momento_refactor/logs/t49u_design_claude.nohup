@@ -1,0 +1,64 @@
+bash: cannot set terminal process group (3124777): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 9 days, 10 hours, 32 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.41 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.94 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I've updated `docs/viewer_chrome_design.md` in place with t49u and t50u sections; it's now 1027 lines. Nothing else changed: HEAD is still `270275f`, stash@{0} is untouched, I didn't touch momento-security-ci, and no code was written.
+
+**Where t48u changed.** The t48u values all stay. Four t48u decisions only made sense for the viewer, so I changed them and listed each in a table at the top of the doc:
+- **Token names:** `viewer-glass-*` becomes `floating-glass-*`, with the same values.
+- **Web:** one shared component, `components/ui/FloatingGlass.tsx`, plus a `.floating-glass` CSS class. This replaces the planned `viewer` Button variant and `icon-lg` size.
+- **Android:** colors split into a fixed `momentoFloatingGlassColors` for floating controls and a themed `momentoGlassPanelColors(darkTheme)` for the drawer, dialogs and headers. Shared composables go in a new `MomentoFloatingGlass.kt`. The planned viewer-only color switch is dropped.
+- **iOS:** `FloatingGlassButtonStyle(size:)` takes a named size instead of a raw height.
+
+The focus ring also gets a dark offset so it stays visible on light pages.
+
+**t49u: one floating style everywhere**
+- **Light mode:** every floating control uses the same dark glass and white content in both themes, over media, the light timeline and maps. White text over a pure white backdrop still has about 7.6:1 contrast. Adaptive light glass was rejected because it gives two styles, which is what you asked to remove. Page chrome stays themed.
+- **Sizes:** three named sizes. `regular` (44, Android 48) is for top-edge controls, `large` (48, Android 52) for bottom-edge controls, and `compact` (36 visible with a 44 tap area; Android 40/48) for buttons on cards.
+- **Delete buttons are white**, like the trash button in your screenshot. Red text on the glass fails contrast over light backgrounds, so red stays in dialogs and menus.
+- **What migrates:** I searched each client and listed every usage by file and identifier. It covers the hamburger, search, period selector, selection bars, Empty Trash, album bars and the album-card delete on all clients where they exist. On web it also includes the map Locate me button, the desktop map zoom control and the "Updating"/"Loading map" status pills. Two notes:
+  - **Locate me** is currently a plain text button on all three clients. It becomes an icon button.
+  - **iOS** has two locate buttons today (the system one and ours). The design removes the system one.
+- **Not changed:** page headers and their buttons, the drawer and sidebar, dialogs, sheets, menus, in-page buttons, selection checkmarks, tile badges, the face-rejection panels and system map controls. The doc lists each with its reason. It also covers safe areas, no shadows on any floating control, removing the Android bottom scrim, and keeping the current stacking order.
+
+**t50u: square tiles**
+- **Cause:** commit `5ad39f5` (2026-11-30) added `momentoTileRadius = 6.dp` and clipped `SelectableMediaThumbnail` to it. A test, `MomentoThemeTest.kt:129`, asserts the 6 dp value.
+- **Android:** that one shared component draws the timeline, album, place, face-detail and Trash grids, so one change fixes all of them. Selected tiles get a square border too, and the 6 dp token is deleted.
+- **iOS:** grids were already square, except the Trash tiles, which use the rounded collection card. Those become square.
+- **Unchanged:** the Android map has no media grid, and duplicate comparison cards stay rounded because they are cards with file details.
+- **Web** tiles have always been rounded (6 px now, rounded before the restyle too), so it wasn't a regression and I kept it.
+
+**Screenshots and tests.** The screenshot plan covers the viewer, the floating controls in light and dark on web mobile, web desktop and the Android emulator, and square-tile shots. `/workspace` doesn't exist on this host, so the plan says to record that and save to `/home/zyin/momento_refactor/viewer_chrome/`. The test plan includes pixel checks on Android for theme invariance, no outline and no shadow, plus a tile-corner pixel test.
+
+**Two questions for you:**
+1. The same commit also widened the grid gap from 1 to 2 dp. Should the gap go back to 1 too? The design only fixes the corners.
+2. Should web tiles also be square to match mobile? The design keeps the 6 px corners.
+CLAUDE_EXIT=0

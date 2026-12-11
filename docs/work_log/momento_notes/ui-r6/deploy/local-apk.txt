@@ -1,0 +1,4 @@
+/home/zyin/dev/momento/dist/android/momento-client-android-1.0.31.apk
+size=16923276
+sha256=e4313a5ce5c5afb8d4f28af5caf6fb3025d53e156dd03f38515436617e5f5679
+aapt package=io.github.yzard.momento versionCode=1000031 versionName=1.0.31; apksigner verify passed

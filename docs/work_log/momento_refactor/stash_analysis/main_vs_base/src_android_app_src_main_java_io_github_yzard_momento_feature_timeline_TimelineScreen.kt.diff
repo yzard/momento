@@ -1,0 +1,214 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[1mindex 3317344..3639a0d 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[36m@@ -3,6 +3,7 @@[m [mpackage io.github.yzard.momento.feature.timeline[m
+ import androidx.compose.foundation.ExperimentalFoundationApi[m
+ import androidx.compose.foundation.background[m
+ import androidx.compose.foundation.clickable[m
+[32m+[m[32mimport androidx.compose.foundation.layout.Arrangement[m
+ import androidx.compose.foundation.layout.Box[m
+ import androidx.compose.foundation.layout.BoxWithConstraints[m
+ import androidx.compose.foundation.layout.PaddingValues[m
+[36m@@ -35,11 +36,11 @@[m [mimport androidx.compose.material3.Icon[m
+ import androidx.compose.material3.IconButton[m
+ import androidx.compose.material3.MaterialTheme[m
+ import androidx.compose.material3.ModalBottomSheet[m
+[31m-import androidx.compose.material3.Surface[m
+ import androidx.compose.material3.Text[m
+ import androidx.compose.material3.TextButton[m
+ import androidx.compose.material3.pulltorefresh.PullToRefreshBox[m
+ import androidx.compose.runtime.Composable[m
+[32m+[m[32mimport androidx.compose.runtime.CompositionLocalProvider[m
+ import androidx.compose.runtime.DisposableEffect[m
+ import androidx.compose.runtime.LaunchedEffect[m
+ import androidx.compose.runtime.derivedStateOf[m
+[36m@@ -51,12 +52,20 @@[m [mimport androidx.compose.runtime.rememberCoroutineScope[m
+ import androidx.compose.runtime.setValue[m
+ import androidx.compose.ui.Alignment[m
+ import androidx.compose.ui.Modifier[m
+[32m+[m[32mimport androidx.compose.ui.platform.testTag[m
+[32m+[m[32mimport androidx.compose.ui.semantics.contentDescription[m
+[32m+[m[32mimport androidx.compose.ui.semantics.semantics[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.MomentoActionChip[m
+ import androidx.compose.ui.unit.dp[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingDock[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionAction[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionDock[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoBackdropSource[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoDialogContainerColor[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoGridGap[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop[m
+ import io.github.yzard.momento.app.navigation.LibraryChange[m
+ import io.github.yzard.momento.core.data.MomentoRepository[m
+ import io.github.yzard.momento.core.data.RequestResult[m
+[36m@@ -327,6 +336,7 @@[m [mprivate fun TimelinePageContent([m
+     if (confirmTrash) {[m
+         AlertDialog([m
+             onDismissRequest = { confirmTrash = false },[m
+[32m+[m[32m            containerColor = momentoDialogContainerColor(),[m
+             title = { Text("Move to Trash?") },[m
+             text = { Text("Move ${selectedIds.size} selected item${if (selectedIds.size == 1) "" else "s"} to Trash?") },[m
+             confirmButton = { TextButton(onClick = { scope.launch { moveSelectedToTrash() } }) { Text("Move") } },[m
+[36m@@ -334,7 +344,10 @@[m [mprivate fun TimelinePageContent([m
+         )[m
+     }[m
+     if (addingToAlbum) {[m
+[31m-        ModalBottomSheet(onDismissRequest = { addingToAlbum = false }) {[m
+[32m+[m[32m        ModalBottomSheet([m
+[32m+[m[32m            onDismissRequest = { addingToAlbum = false },[m
+[32m+[m[32m            containerColor = momentoDialogContainerColor(),[m
+[32m+[m[32m        ) {[m
+             AlbumAddMediaSheet([m
+                 repository = repository,[m
+                 mediaIds = selectedIds.toList(),[m
+[36m@@ -349,6 +362,7 @@[m [mprivate fun TimelinePageContent([m
+     selectionError?.let { message ->[m
+         AlertDialog([m
+             onDismissRequest = { selectionError = null },[m
+[32m+[m[32m            containerColor = momentoDialogContainerColor(),[m
+             title = { Text("Trash unavailable") },[m
+             text = { Text(message) },[m
+             confirmButton = { TextButton(onClick = { selectionError = null }) { Text("OK") } },[m
+[36m@@ -407,12 +421,16 @@[m [mprivate fun ContinuousTimelineGrid([m
+         }[m
+     }[m
+ [m
+[32m+[m[32m    val gridBackdrop = rememberMomentoBackdrop()[m
+     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {[m
+         val columns = adaptiveGridColumns(maxWidth.value.toInt())[m
+         LazyVerticalGrid([m
+             columns = GridCells.Fixed(columns),[m
+             state = gridState,[m
+             contentPadding = contentPadding,[m
+[32m+[m[32m            horizontalArrangement = Arrangement.spacedBy(momentoGridGap),[m
+[32m+[m[32m            verticalArrangement = Arrangement.spacedBy(momentoGridGap),[m
+[32m+[m[32m            modifier = Modifier.fillMaxSize().momentoBackdropSource(gridBackdrop),[m
+         ) {[m
+             if (failedDirection == "newer") {[m
+                 item(key = "newer", span = { GridItemSpan(maxLineSpan) }) {[m
+[36m@@ -433,10 +451,10 @@[m [mprivate fun ContinuousTimelineGrid([m
+                     trashed = false,[m
+                     tiny = false,[m
+                     selected = timelineItem.media.id in selectedIds,[m
+[32m+[m[32m                    selecting = selecting,[m
+                     modifier = Modifier[m
+                         .fillMaxWidth()[m
+                         .aspectRatio(1f)[m
+[31m-                        .padding(0.5.dp)[m
+                         .background(MaterialTheme.colorScheme.surfaceVariant)[m
+                         .clickable {[m
+                             if (selecting) {[m
+[36m@@ -461,77 +479,72 @@[m [mprivate fun ContinuousTimelineGrid([m
+                 }[m
+             }[m
+         }[m
+[31m-        FloatingTimelineHeader([m
+[31m-            label = visiblePeriod,[m
+[31m-            choosePeriod = { choosePeriod(visiblePeriod) },[m
+[31m-            modifier = Modifier.align(Alignment.TopCenter),[m
+[31m-        )[m
+[31m-        TimelineSelectionControl([m
+[31m-            selecting = selecting,[m
+[31m-            startSelecting = startSelecting,[m
+[31m-            cancelSelecting = cancelSelecting,[m
+[31m-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),[m
+[31m-        )[m
+[31m-        if (selectedIds.isNotEmpty()) {[m
+[31m-            MomentoSelectionDock([m
+[32m+[m[32m        CompositionLocalProvider(LocalMomentoBackdrop provides gridBackdrop) {[m
+[32m+[m[32m            FloatingTimelineHeader([m
+[32m+[m[32m                label = visiblePeriod,[m
+[32m+[m[32m                choosePeriod = { choosePeriod(visiblePeriod) },[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.TopCenter),[m
+[32m+[m[32m            )[m
+[32m+[m[32m            TimelineSelectionControl([m
+[32m+[m[32m                selecting = selecting,[m
+[32m+[m[32m                startSelecting = startSelecting,[m
+[32m+[m[32m                cancelSelecting = cancelSelecting,[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),[m
+[32m+[m[32m            )[m
+[32m+[m[32m        }[m
+[32m+[m[32m        if (selecting) {[m
+[32m+[m[32m            io.github.yzard.momento.app.designsystem.PublishSelectionDock {[m
+[32m+[m[32mMomentoSelectionDock([m
+                 selectedCount = selectedIds.size,[m
+                 actions = listOf([m
+                     MomentoSelectionAction([m
+                         label = "Add to album",[m
+                         icon = Icons.Default.AddPhotoAlternate,[m
+[31m-                        enabled = true,[m
+[32m+[m[32m                        enabled = selectedIds.isNotEmpty(),[m
+                         destructive = false,[m
+                         perform = requestAddToAlbum,[m
+                     ),[m
+                     MomentoSelectionAction([m
+                         label = "Move to Trash",[m
+                         icon = Icons.Default.Delete,[m
+[31m-                        enabled = true,[m
+[32m+[m[32m                        enabled = selectedIds.isNotEmpty(),[m
+                         destructive = true,[m
+                         perform = requestTrash,[m
+                     ),[m
+                 ),[m
+                 clearSelection = cancelSelecting,[m
+[31m-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),[m
+[32m+[m[32m                clearEnabled = true,[m
+[32m+[m[32m                modifier = Modifier,[m
+             )[m
+[32m+[m[32m            }[m
+         }[m
+     }[m
+ }[m
+ [m
+ @Composable[m
+[31m-private fun FloatingTimelineHeader([m
+[32m+[m[32minternal fun FloatingTimelineHeader([m
+     label: String,[m
+     choosePeriod: () -> Unit,[m
+     modifier: Modifier,[m
+ ) {[m
+[31m-    val floatingColors = momentoFloatingControlColors()[m
+[31m-    Surface([m
+[31m-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp),[m
+[31m-        color = floatingColors.container,[m
+[31m-        contentColor = floatingColors.content,[m
+[31m-        shape = MaterialTheme.shapes.extraLarge,[m
+[31m-        shadowElevation = 3.dp,[m
+[31m-        tonalElevation = 1.dp,[m
+[31m-    ) {[m
+[31m-        Row([m
+[31m-            verticalAlignment = Alignment.CenterVertically,[m
+[31m-            modifier = Modifier.clickable(onClick = choosePeriod).padding(horizontal = 14.dp, vertical = 10.dp),[m
+[31m-        ) {[m
+[31m-            Icon(Icons.Default.CalendarMonth, "Choose period", Modifier.size(18.dp))[m
+[31m-            Spacer(Modifier.size(8.dp))[m
+[31m-            Text(text = label, style = MaterialTheme.typography.labelLarge)[m
+[31m-        }[m
+[31m-    }[m
+[32m+[m[32m    MomentoActionChip([m
+[32m+[m[32m        label = label,[m
+[32m+[m[32m        icon = Icons.Default.CalendarMonth,[m
+[32m+[m[32m        enabled = true,[m
+[32m+[m[32m        onClick = choosePeriod,[m
+[32m+[m[32m        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)[m
+[32m+[m[32m            .testTag("timeline-date-control").semantics { contentDescription = "Choose period" },[m
+[32m+[m[32m    )[m
+ }[m
+ [m
+ @Composable[m
+[31m-private fun TimelineSelectionControl([m
+[32m+[m[32minternal fun TimelineSelectionControl([m
+     selecting: Boolean,[m
+     startSelecting: () -> Unit,[m
+     cancelSelecting: () -> Unit,[m
+     modifier: Modifier,[m
+ ) {[m
+[31m-    MomentoFloatingDock(modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)) {[m
+[32m+[m[32m    MomentoFloatingDock(modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp).testTag("timeline-selection-control")) {[m
+         TextButton(onClick = if (selecting) cancelSelecting else startSelecting) {[m
+             Text(if (selecting) "Done" else "Select")[m
+         }[m

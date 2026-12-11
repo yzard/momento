@@ -1,0 +1,1 @@
+b992811407a2daed80eae2a87665af58fe667dae598e68f9e422b1c9fe4ecadc  dist/android/momento-client-android-1.0.25.apk

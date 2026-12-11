@@ -1,0 +1,1 @@
+OK: root causes found for all 3 bugs (Android M3 DatePicker transparent container; Android/iOS drawer insets+rounded shape; no adaptive nav on Android/iOS) — see investigation.md.

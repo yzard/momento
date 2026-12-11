@@ -1,0 +1,7 @@
+/ 200 text/html
+/login 200 text/html
+POST timeline/list 401 application/json with detail
+POST media/get-batch 401 application/json with detail
+Public APK 16923276 b992811407a2daed80eae2a87665af58fe667dae598e68f9e422b1c9fe4ecadc package: name='io.github.yzard.momento' versionCode='1000025' versionName='1.0.25' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+Startup and health error matches: 0
+Post-sampling error matches: 0

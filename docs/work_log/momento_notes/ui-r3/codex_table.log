@@ -1,0 +1,3458 @@
+bash: cannot set terminal process group (301772): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 8 hours, 31 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.61 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 752.22 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /home/zyin/dev/momento
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a24a01-61b0-72f3-bc27-21e0e810fce6
+--------
+user
+Read ~/momento_notes/ui-r3/brief_table.md and implement exactly. Load add-modify-codebase, project-structure, general-coding, code-formatting from ~/.codex/skills. One new local commit for the table fix only. Do NOT push or deploy. Write table_report.md and table_status.txt under ~/momento_notes/ui-r3/.
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll read the brief and the four requested skills, then check the current worktree so the commit contains only the table fix.
+exec
+/usr/bin/bash -lc 'cat ~/momento_notes/ui-r3/brief_table.md' in /home/zyin/dev/momento
+ succeeded in 0ms:
+# Momento Admin User Management table layout — implement (Codex astra, gpt-6.2-astra)
+
+Repo: ~/dev/momento. Local main is already TWO commits ahead of origin/main:
+- f8640fd Add a confirmed Sign out action to web Settings
+- b410b8d Remove Sign out from the web sidebar footer
+Working tree should be clean. Do NOT amend those commits. Add ONE new commit for this table fix, then stop (no push/deploy in this job — a follow-up deploy brief will cover both Sign out and this table together).
+
+User (verbatim): 「但是我没看到这个用户名，把这个表的格式规整好」
+Context: Admin → User Management, especially with the sidebar collapsed. The reserved admin row looks broken: “Generation concurrency” wraps under the username so “admin” is hard or impossible to see, and the Reserved badge sits under that button text. The user thought it was another account. Actions (Deactivate) are also clipped.
+
+## Installed skills — USE THESE
+~/.codex/skills (canonical ~/dev/skills/<name>/SKILL.md; AGENTS.md wins). Load:
+- add-modify-codebase
+- project-structure
+- general-coding
+- code-formatting
+Do not invent skills. List exact skill files opened in the report.
+
+## Rules
+- Web-only. Do NOT touch Android/iOS, version.txt, backend. Do NOT push or deploy. Do NOT bump Android version.
+- Set TMPDIR/TEMP/TMP to absolute build/tmp.
+- Keep a way to sign out (already on Settings). Do not reintroduce sidebar Sign out.
+
+## Fix (src/frontend/components/admin/UserManagement.tsx UsersTable)
+Current table: hairline overflow-x-auto, table w-full min-w-[780px], Actions is a flex row of three buttons including the long label "Generation concurrency". That label spills / wraps so the reserved admin username is hard to see.
+
+Requirements:
+1. Columns stay in place: Username (with Reserved badge), Email, Role, Status, Actions. Username must stay visible.
+2. "Generation concurrency" must read as an action in the Actions column, not as a second name under Username.
+3. Action labels must not wrap into other columns when the rail is collapsed or the window is narrow.
+4. Acceptable tactics (pick what keeps the row regular): wrap INSIDE the Actions cell only; shorten the label (e.g. "Concurrency" with title/aria-label still "Generation concurrency for {username}"); horizontal scroll (already have overflow-x-auto — keep/strengthen it); column min-widths / whitespace-nowrap on Username/Email/Role/Status; Actions column with a min-width and flex-wrap or stacked buttons.
+5. Reserved badge stays next to the username (same cell), readable, not under action text.
+6. Check both expanded and collapsed sidebar and a reasonably narrow desktop width (~1024 or less content area).
+
+Update tests/frontend/components/admin/UserManagement.test.tsx:
+- Assert the reserved admin username text is visible / present in the Username column area.
+- Assert "Generation concurrency" (or the shortened accessible name) is a button whose accessible name still conveys generation concurrency, and that Deactivate for the reserved row is disabled as today.
+- Add a layout-oriented assertion if practical (e.g. username text content in the first cell of the reserved row; action buttons are inside the last cell). Prefer role/name queries over brittle CSS.
+
+## Verify
+pnpm --filter @momento/web lint; test; format:check; exec tsc -b; build. All must pass (including the existing Sign out tests).
+
+## Screenshots into ~/momento_notes/ui-r3/shots/
+- users-table-rail-collapsed.png (Admin User Management with sidebar collapsed; reserved admin row clear)
+- users-table-sidebar-expanded.png (same with expanded sidebar)
+- users-table-narrow.png if practical (narrow desktop / forced narrow content)
+Use Playwright + local fixture as before.
+
+## Commit
+One clear commit on local main, e.g. `Keep Admin user-management columns aligned`.
+Do not include Sign out files unless a tiny test fix is required (should not be).
+
+## Report
+~/momento_notes/ui-r3/table_report.md and ~/momento_notes/ui-r3/table_status.txt (OK/FAIL + sentence): starting SHA (should be b410b8d), new commit hash, files changed, what layout tactic you used (short label? wrap in Actions? min-widths?), test results, screenshot paths, skills opened, confirmation Android/iOS/version untouched and nothing pushed. Also confirm git log shows the two Sign out commits still present before this new one.
+
+exec
+/usr/bin/bash -lc 'for skill in add-modify-codebase project-structure general-coding code-formatting; do cat ~/.codex/skills/"$skill"/SKILL.md; done' in /home/zyin/dev/momento
+ succeeded in 0ms:
+---
+name: add-modify-codebase
+description: Change existing behavior, signatures, or shared implementations with explicit caller updates and regression coverage.
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+---
+
+# Changing an existing codebase
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Use the repository's contracts and the user's requested outcome. This skill governs behavior
+and contract changes; it does not require a full workflow for documentation or formatting edits.
+
+## Contract changes
+
+New arguments have no implicit defaults merely to preserve callers. Change the signature and
+update every affected producer, consumer, fixture, generated type, and test explicitly. Remove
+superseded internal paths instead of keeping aliases or deprecated wrappers. Compatibility
+requires a concrete shipped external or persisted-data contract, or an explicit user request.
+
+## Shared implementations
+
+Before adding a variant of existing behavior, extract its shared implementation and make both
+callers use it. Keep real differences in explicit parameters or composed collaborators. Avoid
+abstractions based only on incidental similarity; preserve distinct domain responsibilities.
+
+## Layout and scope
+
+Use the repository's layout rules for the affected tree and mirrored tests. If those rules
+require migrating a nonconforming directory even for a small edit, complete that migration
+with its imports, callers, build/CI references, and tests in the same change. Do not leave
+parallel old/new layouts or compatibility re-exports. A small diff is not a reason to skip
+a required migration. Otherwise keep structural changes within the requested feature.
+
+## Completion
+
+Cover changed behavior and meaningful failure paths with regression tests. Existing tests can
+supply coverage; do not add one test per line or tests that merely repeat the implementation.
+Use the repository's actual test runner and layout, not paths from a generic example.
+
+Run affected tests and relevant type/build/lint checks. Broaden validation when contract or
+layout changes affect multiple components. Once checks pass, repeat them only for subsequent
+changes, failures, or a specific unresolved risk. Finish the authorized implementation and
+verification; report remaining blockers without claiming unrun checks passed.
+
+For error/configuration conventions consult `general-coding` when needed; file-placement
+questions belong to repository guidance and `project-structure`. Load stack-specific skills
+only for the mechanisms being changed, not as a mandatory chain.
+---
+name: project-structure
+description: Place or move source, tests, documentation, and build outputs using the repository layout and migration rules.
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+---
+
+# Project structure
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](../add-modify-codebase/references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Repository-specific layouts and explicit user choices override these shared defaults. Apply
+this skill to file placement and directory migrations, not to every edit inside an existing file.
+
+| Content | Default location |
+|---------|------------------|
+| Backend / frontend source | `src/backend/`, `src/frontend/` |
+| Android / iOS platform source | `src/android/`, `src/ios/` |
+| API backend / OCR backend, when implemented | `src/backend_api/`, `src/backend_ocr/` |
+| Shared contracts or code | `src/shared/`, or the repository's named shared component |
+| Tests | `tests/`, mirroring the source path and language's test filename convention |
+| Architecture, guides, design notes | `docs/` |
+| E2E configuration and runtime data | `playground/` |
+| Intermediate artifacts / final products | Root `build/<component>/`, `dist/<component>/` |
+| Dockerfiles, entrypoints, Compose | `docker/`, with documented repository exceptions |
+| Build/run entrypoints | Root `build_docker.sh`, `run_playground.sh`, and applicable `build_android.sh` / `build_ios.sh` |
+
+README, agent instructions, and genuinely project-wide manifests and lockfiles are normal
+root exceptions. Component-owned manifests, lockfiles, and tool configuration belong with
+their component, not at the repository root merely because the tool supports it. Skills and
+other tool-native packages retain their required layouts (`SKILL.md`, `references/`,
+`scripts/`, etc.); do not force them into application `src/` or `docs/` trees.
+
+## Manifest and lockfile ownership
+
+Place a Rust backend's `Cargo.toml`, `Cargo.lock`, and component-specific `.cargo/` in
+`src/backend/` (or its actual named component directory). An independently managed shared
+Rust library belongs in `src/shared/` with its own Cargo files. Do not create an empty shared
+component or a root Cargo workspace just to retain root manifests. Root `Cargo.*` files are
+appropriate only when they actually manage the whole project's Rust workspace, as explicitly
+chosen by the user or established by a repository-wide contract.
+
+On migration, update lib/bin/test paths, build working directories, Docker COPY/context
+rules, documentation and callers together. Keep mirrored tests in `tests/` and outputs in
+root `build/<component>/` and `dist/<component>/`. Cargo discovers `.cargo/config.toml`
+from the invocation directory and its ancestors, not from `--manifest-path` alone; validate
+the documented invocation's resolved package, workspace and target directories. Preserve
+the lockfile's dependency resolution unless a dependency change is part of the task.
+
+## Mobile applications
+
+Keep Android and iOS platform projects in `src/android/` and `src/ios/` and reusable
+application code in `src/shared/`. An implemented OCR backend belongs in
+`src/backend_ocr/`, with the separate API backend in `src/backend_api/`; do not create an empty backend or introduce a server just to fill the
+layout. Preserve other real platform components in their own source directories.
+
+If a cross-platform tool requires platforms nested under a common application root,
+assemble that tool-specific structure under root `build/` through repository-owned
+scripts. Keep a single canonical source tree; do not retain `src/mobile/` as a duplicate
+or compatibility directory. Update developer commands, dependency paths, mirrored tests,
+Docker context/COPY rules, CI and docs, then validate the assembled build. Android APK
+compilation remains inside Docker; iOS validation requires macOS/Xcode. Mobile workspace
+preparation belongs in `build_android.sh` (with a preparation-only mode for iOS), and
+checks belong in the relevant build workflow, not separate `prepare_mobile.sh` or
+`run_*checks.sh` entrypoints. For combined Android/backend builds, `build_docker.sh`
+calls `build_android.sh` and stages its APK for backend download; `build_ios.sh` remains
+independent. See `docker-build` for the build and APK delivery contracts.
+
+## Tests and moves
+
+Map `src/backend/routes/media.rs` to `tests/backend/routes/media.rs`; keep intermediate
+resource directories intact. Move/rename relevant tests with source and update test registration.
+Use the repository's test harness; do not expose private APIs solely to satisfy file layout.
+Coverage concerns executable behavior, not placeholder tests for types, exports, or documentation.
+
+When the affected directory violates the required layout, migrate that affected tree even if
+the requested edit is small. Update imports, callers, tests, fixtures, manifests, build/CI
+references, and documentation together; remove the obsolete layout. Do not add the feature
+in the wrong location or leave two parallel structures. Follow repository-specific migration
+boundaries; do not sweep unrelated directories into the change.
+
+## Conditional details
+
+When changing playground/build/Docker paths, read [build and runtime paths](references/build-paths.md).
+For image contents and entrypoint behavior use `docker-build` if relevant. Ordinary source or
+documentation placement does not require reading those workflows.
+---
+name: general-coding
+description: Apply explicit-input and error-handling conventions when implementing or refactoring code.
+allowed-tools: Read, Edit, Write, Glob, Grep
+---
+
+# General coding
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](../add-modify-codebase/references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Repository contracts and explicit user choices override shared preferences. Apply conventions
+to the affected implementation and callers, including any repository-required layout migration.
+
+- Use early returns for validation, authorization, and failure paths unless nesting is clearer.
+- Catch specific errors where recovery or translation is possible. A top-level service/task
+  boundary may catch broadly to record failure; preserve cancellation and cleanup. Never
+  return fake success or silently substitute defaults after a failure.
+- Keep error ownership clear: retain useful context, log once at the responsible boundary,
+  and keep secrets out of logs and public errors.
+- Function arguments have no defaults unless requested or required by a framework/language
+  contract. New arguments require explicit decisions at every caller.
+- Replace obsolete internal APIs completely. Compatibility requires a concrete external or
+  persisted-data constraint or explicit user requirement.
+- Extract shared behavior before adding a near-duplicate; use explicit parameters or
+  composition for real differences. Update affected callers to one coherent implementation.
+- Parse CLI/config at the application boundary and pass typed configuration explicitly.
+  Use flags for a small new executable or a config file for structured settings; preserve the
+  project's chosen format for tools; background services use `config.toml`. Do not create a second configuration path.
+- Do not add environment reads inside business code. Container entrypoints may translate
+  noncredential environment inputs; background-service credentials come only from TOML.
+
+## Background service credentials
+
+For every background service, including API and OCR services, store all configured API keys,
+tokens, signing secrets and passwords as embedded values in that service's `config.toml`.
+Do not use separate secret/key/password files, `*_file` credential settings, Docker secrets,
+or environment/CLI credential overrides as a second source. Load and validate the TOML at
+the service boundary and pass typed settings explicitly. Preserve the repository's data-root
+and startup CLI conventions. Templates contain empty placeholders, never real credentials;
+secret-bearing operator TOMLs are owner-readable only and excluded from Git, image build
+contexts, client payloads, logs and ordinary business-data exports.
+
+When converting an existing credential-file setup, preserve key values and operator settings,
+validate the complete replacement, persist it atomically, and remove project-owned obsolete
+files only after the TOMLs are durable. Stop affected services before replacing live
+configuration/layout. User-account password hashes and issued-session records remain business
+data in their established stores; build/signing artifacts and platform-managed certificates
+are outside this background-service configuration rule.
+
+Contract-change and regression workflow is in `add-modify-codebase`; placement is in repository
+instructions and `project-structure`. Consult them when those decisions arise, not on every edit.
+---
+name: code-formatting
+description: Format Python code using isort and black. Use when the user asks to format code, fix imports, run formatters, or clean up Python files after making changes.
+allowed-tools: Bash(isort:*), Bash(black:*), Read, Glob
+---
+
+# Code Formatting
+
+## What This Skill Does
+
+Formats Python code using:
+- **isort**: Organizes imports into 3 sections (stdlib, third-party, local)
+- **black**: Formats code with consistent style
+
+## Before Formatting
+
+1. Check for existing config in `pyproject.toml`, `setup.cfg`, or `.isort.cfg`
+2. Format targets are `src/` and `tests/` — the layout owned by the `project-structure` skill
+
+```bash
+# Confirm the layout before formatting
+ls -d src tests
+```
+
+If a repo predates that layout, detect its directories instead:
+
+```bash
+find . -name "__init__.py" -maxdepth 2
+```
+
+## Default Configuration
+
+| Tool   | Setting                          | Value |
+|--------|----------------------------------|-------|
+| black  | Line length                      | 120   |
+| black  | Skip string normalization        | Yes   |
+| black  | Skip magic trailing comma (`-C`) | Yes   |
+| isort  | Default profile                  | Yes   |
+
+## Commands
+
+### Format entire project
+
+```bash
+# Sort imports first
+isort src tests
+
+# Then format with black
+black -C --line-length 120 --skip-string-normalization src tests
+```
+
+### Format a single file
+
+```bash
+isort path/to/file.py
+black -C --line-length 120 --skip-string-normalization path/to/file.py
+```
+
+### Check without modifying
+
+```bash
+isort --check-only --diff <package>
+black --check --diff <package>
+```
+
+## When to Run
+
+**ALWAYS run formatting after:**
+- Writing new Python code
+- Modifying existing Python files
+- Adding new imports
+- Refactoring code
+
+## Import Organization Rules
+
+Imports must be organized into 3 sections separated by blank lines:
+
+1. **Python standard library** (built-in modules)
+2. **Third-party packages** (installed via pip)
+3. **Local project imports** (from the current project)
+
+Example:
+```python
+# Section 1: Standard library
+import hashlib
+import logging
+from datetime import datetime
+from typing import List, Optional
+
+# Section 2: Third-party
+import httpx
+from fastapi import FastAPI
+
+# Section 3: Local project
+from myproject.config import Config
+from myproject.database import Database
+```
+
+## Project-Specific Overrides
+
+If the project has a `pyproject.toml` with `[tool.black]` or `[tool.isort]` sections, use those settings instead of the defaults above.
+
+```bash
+# Check for existing config
+cat pyproject.toml | grep -A 10 "\[tool.black\]"
+cat pyproject.toml | grep -A 10 "\[tool.isort\]"
+```
+
+exec
+/usr/bin/bash -lc "rg -n -i 'momento.*table|table.*momento|ui-r3' ~/.codex/memories/MEMORY.md" in /home/zyin/dev/momento
+ exited 1 in 0ms:
+exec
+/usr/bin/bash -lc 'git status --short --branch && git log -1 --oneline' in /home/zyin/dev/momento
+ succeeded in 0ms:
+## main...origin/main [ahead 2]
+[33mb410b8d[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Remove Sign out from the web sidebar footer
+
+exec
+/usr/bin/bash -lc 'mkdir -p build/tmp' in /home/zyin/dev/momento
+ succeeded in 0ms:
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat src/frontend/components/admin/UserManagement.tsx' in /home/zyin/dev/momento
+ succeeded in 0ms:
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { AxiosError } from 'axios'
+import { AlertCircle } from 'lucide-react'
+
+import { adminApi } from '../../api/admin'
+import type { User } from '../../api/auth'
+import { useAuth } from '../../hooks/useAuth'
+import Button from '../ui/Button'
+import Dialog from '../ui/Dialog'
+import { queryKeys } from '../../lib/queryKeys'
+import ConfirmationDialog from '../common/ConfirmationDialog'
+
+interface NewUser {
+  username: string
+  email: string
+  password: string
+  role: 'admin' | 'user'
+}
+
+const EMPTY_USER: NewUser = { username: '', email: '', password: '', role: 'user' }
+
+function validateNewUser(user: NewUser): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!user.username) errors.username = 'Username is required'
+  if (!user.email) errors.email = 'Email is required'
+  if (!user.password) errors.password = 'Password is required'
+  else if (user.password.length < 8) errors.password = 'Password must be at least 8 characters'
+  return errors
+}
+
+function useManagedUsers(currentUserId: number | undefined) {
+  const queryClient = useQueryClient()
+  const [busyUserIds, setBusyUserIds] = useState<Set<number>>(new Set())
+  const [mutationError, setMutationError] = useState<string | null>(null)
+  const usersQuery = useQuery({
+    queryKey: queryKeys.admin.users,
+    queryFn: adminApi.listUsers,
+  })
+  const loadUsers = useCallback(async () => {
+    setMutationError(null)
+    await queryClient.invalidateQueries({ queryKey: queryKeys.admin.users })
+  }, [queryClient])
+
+  const updateUser = async (user: User, update: { role?: User['role']; isActive?: boolean }) => {
+    if (busyUserIds.has(user.id)) return
+    setBusyUserIds((current) => new Set(current).add(user.id))
+    try {
+      await adminApi.updateUser({ userId: user.id, ...update })
+      await loadUsers()
+    } catch {
+      setMutationError('Could not update the user.')
+    } finally {
+      setBusyUserIds((current) => {
+        const next = new Set(current)
+        next.delete(user.id)
+        return next
+      })
+    }
+  }
+
+  const toggleActive = async (user: User) => {
+    if (user.isReserved || user.id === currentUserId) return
+    await updateUser(user, { isActive: !user.isActive })
+  }
+
+  const changeRole = async (user: User, role: User['role']) => {
+    if (user.id === currentUserId && role === 'user') return
+    await updateUser(user, { role })
+  }
+
+  const deleteUser = async (user: User) => {
+    if (user.isReserved || user.id === currentUserId || busyUserIds.has(user.id)) return
+    setBusyUserIds((current) => new Set(current).add(user.id))
+    try {
+      await adminApi.deleteUser(user.id)
+      await loadUsers()
+    } catch {
+      setMutationError('Could not delete the user.')
+    } finally {
+      setBusyUserIds((current) => {
+        const next = new Set(current)
+        next.delete(user.id)
+        return next
+      })
+    }
+  }
+  return {
+    users: usersQuery.data?.users ?? [],
+    limits: usersQuery.data,
+    isLoading: usersQuery.isLoading,
+    busyUserIds,
+    actionError: mutationError ?? (usersQuery.isError ? 'Could not load users.' : null),
+    loadUsers,
+    toggleActive,
+    changeRole,
+    deleteUser,
+  }
+}
+
+function UsersTable({
+  users,
+  currentUserId,
+  busyUserIds,
+  onToggleActive,
+  onChangeRole,
+  onDelete,
+  onEditLimit,
+}: {
+  users: User[]
+  currentUserId: number | undefined
+  busyUserIds: ReadonlySet<number>
+  onToggleActive: (user: User) => void
+  onChangeRole: (user: User, role: User['role']) => void
+  onEditLimit: (user: User) => void
+  onDelete: (user: User) => void
+}) {
+  return (
+    <div className="hairline overflow-x-auto rounded-md bg-card">
+      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
+        <thead className="hairline-b bg-muted/40">
+          <tr>
+            {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
+              <th
+                key={label}
+                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
+              >
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[hsl(var(--separator)/var(--separator-alpha))]">
+          {users.map((user) => {
+            const protectedUser = user.isReserved || user.id === currentUserId
+            const busy = busyUserIds.has(user.id)
+            const protectedTitle = user.isReserved
+              ? 'The reserved admin account cannot be deactivated or deleted'
+              : 'The current account cannot be deactivated or deleted'
+
+            return (
+              <tr
+                key={user.id}
+                className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+              >
+                <td className="px-4 py-3 font-medium text-foreground">
+                  <span>{user.username}</span>
+                  {user.isReserved && (
+                    <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
+                      Reserved
+                    </span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
+                <td className="px-4 py-3">
+                  <label htmlFor={`role-${user.id}`} className="sr-only">
+                    Role for {user.username}
+                  </label>
+                  <select
+                    id={`role-${user.id}`}
+                    aria-label={`Role for ${user.username}`}
+                    value={user.role}
+                    onChange={(event) => onChangeRole(user, event.target.value as User['role'])}
+                    disabled={busy || user.id === currentUserId}
+                    className="h-9 cursor-pointer rounded-sm bg-secondary px-3 text-callout font-semibold text-secondary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </td>
+                <td className="px-4 py-3">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
+                  >
+                    {user.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1">
+                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
+                      Generation concurrency
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="plain"
+                      onClick={() => onToggleActive(user)}
+                      disabled={protectedUser || busy}
+                      title={protectedUser ? protectedTitle : undefined}
+                    >
+                      {user.isActive ? 'Deactivate' : 'Activate'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => onDelete(user)}
+                      disabled={protectedUser || busy}
+                      title={protectedUser ? protectedTitle : undefined}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+interface UserFieldProps {
+  id: keyof Pick<NewUser, 'username' | 'email' | 'password'>
+  type: 'text' | 'email' | 'password'
+  label: string
+  value: string
+  error: string | undefined
+  touched: boolean
+  inputRef: RefObject<HTMLInputElement> | null
+  onChange: (value: string) => void
+  onBlur: () => void
+}
+
+function UserField({
+  id,
+  type,
+  label,
+  value,
+  error,
+  touched,
+  inputRef,
+  onChange,
+  onBlur,
+}: UserFieldProps) {
+  const inputId = `new-user-${id}`
+  const errorId = `${inputId}-error`
+  const invalid = touched && Boolean(error)
+  return (
+    <div className="space-y-1">
+      <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+        {label}
+      </label>
+      <input
+        ref={inputRef}
+        id={inputId}
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={onBlur}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? errorId : undefined}
+        autoComplete={type === 'password' ? 'new-password' : undefined}
+        className={`w-full rounded-lg border bg-muted/20 px-4 py-2 outline-none transition-all ${invalid ? 'border-destructive focus:border-destructive' : 'border-input focus:border-primary focus:bg-background'}`}
+      />
+      {invalid && (
+        <p id={errorId} className="ml-1 text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function UserRoleField({
+  role,
+  onChange,
+}: {
+  role: NewUser['role']
+  onChange: (role: NewUser['role']) => void
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor="new-user-role" className="text-sm font-medium text-foreground">
+        Role
+      </label>
+      <select
+        id="new-user-role"
+        value={role}
+        onChange={(event) => onChange(event.target.value as NewUser['role'])}
+        className="w-full rounded-lg border border-input bg-muted/20 px-4 py-2 outline-none transition-all focus:border-primary focus:bg-background"
+      >
+        <option value="user">User</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+  )
+}
+
+function CreateUserActions({
+  isValid,
+  onCancel,
+  onCreate,
+}: {
+  isValid: boolean
+  onCancel: () => void
+  onCreate: () => void
+}) {
+  return (
+    <div className="mt-6 flex justify-end gap-2">
+      <Button variant="plain" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button variant="filled" onClick={onCreate} disabled={!isValid}>
+        Create User
+      </Button>
+    </div>
+  )
+}
+
+function CreateUserModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void
+  onCreated: () => Promise<void>
+}) {
+  const [user, setUser] = useState<NewUser>(EMPTY_USER)
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [serverError, setServerError] = useState<string | null>(null)
+  const usernameInputRef = useRef<HTMLInputElement>(null)
+  const errors = validateNewUser(user)
+  const isValid = Object.keys(errors).length === 0
+
+  useEffect(() => {
+    usernameInputRef.current?.focus()
+  }, [])
+
+  const createUser = async () => {
+    setTouched({ username: true, email: true, password: true })
+    if (!isValid) return
+    try {
+      await adminApi.createUser(user)
+      await onCreated()
+      onClose()
+    } catch (error) {
+      const detail = error instanceof AxiosError ? error.response?.data?.detail : null
+      setServerError(detail || (error instanceof Error ? error.message : 'Failed to create user'))
+    }
+  }
+
+  return (
+    <Dialog title="Add User" onClose={onClose}>
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 p-3 text-callout text-destructive"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {serverError}
+        </div>
+      )}
+      <div className="space-y-4">
+        <UserField
+          id="username"
+          type="text"
+          label="Username"
+          value={user.username}
+          error={errors.username}
+          touched={Boolean(touched.username)}
+          inputRef={usernameInputRef}
+          onChange={(username) => setUser({ ...user, username })}
+          onBlur={() => setTouched({ ...touched, username: true })}
+        />
+        <UserField
+          id="email"
+          type="email"
+          label="Email"
+          value={user.email}
+          error={errors.email}
+          touched={Boolean(touched.email)}
+          inputRef={null}
+          onChange={(email) => setUser({ ...user, email })}
+          onBlur={() => setTouched({ ...touched, email: true })}
+        />
+        <UserField
+          id="password"
+          type="password"
+          label="Password"
+          value={user.password}
+          error={errors.password}
+          touched={Boolean(touched.password)}
+          inputRef={null}
+          onChange={(password) => setUser({ ...user, password })}
+          onBlur={() => setTouched({ ...touched, password: true })}
+        />
+        <UserRoleField role={user.role} onChange={(role) => setUser({ ...user, role })} />
+      </div>
+      <CreateUserActions isValid={isValid} onCancel={onClose} onCreate={() => void createUser()} />
+    </Dialog>
+  )
+}
+
+function ConcurrencyDialog({
+  user,
+  maximum,
+  defaultValue,
+  close,
+  saved,
+}: {
+  user: User
+  maximum: number
+  defaultValue: number
+  close: () => void
+  saved: () => Promise<void>
+}) {
+  const [value, setValue] = useState(user.generationConcurrency?.toString() ?? '')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async (n: number | null) => {
+    setBusy(true)
+    try {
+      await adminApi.setGenerationConcurrency(user.id, n)
+      await saved()
+      close()
+    } catch (e) {
+      setError(
+        e instanceof AxiosError
+          ? (e.response?.data?.detail ?? e.message)
+          : 'Could not save generation concurrency.'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      title={`Generation concurrency for ${user.username}`}
+      onClose={close}
+      closeDisabled={busy}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save(value === '' ? null : Number(value))
+        }}
+      >
+        <label>
+          Generation concurrency
+          <input
+            type="number"
+            min={1}
+            max={maximum}
+            step={1}
+            value={value}
+            placeholder={`Default (${defaultValue})`}
+            onChange={(event) => setValue(event.target.value)}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" disabled={busy} onClick={() => void save(null)}>
+          Use default
+        </button>
+        <button disabled={busy}>Save</button>
+      </form>
+    </Dialog>
+  )
+}
+
+export default function UserManagement() {
+  const { user: currentUser } = useAuth()
+  const managedUsers = useManagedUsers(currentUser?.id)
+  const [showCreateModal, setShowCreateModal] = useState(false)
+  const [editLimit, setEditLimit] = useState<User | null>(null)
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<User | null>(null)
+  if (managedUsers.isLoading) return <div className="text-muted-foreground">Loading users...</div>
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <h3 className="text-headline text-foreground">Users</h3>
+        <Button variant="filled" onClick={() => setShowCreateModal(true)}>
+          Add User
+        </Button>
+      </div>
+      {managedUsers.actionError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {managedUsers.actionError}
+        </p>
+      )}
+      <UsersTable
+        users={managedUsers.users}
+        currentUserId={currentUser?.id}
+        busyUserIds={managedUsers.busyUserIds}
+        onToggleActive={(user) => void managedUsers.toggleActive(user)}
+        onChangeRole={(user, role) => void managedUsers.changeRole(user, role)}
+        onEditLimit={setEditLimit}
+        onDelete={setPendingDeleteUser}
+      />
+      {editLimit && managedUsers.limits && (
+        <ConcurrencyDialog
+          user={editLimit}
+          maximum={managedUsers.limits.generationConcurrencyMaximum}
+          defaultValue={managedUsers.limits.generationConcurrencyDefault}
+          close={() => setEditLimit(null)}
+          saved={managedUsers.loadUsers}
+        />
+      )}
+      {showCreateModal && (
+        <CreateUserModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={managedUsers.loadUsers}
+        />
+      )}
+      {pendingDeleteUser && (
+        <ConfirmationDialog
+          title={`Delete ${pendingDeleteUser.username}?`}
+          description="This permanently removes the user account and cannot be undone."
+          confirmLabel="Delete user"
+          isProcessing={managedUsers.busyUserIds.has(pendingDeleteUser.id)}
+          destructive
+          onConfirm={() => {
+            void managedUsers
+              .deleteUser(pendingDeleteUser)
+              .finally(() => setPendingDeleteUser(null))
+          }}
+          onCancel={() => setPendingDeleteUser(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat tests/frontend/components/admin/UserManagement.test.tsx' in /home/zyin/dev/momento
+ succeeded in 0ms:
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mocks = vi.hoisted(() => ({
+  listUsers: vi.fn(),
+  createUser: vi.fn(),
+  setGenerationConcurrency: vi.fn(),
+  updateUser: vi.fn(),
+  deleteUser: vi.fn(),
+}))
+
+vi.mock('../../../../src/frontend/api/admin', () => ({ adminApi: mocks }))
+vi.mock('../../../../src/frontend/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { id: 1, username: 'manager', role: 'admin' } }),
+}))
+
+import UserManagement from '../../../../src/frontend/components/admin/UserManagement'
+
+function renderUserManagement() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <UserManagement />
+    </QueryClientProvider>
+  )
+}
+
+describe('UserManagement', () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) mock.mockReset()
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [],
+    })
+  })
+
+  afterEach(cleanup)
+
+  it('opens an accessible user dialog with labelled form controls', async () => {
+    renderUserManagement()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add User' }))
+
+    expect(screen.getByRole('dialog', { name: 'Add User' })).toBeTruthy()
+    expect(screen.getByLabelText('Username')).toBeTruthy()
+    expect(screen.getByLabelText('Email')).toBeTruthy()
+    expect(screen.getByLabelText('Password')).toBeTruthy()
+    expect(screen.getByLabelText('Role')).toBeTruthy()
+  })
+
+  it('closes the dialog with Escape', async () => {
+    renderUserManagement()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add User' }))
+    await userEvent.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('sends the user ID in the update request body', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
+    mocks.updateUser.mockResolvedValue(undefined)
+    renderUserManagement()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Deactivate' }))
+
+    expect(mocks.updateUser).toHaveBeenCalledWith({
+      userId: 7,
+      isActive: false,
+    })
+  })
+
+  it('shows the default, saves a limit, displays a server rejection and clears the override', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          role: 'user',
+          isActive: true,
+          email: 'member@example.com',
+          createdAt: '2024-01-01',
+        },
+      ],
+    })
+    renderUserManagement()
+    const edit = () =>
+      screen
+        .findByRole('button', { name: 'Generation concurrency' })
+        .then((b) => userEvent.click(b))
+    await edit()
+    const input = screen.getByPlaceholderText('Default (2)')
+    await userEvent.type(input, '4')
+    const { AxiosError } = await import('axios')
+    const rejection = new AxiosError('Bad request')
+    Object.assign(rejection, { response: { status: 400, data: { detail: 'Limit above maximum' } } })
+    mocks.setGenerationConcurrency.mockRejectedValueOnce(rejection)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Limit above maximum')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(mocks.setGenerationConcurrency).toHaveBeenCalledWith(7, 4)
+    await edit()
+    await userEvent.click(screen.getByRole('button', { name: 'Use default' }))
+    expect(mocks.setGenerationConcurrency).toHaveBeenCalledWith(7, null)
+  })
+
+  it('requires explicit confirmation before deleting a user', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
+    mocks.deleteUser.mockResolvedValue(undefined)
+    renderUserManagement()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    expect(mocks.deleteUser).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete user' }))
+
+    expect(mocks.deleteUser).toHaveBeenCalledWith(7)
+  })
+
+  it('renders one table row per user and protects the reserved admin actions', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 2,
+          username: 'admin',
+          email: 'admin@example.com',
+          role: 'admin',
+          isReserved: true,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
+    renderUserManagement()
+
+    const table = await screen.findByRole('table', { name: 'Managed users' })
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(screen.getByText('Reserved')).toBeTruthy()
+    const deactivateButtons = screen.getAllByRole('button', { name: 'Deactivate' })
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
+    expect((deactivateButtons[0] as HTMLButtonElement).disabled).toBe(true)
+    expect((deleteButtons[0] as HTMLButtonElement).disabled).toBe(true)
+    expect((deactivateButtons[1] as HTMLButtonElement).disabled).toBe(false)
+    expect((deleteButtons[1] as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('updates an existing user role from the same table', async () => {
+    mocks.listUsers.mockResolvedValue({
+      generationConcurrencyDefault: 2,
+      generationConcurrencyMaximum: 8,
+      users: [
+        {
+          id: 7,
+          username: 'member',
+          email: 'member@example.com',
+          role: 'user',
+          isReserved: false,
+          mustChangePassword: false,
+          isActive: true,
+          createdAt: '2024-01-01T00:00:00Z',
+        },
+      ],
+    })
+    mocks.updateUser.mockResolvedValue(undefined)
+    renderUserManagement()
+
+    await userEvent.selectOptions(await screen.findByLabelText('Role for member'), 'admin')
+    expect(mocks.updateUser).toHaveBeenCalledWith({ userId: 7, role: 'admin' })
+  })
+})
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat src/frontend/package.json && rg -n '"'frontend|pnpm|Playwright' docs/development.md && ls -d node_modules src/frontend/node_modules && git rev-parse HEAD" in /home/zyin/dev/momento
+ succeeded in 0ms:
+{
+  "name": "@momento/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "bash tooling/build.sh",
+    "format": "prettier --config package.json --write \"{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}\" \"*.{ts,js,html,json}\" \"../../tests/frontend/**/*.{ts,tsx}\"",
+    "format:check": "prettier --config package.json --check \"{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}\" \"*.{ts,js,html,json}\" \"../../tests/frontend/**/*.{ts,tsx}\"",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "preview": "vite preview --outDir ../../dist/frontend"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@tanstack/react-query": "^5.62.0",
+    "axios": "^1.20.0",
+    "clsx": "^2.1.1",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.562.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-leaflet": "^4.2.1",
+    "react-router-dom": "^7.18.7",
+    "tailwind-merge": "^3.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "@types/leaflet": "^1.9.15",
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "caniuse-lite": "^1.0.30001810",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "fake-indexeddb": "^6.2.8",
+    "globals": "^15.14.0",
+    "jsdom": "^25.0.1",
+    "postcss": "^8.4.49",
+    "prettier": "^3.9.6",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "^8.18.0",
+    "vite": "^6.0.5",
+    "vitest": "^3.2.4"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "semi": false,
+    "singleQuote": true,
+    "trailingComma": "es5"
+  }
+}
+17:pnpm install              # Install all dependencies
+18:pnpm build                # Build all packages
+19:pnpm dev                  # Dev servers (backend + frontend)
+20:pnpm lint                 # Lint all packages
+21:pnpm test                 # Run all tests
+43:the built frontend, while the llm-service image embeds five isolated Python environments and all
+166:### Frontend (src/frontend)
+168:cd src/frontend
+170:pnpm dev                  # Dev server (Vite)
+171:pnpm build                # Build changed frontend inputs and export dist/frontend/
+172:pnpm lint                 # ESLint
+173:pnpm test                 # Vitest; accepts a specific test-file filter
+174:pnpm preview              # Preview production build
+199:`build_docker.sh` tracks Android, frontend assets, API runtime, API service, AI runtime/models,
+217:`docker/Dockerfile.frontend` exports the Web assets as a separate reusable target.
+218:Host `pnpm build` and `pnpm --filter @momento/web build` use an isolated frontend workspace.
+219:They export `dist/frontend/`, retain build reports and remove their own dependency installation,
+node_modules
+src/frontend/node_modules
+b410b8d7b42078a8c69623c09433d77ee2286168
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+ls -la ~/momento_notes/ui-r3 && rg --files -i ~/momento_notes | rg -i '"'(fixture|playwright|\\.m?js"'$|'"\\.cjs"'$)'"' | tail -100" in /home/zyin/dev/momento
+ succeeded in 0ms:
+total 680
+drwxr-xr-x 4 zyin zyin   4096 Dec  6 01:18 .
+drwxr-xr-x 5 zyin zyin   4096 Dec  6 01:14 ..
+-rw-r--r-- 1 zyin zyin   4191 Dec  6 01:14 brief_implement.md
+-rw-r--r-- 1 zyin zyin   4362 Dec  6 01:18 brief_table.md
+-rw-r--r-- 1 zyin zyin 606412 Dec  6 01:17 codex_implement.log
+-rw-r--r-- 1 zyin zyin  40994 Dec  6 01:19 codex_table.log
+drwxr-xr-x 2 zyin zyin   4096 Dec  6 01:14 deploy
+-rw-r--r-- 1 zyin zyin   4007 Dec  6 01:17 implement_report.md
+-rw-r--r-- 1 zyin zyin    132 Dec  6 01:17 implement_status.txt
+drwxr-xr-x 2 zyin zyin   4096 Dec  6 01:17 shots
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat ~/momento_notes/ui-r3/implement_report.md && rg -n '"'playwright|executable_path|add_init_script' ~/momento_notes/ui-r3/codex_implement.log | cut -c1-500 | tail -40" in /home/zyin/dev/momento
+ succeeded in 0ms:
+# Momento web sign out
+
+Sign out now appears in the Security section of Account Settings, below the password form. The sidebar account link still opens `/settings`.
+
+## Local commits
+
+Work started on clean `main` at `179b7de39f53168c8170c87146ba463983c20348`.
+
+| Order | Commit | Change |
+| --- | --- | --- |
+| 1 | `f8640fdc2b52fc6e0231e89b2f5218f557617c19` | Added the Settings button, confirmation dialog, and regression tests. The sidebar still offered logout at this commit. |
+| 2 | `b410b8d7b42078a8c69623c09433d77ee2286168` | Removed the sidebar logout button, its icon import, and its callback. Updated the sidebar, layout, and header tests. |
+
+## Interaction
+
+The Sign out button includes the LogOut icon. It opens the existing confirmation dialog with the accessible title “Sign out?” and initial focus on Cancel. Tab and Shift+Tab cycle between the two actions. Cancel and Escape dismiss the dialog, keep the session, and return focus to the button. Confirming calls `useAuth().logout()` once.
+
+## Verification
+
+| Command | Result |
+| --- | --- |
+| `pnpm --filter @momento/web test Settings.test.tsx` | All 8 Settings tests passed before commit 1. |
+| `pnpm --filter @momento/web lint` | Passed. ESLint reported one fast-refresh warning at line 7 of the unchanged GlassSurface.tsx. |
+| `pnpm --filter @momento/web test` | All 387 tests passed across 94 files. |
+| `pnpm --filter @momento/web format:check` | Passed. |
+| `pnpm --filter @momento/web exec tsc -b` | Passed. |
+| `pnpm --filter @momento/web build` | Passed. Vite exported the production assets to `dist/frontend/`. |
+
+Playwright opened the built app in Chrome with a local fixture account. The desktop viewport measured 1440 × 900. The mobile viewport measured 390 × 844. The expanded sidebar, collapsed sidebar, and mobile sheet all offered the account link and lacked a logout button or link. Cancel and Escape sent zero logout requests. Confirmation from mobile sent one POST to the fixture session deletion endpoint, and the app opened `/login`.
+
+## Source search
+
+- `rg -in 'log\s*out|sign\s*out' src/frontend/components/layout` returned zero matches.
+- `rg -il 'log\s*out|sign\s*out' src/frontend/components src/frontend/pages` returned only `src/frontend/pages/Settings.tsx`. Line 157 labels the button. Line 164 sets the dialog title, and line 175 calls logout on confirmation.
+- `rg -n 'to="/settings"' src/frontend/components/layout/Sidebar.tsx` matched the account link at line 286.
+
+## Changed files
+
+`git diff --stat 179b7de..HEAD` listed six files.
+
+```text
+ src/frontend/components/layout/Sidebar.tsx        | 44 ++++++++--------------
+ src/frontend/pages/Settings.tsx                   | 46 ++++++++++++++++++++---
+ tests/frontend/components/layout/Header.test.tsx  |  2 +-
+ tests/frontend/components/layout/Layout.test.tsx  |  2 +-
+ tests/frontend/components/layout/Sidebar.test.tsx | 36 ++++++++++++------
+ tests/frontend/pages/Settings.test.tsx            | 36 +++++++++++++++++-
+ 6 files changed, 116 insertions(+), 50 deletions(-)
+```
+
+The working tree is clean. Local main is two commits ahead of origin/main. No push, deployment, or version bump took place. Android, iOS, and backend files are untouched. `src/android/version.txt` contains `1.0.29`.
+
+## Screenshots
+
+| View | Image | Pixels |
+| --- | --- | --- |
+| Settings with Sign out visible | [Settings](shots/web-settings-sign-out.png) | 1440 × 900 |
+| Open confirmation dialog | [Confirmation](shots/web-settings-sign-out-confirm.png) | 1440 × 900 |
+| Expanded account footer | [Footer](shots/web-sidebar-footer-after.png) | 287 × 223 |
+| Collapsed sidebar | [Rail](shots/web-sidebar-collapsed-after.png) | 80 × 900 |
+
+## Skill files opened
+
+- `/home/zyin/.codex/skills/add-modify-codebase/SKILL.md`
+- `/home/zyin/.codex/skills/add-modify-codebase/references/client-navigation.md`
+- `/home/zyin/.codex/skills/project-structure/SKILL.md`
+- `/home/zyin/.codex/skills/general-coding/SKILL.md`
+- `/home/zyin/.codex/skills/code-formatting/SKILL.md`
+
+3798:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1294, in _handle_impl
+3800:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1279, in _handle_impl
+3803:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1330, in _handle_internal
+3810:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_greenlets.py", line 82, in body
+3813:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1331, in <lambda>
+3816:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 141, in wrapper_func
+3825:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/sync_api/_generated.py", line 15155, in to_have_attribute
+3835:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+3838:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 357, in to_have_attribute
+3842:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 95, in _expect_impl
+3845:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 253, in _call_expect
+3848:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/locator.py", line 976, in _expect
+3851:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/frame.py", line 1295, in _expect
+3854:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/channel_owner.py", line 387, in finish
+3856:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/channel_owner.py", line 352, in finish
+3859:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+3862:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/frame.py", line 1264, in inner
+3864:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/frame.py", line 1248, in inner
+3868:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/channel_owner.py", line 159, in _call
+3870:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/channel_owner.py", line 330, in _wrap_api_call
+3872:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/channel_owner.py", line 142, in func
+3882:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/connection.py", line 223, in send_message_to_server
+3884:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/event_emitter.py", line 111, in on_done
+3887:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/event_emitter.py", line 120, in _handle_listener_error
+3889:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/page.py", line 348, in _on_route
+3892:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1273, in handle
+3895:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+3898:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1294, in _handle_impl
+3900:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1279, in _handle_impl
+3903:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1330, in _handle_internal
+3910:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_greenlets.py", line 82, in body
+3913:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/network.py", line 1331, in <lambda>
+3916:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 141, in wrapper_func
+3949:uv run --offline --no-project --with playwright python - <<'"'PY'
+3956:from playwright.sync_api import sync_playwright, expect
+3992:  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/event_emitter.py", line 111, in on_done
+4023:uv run --offline --no-project --with playwright python - <<'"'PY'
+4030:from playwright.sync_api import sync_playwright, expect
+4057:with ThreadingHTTPServer(('127.0.0.1', 0), partial(Assets, directory='dist/frontend')) as server, sync_playwright() as pw:
+4060:        browser = pw.chromium.launch(executable_path='/opt/google/chrome/chrome')
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n -i '"'table|\\b(th|td|tr|tbody|thead)\\b' src/frontend/styles && cat src/frontend/components/ui/Button.tsx" in /home/zyin/dev/momento
+ exited 1 in 0ms:
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n '"'UserManagement|User Management' src/frontend && cat src/frontend/tooling/build.sh | head -160" in /home/zyin/dev/momento
+ succeeded in 0ms:
+src/frontend/pages/admin/AdminLayout.tsx:8:import UserManagement from '../../components/admin/UserManagement'
+src/frontend/pages/admin/AdminLayout.tsx:87:      title="User Management"
+src/frontend/pages/admin/AdminLayout.tsx:90:      <UserManagement />
+src/frontend/components/layout/Sidebar.tsx:70:    { to: '/admin/users', label: 'User Management', icon: UsersRound },
+src/frontend/components/admin/UserManagement.tsx:459:export default function UserManagement() {
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+source "$repository_root/docker/lib/build_lifecycle.sh"
+momento_build_begin "$repository_root" frontend
+
+readonly source_fingerprint=$(printf '%s\n%s\n%s\n' \
+    "$(momento_build_fingerprint "$repository_root" src/frontend src/backend/version.txt package.json pnpm-lock.yaml pnpm-workspace.yaml docker/lib/build_lifecycle.sh)" \
+    "$(node --version)" "$(pnpm --version)" | sha256sum | cut -d ' ' -f1)
+readonly receipt="$MOMENTO_BUILD_STATE/frontend/state/inputs"
+if [[ -f "$receipt" && -s "$repository_root/dist/frontend/index.html" ]]; then
+    mapfile -t previous_inputs < "$receipt"
+    if [[ ${previous_inputs[0]:-} == "$source_fingerprint" && ${previous_inputs[1]:-} == "$(momento_build_fingerprint "$repository_root" dist/frontend)" ]]; then
+        printf 'Reusing unchanged frontend assets.\n'
+        momento_build_success
+        exit 0
+    fi
+fi
+
+readonly workspace="$MOMENTO_BUILD_WORK/workspace"
+mkdir -p "$workspace/src/frontend" "$workspace/src/backend"
+cp "$repository_root/"{package.json,pnpm-lock.yaml,pnpm-workspace.yaml} "$workspace/"
+cp "$repository_root/src/backend/version.txt" "$workspace/src/backend/version.txt"
+tar -C "$repository_root/src/frontend" \
+    --exclude=node_modules --exclude=dist --exclude=dist-node \
+    --exclude=.turbo --exclude='*.tsbuildinfo' \
+    -cf - . | tar -C "$workspace/src/frontend" -xf -
+
+pnpm --dir "$workspace" install --frozen-lockfile \
+    --store-dir "$MOMENTO_BUILD_WORK/store" \
+    --config.cache-dir="$MOMENTO_BUILD_WORK/cache" 2>&1 | tee "$MOMENTO_BUILD_WORK/install.log"
+(
+    cd "$workspace/src/frontend"
+    pnpm exec tsc -b
+    pnpm exec vite build --outDir "$MOMENTO_BUILD_WORK/export"
+) 2>&1 | tee "$MOMENTO_BUILD_WORK/build.log"
+[[ -s "$MOMENTO_BUILD_WORK/export/index.html" ]] || { printf 'Frontend export is missing index.html\n' >&2; exit 1; }
+
+mkdir -p "$repository_root/dist" "$MOMENTO_BUILD_STATE/frontend/reports"
+if [[ -e "$repository_root/dist/frontend" ]]; then
+    mv "$repository_root/dist/frontend" "$MOMENTO_BUILD_WORK/previous-output"
+fi
+if ! mv "$MOMENTO_BUILD_WORK/export" "$repository_root/dist/frontend"; then
+    if [[ -d "$MOMENTO_BUILD_WORK/previous-output" ]]; then
+        mv "$MOMENTO_BUILD_WORK/previous-output" "$repository_root/dist/frontend"
+    fi
+    exit 1
+fi
+cp "$MOMENTO_BUILD_WORK/"*.log "$MOMENTO_BUILD_STATE/frontend/reports/"
+# Remove legacy generated outputs, never the shared development dependency installation.
+rm -rf -- "$repository_root/src/frontend/dist" "$repository_root/src/frontend/dist-node" "$repository_root/src/frontend/.turbo"
+rm -f -- "$repository_root/src/frontend/"*.tsbuildinfo
+printf '%s\n%s\n' "$source_fingerprint" "$(momento_build_fingerprint "$repository_root" dist/frontend)" > "$MOMENTO_BUILD_WORK/artifact.inputs"
+momento_build_commit "$MOMENTO_BUILD_WORK/artifact.inputs" "$receipt"
+momento_build_success
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+sed -n '"'4030,4110p' ~/momento_notes/ui-r3/codex_implement.log" in /home/zyin/dev/momento
+ succeeded in 0ms:
+from playwright.sync_api import sync_playwright, expect
+
+class Assets(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/settings':
+            self.path = '/index.html'
+        super().do_GET()
+    def log_message(self, *args):
+        pass
+
+shots = Path.home() / 'momento_notes/ui-r3/shots'
+deleted = []
+def fixture(route):
+    url = urlparse(route.request.url)
+    if url.hostname "'!= '"'127.0.0.1':
+        return route.abort()
+    if url.path == '/api/v1/user/get':
+        return route.fulfill(json=dict(id=1, username='Alex', role='user', mustChangePassword=False))
+    if url.path == '/api/v1/user/session/delete':
+        deleted.append(route.request.method)
+        return route.fulfill(json={})
+    if url.path == '/api/v1/client/capabilities':
+        return route.fulfill(json={'features': {'mediaLoadSessions': False}})
+    if url.path.startswith('/api/'):
+        return route.fulfill(status=404)
+    route.continue_()
+
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(Assets, directory='dist/frontend')) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        browser = pw.chromium.launch(executable_path='/opt/google/chrome/chrome')
+        page = browser.new_page(viewport={'width':1440, 'height':900}, reduced_motion='reduce')
+        page.set_default_timeout(5000)
+        page.route('**/*', fixture)
+        page.goto(f'http://127.0.0.1:{server.server_port}/settings')
+        sign_out = page.get_by_role('button', name='Sign out', exact=True)
+        expect(sign_out).to_be_in_viewport()
+        sidebar = page.get_by_role('complementary')
+        account = sidebar.get_by_role('link', name='Open account settings')
+        def check_sidebar():
+            expect(account).to_have_attribute('href', '/settings')
+            expect(account).to_be_in_viewport()
+            for role in ('link','button'):
+                expect(sidebar.get_by_role(role, name=re.compile(r'log\\s*out|sign\\s*out', re.I))).to_have_count(0)
+        check_sidebar()
+        sidebar.screenshot(path=shots/'web-sidebar-collapsed-after.png', animations='disabled')
+        sidebar.get_by_role('button',name='Expand Sidebar').click()
+        check_sidebar()
+        expect(sidebar.get_by_text('Alex', exact=True)).to_be_visible()
+        page.mouse.move(1200, 850)
+        account.locator('..').screenshot(path=shots/'web-sidebar-footer-after.png', animations='disabled')
+        page.screenshot(path=shots/'web-settings-sign-out.png', animations='disabled')
+        sign_out.click()
+        dialog = page.get_by_role('alertdialog',name='Sign out?')
+        cancel = dialog.get_by_role('button',name='Cancel')
+        confirm = dialog.get_by_role('button',name='Sign out')
+        expect(cancel).to_be_focused()
+        page.screenshot(path=shots/'web-settings-sign-out-confirm.png', animations='disabled')
+        page.keyboard.press('Shift+Tab')
+        expect(confirm).to_be_focused()
+        page.keyboard.press('Tab')
+        expect(cancel).to_be_focused()
+        page.keyboard.press('Escape')
+        expect(sign_out).to_be_focused()
+        sign_out.click()
+        cancel.click()
+        expect(sign_out).to_be_focused()
+        assert deleted == []
+        page.set_viewport_size({'width':390,'height':844})
+        page.get_by_role('button',name='Open navigation').click()
+        check_sidebar()
+        account.click()
+        sign_out.click()
+        with page.expect_response(lambda resp: resp.url.endswith('/user/session/delete')):
+            confirm.click()
+        expect(page).to_have_url(re.compile('/login"'$'"'))
+        assert deleted == ['POST']
+        browser.close()
+        print('All screenshots and browser assertions passed.')
+    finally:
+        server.shutdown()
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat src/frontend/components/ui/Button.tsx src/frontend/pages/admin/AdminLayout.tsx' in /home/zyin/dev/momento
+ succeeded in 0ms:
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
+import { cn } from '../../lib/utils'
+import { GLASS_MATERIAL_CLASS } from './GlassSurface'
+
+export type ButtonVariant =
+  'filled' | 'tinted' | 'glass' | 'plain' | 'destructive' | 'destructive-filled'
+
+export type ButtonSize = 'md' | 'sm' | 'icon'
+
+const VARIANT_CLASSES: Record<ButtonVariant, string> = {
+  filled: 'bg-primary text-primary-foreground hover:opacity-90',
+  tinted: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+  glass: cn(
+    GLASS_MATERIAL_CLASS.chrome,
+    'glass-foreground relative overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:transition-colors hover:after:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]'
+  ),
+  plain:
+    'bg-transparent text-foreground hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]',
+  destructive: 'bg-transparent text-destructive hover:bg-destructive/10',
+  'destructive-filled': 'bg-destructive text-destructive-foreground hover:opacity-90',
+}
+
+const SIZE_CLASSES: Record<ButtonSize, string> = {
+  md: 'h-11 px-4 text-button rounded-full',
+  sm: 'h-8 px-3 text-callout font-semibold rounded-full',
+  icon: 'h-11 w-11 p-0 rounded-full',
+}
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant
+  size?: ButtonSize
+  icon?: ReactNode
+  loading?: boolean
+  fullWidth?: boolean
+}
+
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'filled',
+    size = 'md',
+    icon,
+    loading = false,
+    fullWidth = false,
+    disabled,
+    type = 'button',
+    className,
+    children,
+    ...props
+  },
+  ref
+) {
+  const isDisabled = Boolean(disabled || loading)
+
+  return (
+    <button
+      ref={ref}
+      type={type}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      className={cn(
+        'press inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 select-none whitespace-nowrap transition-[background-color,color,opacity,transform] duration-quick ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40',
+        VARIANT_CLASSES[variant],
+        SIZE_CLASSES[size],
+        fullWidth && 'w-full rounded-md',
+        className
+      )}
+      {...props}
+    >
+      {loading ? (
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+      ) : icon ? (
+        <span className="inline-flex shrink-0 items-center justify-center" aria-hidden="true">
+          {icon}
+        </span>
+      ) : null}
+      {children}
+    </button>
+  )
+})
+
+export default Button
+import { Cloud, Database, FileText, Users } from 'lucide-react'
+import { Outlet } from 'react-router-dom'
+
+import AiPanel from '../../components/admin/AiPanel'
+import { AdminPanel } from '../../components/admin/AdminComponents'
+import ImportPanel from '../../components/admin/ImportPanel'
+import MetadataPanel from '../../components/admin/MetadataPanel'
+import UserManagement from '../../components/admin/UserManagement'
+import { PageFrame, PageHeader } from '../../components/layout/PageLayout'
+
+export default function AdminLayout() {
+  return (
+    <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent">
+      <PageFrame className="animate-fade-in">
+        <PageHeader
+          title="Admin"
+          description="System access, imports, metadata, and AI processing."
+          actions={null}
+        />
+        <Outlet />
+      </PageFrame>
+    </div>
+  )
+}
+
+export function AdminImportPage() {
+  const webDAVURL = new URL('/webdav/', window.location.origin).toString()
+
+  return (
+    <div className="space-y-6">
+      <AdminPanel
+        icon={Cloud}
+        title="WebDAV"
+        description="Upload media through a WebDAV client using your Momento credentials."
+      >
+        <dl className="space-y-3 text-sm">
+          <div>
+            <dt className="font-semibold text-foreground">WebDAV URL</dt>
+            <dd className="mt-1 break-all font-mono text-xs text-muted-foreground">{webDAVURL}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground">Authentication</dt>
+            <dd className="mt-1 text-muted-foreground">
+              Use the same username and password used to sign in to Momento.
+            </dd>
+          </div>
+        </dl>
+      </AdminPanel>
+      <AdminPanel
+        icon={Database}
+        title="Local Import"
+        description="Import media staged in the server import directory."
+      >
+        <p className="mb-5 text-sm text-muted-foreground">
+          Place media in <code className="font-mono text-xs text-foreground">/data/imports/</code>.
+        </p>
+        <ImportPanel />
+      </AdminPanel>
+    </div>
+  )
+}
+
+export function AdminMetadataPage() {
+  return (
+    <AdminPanel
+      icon={FileText}
+      title="Metadata"
+      description="Generate thumbnails and technical metadata before AI processing."
+    >
+      <MetadataPanel />
+    </AdminPanel>
+  )
+}
+
+export function AdminAIPage() {
+  return (
+    <div aria-label="AI administration">
+      <AiPanel />
+    </div>
+  )
+}
+
+export function AdminUsersPage() {
+  return (
+    <AdminPanel
+      icon={Users}
+      title="User Management"
+      description="Manage sign-in access and administrator permissions."
+    >
+      <UserManagement />
+    </AdminPanel>
+  )
+}
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n '"'table-layout|tbody|table-fixed|\\.hairline\\s*\\{|button,|\\btd\\s*\\{' src/frontend --glob '*.css' && rg -n 'users/list|listUsers' src/frontend/api/admin*" in /home/zyin/dev/momento
+ succeeded in 0ms:
+src/frontend/styles/index.css:308:  .hairline {
+5:  listUsers: async (): Promise<{
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+sed -n '"'300,335p' src/frontend/styles/index.css && cat src/frontend/components/admin/AdminComponents.tsx | head -100 && cat src/frontend/components/layout/PageLayout.tsx | head -85 && head -40 src/frontend/api/admin.ts && rg -n 'Generation concurrency' tests/frontend" in /home/zyin/dev/momento
+ succeeded in 0ms:
+    color: hsl(var(--glass-secondary-foreground));
+  }
+
+  .scrim-media {
+    background-color: hsl(var(--scrim-media) / var(--scrim-media-alpha));
+    color: hsl(0 0% 100%);
+  }
+
+  .hairline {
+    border: var(--hairline) solid hsl(var(--separator) / var(--separator-alpha));
+  }
+
+  .hairline-t {
+    border-top: var(--hairline) solid hsl(var(--separator) / var(--separator-alpha));
+  }
+
+  .hairline-b {
+    border-bottom: var(--hairline) solid hsl(var(--separator) / var(--separator-alpha));
+  }
+
+  .hairline-r {
+    border-right: var(--hairline) solid hsl(var(--separator) / var(--separator-alpha));
+  }
+
+  .hairline-l {
+    border-left: var(--hairline) solid hsl(var(--separator) / var(--separator-alpha));
+  }
+
+  .press {
+    transition-property: transform, opacity;
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+import { useId, type ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
+
+import { cn } from '../../lib/utils'
+
+export interface AdminMetric {
+  label: string
+  value: number | string | null
+  emphasis?: boolean
+}
+
+export function AdminPanel({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <section className="hairline overflow-hidden rounded-md bg-card">
+      <div className="hairline-b flex items-center gap-3.5 px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-secondary text-foreground">
+          <Icon aria-hidden="true" className="h-4 w-4" />
+        </div>
+        <div>
+          <h2 className="text-headline text-foreground">{title}</h2>
+          <p className="mt-0.5 text-callout text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <div className="p-5 sm:p-6">{children}</div>
+    </section>
+  )
+}
+
+export function AdminStatusMetrics({ metrics }: { metrics: readonly AdminMetric[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 text-callout sm:grid-cols-4" aria-live="polite">
+      {metrics.map((metric) => (
+        <div key={metric.label} className="hairline rounded-sm bg-muted/40 p-3">
+          <dt className="mb-1 text-footnote font-semibold text-muted-foreground">{metric.label}</dt>
+          <dd
+            className={cn(
+              'font-mono text-title3 tabular-nums text-foreground',
+              metric.emphasis && 'text-destructive'
+            )}
+          >
+            {metric.value ?? '—'}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function AdminFailureLog({ title, entries }: { title: string; entries: readonly string[] }) {
+  const inputId = useId()
+  const value = entries.length > 0 ? entries.join('\n') : 'No failures.'
+
+  return (
+    <div className="mt-6">
+      <label
+        htmlFor={inputId}
+        className="mb-2 block text-footnote font-semibold text-muted-foreground"
+      >
+        {title}
+      </label>
+      <textarea
+        id={inputId}
+        aria-label={title}
+        value={value}
+        readOnly
+        spellCheck={false}
+        className="hairline min-h-32 w-full resize-y select-text rounded-md bg-muted/30 p-3.5 font-mono text-caption leading-5 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+    </div>
+  )
+}
+import type { ReactNode } from 'react'
+
+import GlassSurface from '../ui/GlassSurface'
+import { cn } from '../../lib/utils'
+
+interface PageFrameProps {
+  children: ReactNode
+  className?: string
+}
+
+export function PageFrame({ children, className }: PageFrameProps) {
+  return (
+    <div
+      data-page-frame="true"
+      className={cn('w-full px-4 pb-20 sm:px-6 md:px-8 xl:px-10', className)}
+    >
+      {children}
+    </div>
+  )
+}
+
+export function PageTitleBar({ children, className }: PageFrameProps) {
+  return (
+    <GlassSurface
+      as="header"
+      material="header"
+      className={cn(
+        'sticky top-0 z-sticky -mx-4 px-4 pb-6 pt-16 sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 md:pt-6 xl:-mx-10 xl:px-10',
+        className
+      )}
+    >
+      {children}
+    </GlassSurface>
+  )
+}
+
+interface PageHeaderProps {
+  title: string
+  description: string | null
+  actions: ReactNode | null
+}
+
+export function PageHeader({ title, description, actions }: PageHeaderProps) {
+  return (
+    <PageTitleBar className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-title text-foreground md:text-large-title">{title}</h1>
+        {description && <p className="mt-1 text-callout text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="w-full shrink-0 lg:ml-auto lg:w-auto">{actions}</div>}
+    </PageTitleBar>
+  )
+}
+import { apiClient } from './client'
+import type { User } from './auth'
+
+export const adminApi = {
+  listUsers: async (): Promise<{
+    users: User[]
+    generationConcurrencyDefault: number
+    generationConcurrencyMaximum: number
+  }> => {
+    const response = await apiClient.post<{
+      users: User[]
+      generationConcurrencyDefault: number
+      generationConcurrencyMaximum: number
+    }>('/user/list')
+    return response.data
+  },
+
+  setGenerationConcurrency: (userId: number, generationConcurrency: number | null) =>
+    apiClient.post<User>('/user/update-generation-concurrency', { userId, generationConcurrency }),
+  createUser: async (data: {
+    username: string
+    email: string
+    password: string
+    role?: 'admin' | 'user'
+  }): Promise<User> => {
+    const response = await apiClient.post<User>('/user/create', data)
+    return response.data
+  },
+
+  updateUser: async (data: {
+    userId: number
+    role?: 'admin' | 'user'
+    isActive?: boolean
+  }): Promise<User> => {
+    const response = await apiClient.post<User>('/user/update', data)
+    return response.data
+  },
+
+  deleteUser: async (userId: number): Promise<void> => {
+    await apiClient.post('/user/delete', { userId })
+tests/frontend/components/admin/UserManagement.test.tsx:109:        .findByRole('button', { name: 'Generation concurrency' })
+
+apply patch
+patch: completed
+/home/zyin/dev/momento/src/frontend/components/admin/UserManagement.tsx
+diff --git a/src/frontend/components/admin/UserManagement.tsx b/src/frontend/components/admin/UserManagement.tsx
+index 340028cd3475815795be3c0c258d55de680a965d..823d21e6e760ffd8450100178d427932c8c8eb8f
+--- a/src/frontend/components/admin/UserManagement.tsx
++++ b/src/frontend/components/admin/UserManagement.tsx
+@@ -117,13 +117,14 @@
+ }) {
+   return (
+     <div className="hairline overflow-x-auto rounded-md bg-card">
+-      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
++      <table aria-label="Managed users" className="w-full whitespace-nowrap text-callout">
+         <thead className="hairline-b bg-muted/40">
+           <tr>
+             {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
+               <th
+                 key={label}
+-                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
++                scope="col"
++                className="px-3 py-3 text-left text-footnote font-semibold text-muted-foreground"
+               >
+                 {label}
+               </th>
+@@ -134,6 +135,7 @@
+           {users.map((user) => {
+             const protectedUser = user.isReserved || user.id === currentUserId
+             const busy = busyUserIds.has(user.id)
++            const concurrencyLabel = `Generation concurrency for ${user.username}`
+             const protectedTitle = user.isReserved
+               ? 'The reserved admin account cannot be deactivated or deleted'
+               : 'The current account cannot be deactivated or deleted'
+@@ -143,7 +145,7 @@
+                 key={user.id}
+                 className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+               >
+-                <td className="px-4 py-3 font-medium text-foreground">
++                <td className="px-3 py-3 font-medium text-foreground">
+                   <span>{user.username}</span>
+                   {user.isReserved && (
+                     <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
+@@ -151,8 +153,8 @@
+                     </span>
+                   )}
+                 </td>
+-                <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
+-                <td className="px-4 py-3">
++                <td className="px-3 py-3 text-muted-foreground">{user.email}</td>
++                <td className="px-3 py-3">
+                   <label htmlFor={`role-${user.id}`} className="sr-only">
+                     Role for {user.username}
+                   </label>
+@@ -168,17 +170,23 @@
+                     <option value="admin">Admin</option>
+                   </select>
+                 </td>
+-                <td className="px-4 py-3">
++                <td className="px-3 py-3">
+                   <span
+                     className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
+                   >
+                     {user.isActive ? 'Active' : 'Inactive'}
+                   </span>
+                 </td>
+-                <td className="px-4 py-3">
+-                  <div className="flex items-center gap-1">
+-                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
+-                      Generation concurrency
++                <td className="px-3 py-3">
++                  <div className="flex flex-wrap items-center gap-1">
++                    <Button
++                      size="sm"
++                      variant="plain"
++                      aria-label={concurrencyLabel}
++                      title={concurrencyLabel}
++                      onClick={() => onEditLimit(user)}
++                    >
++                      Concurrency
+                     </Button>
+                     <Button
+                       size="sm"
+
+apply patch
+patch: completed
+/home/zyin/dev/momento/tests/frontend/components/admin/UserManagement.test.tsx
+diff --git a/src/frontend/components/admin/UserManagement.tsx b/src/frontend/components/admin/UserManagement.tsx
+index 340028cd3475815795be3c0c258d55de680a965d..823d21e6e760ffd8450100178d427932c8c8eb8f
+--- a/src/frontend/components/admin/UserManagement.tsx
++++ b/src/frontend/components/admin/UserManagement.tsx
+@@ -117,13 +117,14 @@
+ }) {
+   return (
+     <div className="hairline overflow-x-auto rounded-md bg-card">
+-      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
++      <table aria-label="Managed users" className="w-full whitespace-nowrap text-callout">
+         <thead className="hairline-b bg-muted/40">
+           <tr>
+             {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
+               <th
+                 key={label}
+-                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
++                scope="col"
++                className="px-3 py-3 text-left text-footnote font-semibold text-muted-foreground"
+               >
+                 {label}
+               </th>
+@@ -134,6 +135,7 @@
+           {users.map((user) => {
+             const protectedUser = user.isReserved || user.id === currentUserId
+             const busy = busyUserIds.has(user.id)
++            const concurrencyLabel = `Generation concurrency for ${user.username}`
+             const protectedTitle = user.isReserved
+               ? 'The reserved admin account cannot be deactivated or deleted'
+               : 'The current account cannot be deactivated or deleted'
+@@ -143,7 +145,7 @@
+                 key={user.id}
+                 className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+               >
+-                <td className="px-4 py-3 font-medium text-foreground">
++                <td className="px-3 py-3 font-medium text-foreground">
+                   <span>{user.username}</span>
+                   {user.isReserved && (
+                     <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
+@@ -151,8 +153,8 @@
+                     </span>
+                   )}
+                 </td>
+-                <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
+-                <td className="px-4 py-3">
++                <td className="px-3 py-3 text-muted-foreground">{user.email}</td>
++                <td className="px-3 py-3">
+                   <label htmlFor={`role-${user.id}`} className="sr-only">
+                     Role for {user.username}
+                   </label>
+@@ -168,17 +170,23 @@
+                     <option value="admin">Admin</option>
+                   </select>
+                 </td>
+-                <td className="px-4 py-3">
++                <td className="px-3 py-3">
+                   <span
+                     className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
+                   >
+                     {user.isActive ? 'Active' : 'Inactive'}
+                   </span>
+                 </td>
+-                <td className="px-4 py-3">
+-                  <div className="flex items-center gap-1">
+-                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
+-                      Generation concurrency
++                <td className="px-3 py-3">
++                  <div className="flex flex-wrap items-center gap-1">
++                    <Button
++                      size="sm"
++                      variant="plain"
++                      aria-label={concurrencyLabel}
++                      title={concurrencyLabel}
++                      onClick={() => onEditLimit(user)}
++                    >
++                      Concurrency
+                     </Button>
+                     <Button
+                       size="sm"
+diff --git a/tests/frontend/components/admin/UserManagement.test.tsx b/tests/frontend/components/admin/UserManagement.test.tsx
+index 4932c19cbbb923bd932cdeed3166706d8e3fe790..e77a2efdbf843c0f8f4db1c60a831aee08b59c43
+--- a/tests/frontend/components/admin/UserManagement.test.tsx
++++ b/tests/frontend/components/admin/UserManagement.test.tsx
+@@ -1,5 +1,5 @@
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+-import { cleanup, render, screen } from '@testing-library/react'
++import { cleanup, render, screen, within } from '@testing-library/react'
+ import userEvent from '@testing-library/user-event'
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+ 
+@@ -106,7 +106,7 @@
+     renderUserManagement()
+     const edit = () =>
+       screen
+-        .findByRole('button', { name: 'Generation concurrency' })
++        .findByRole('button', { name: 'Generation concurrency for member' })
+         .then((b) => userEvent.click(b))
+     await edit()
+     const input = screen.getByPlaceholderText('Default (2)')
+@@ -181,14 +181,27 @@
+     renderUserManagement()
+ 
+     const table = await screen.findByRole('table', { name: 'Managed users' })
+-    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+-    expect(screen.getByText('Reserved')).toBeTruthy()
+-    const deactivateButtons = screen.getAllByRole('button', { name: 'Deactivate' })
+-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
+-    expect((deactivateButtons[0] as HTMLButtonElement).disabled).toBe(true)
+-    expect((deleteButtons[0] as HTMLButtonElement).disabled).toBe(true)
+-    expect((deactivateButtons[1] as HTMLButtonElement).disabled).toBe(false)
+-    expect((deleteButtons[1] as HTMLButtonElement).disabled).toBe(false)
++    expect(within(table).getAllByRole('row')).toHaveLength(3)
++    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
++      'Username',
++      'Email',
++      'Role',
++      'Status',
++      'Actions',
++    ])
++    const adminRow = within(table).getByRole('row', { name: /admin@example\.com/ })
++    const cells = within(adminRow).getAllByRole('cell')
++    expect(cells).toHaveLength(5)
++    expect(within(cells[0]).getByText('admin')).toBeTruthy()
++    expect(within(cells[0]).getByText('Reserved')).toBeTruthy()
++    const actions = within(cells[4])
++    expect(actions.getByRole('button', { name: 'Generation concurrency for admin' })).toBeTruthy()
++    expect(actions.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(true)
++    expect(actions.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true)
++
++    const member = within(within(table).getByRole('row', { name: /member@example\.com/ }))
++    expect(member.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(false)
++    expect(member.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(false)
+   })
+ 
+   it('updates an existing user role from the same table', async () => {
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web format:check' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web test' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web lint' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web exec tsc -b' in /home/zyin/dev/momento
+ exited 1 in 2221ms:
+
+> @momento/web@0.1.0 format:check /home/zyin/dev/momento/src/frontend
+> prettier --config package.json --check "{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}" "*.{ts,js,html,json}" "../../tests/frontend/**/*.{ts,tsx}"
+
+Checking formatting...
+[warn] ../../tests/frontend/components/admin/UserManagement.test.tsx
+[warn] Code style issues found in the above file. Run Prettier with --write to fix.
+/home/zyin/dev/momento/src/frontend:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @momento/web@0.1.0 format:check: `prettier --config package.json --check "{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}" "*.{ts,js,html,json}" "../../tests/frontend/**/*.{ts,tsx}"`
+Exit status 1
+
+ succeeded in 3397ms:
+ succeeded in 4034ms:
+
+> @momento/web@0.1.0 lint /home/zyin/dev/momento/src/frontend
+> eslint .
+
+
+/home/zyin/dev/momento/src/frontend/components/ui/GlassSurface.tsx
+  7:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+codex
+The username and Reserved badge now share one line. The Actions cell uses “Concurrency” on screen and “Generation concurrency for admin” as the admin button’s accessible name. I’ll check the rendered layout with both sidebar positions and at 1024 pixels.
+ succeeded in 5595ms:
+
+> @momento/web@0.1.0 test /home/zyin/dev/momento/src/frontend
+> vitest run
+
+
+ RUN  v3.2.7 /home/zyin/dev/momento/src/frontend
+
+(node:302520) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302544) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302523) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302525) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302522) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302524) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302582) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302576) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302521) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302575) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302583) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/viewer/ThumbnailStrip.test.tsx (5 tests) 337ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/mediaCache.test.ts (8 tests) 566ms
+   ✓ accounts for face crops in evictions and namespace clears  515ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > renders the timeline filters for /timeline/photos
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects an administrator from the Admin root to Import
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/pages/Deduplicate.test.tsx (5 tests) 310ms
+ ✓ ../../tests/frontend/pages/Timeline.test.tsx (11 tests) 316ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stdout | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.refreshUsage (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:104:31)
+    at subscribe (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:88:15)
+    at subscribeToStore (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:16139:10)
+    at commitHookEffectListMount (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+
+ ✓ ../../tests/frontend/components/admin/UserManagement.test.tsx (7 tests) 473ms
+ ✓ ../../tests/frontend/hooks/useMapClusters.test.tsx (4 tests) 513ms
+ ✓ ../../tests/frontend/App.test.tsx (9 tests) 427ms
+ ✓ ../../tests/frontend/hooks/useProgressiveImage.test.tsx (3 tests) 751ms
+   ✓ keeps the thumbnail visible during preview decode or failure (true)  317ms
+   ✓ keeps the thumbnail visible during preview decode or failure (false)  311ms
+ ✓ ../../tests/frontend/components/layout/Sidebar.test.tsx (9 tests) 755ms
+ ✓ ../../tests/frontend/pages/Places.test.tsx (6 tests) 711ms
+(node:302887) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302860) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:302938) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useTimeline.test.tsx (4 tests) 328ms
+ ✓ ../../tests/frontend/pages/Settings.test.tsx (8 tests) 1094ms
+   ✓ shows live cache usage, changes from another tab, and an immediate clear  555ms
+ ✓ ../../tests/frontend/hooks/useScheduledAsset.test.tsx (3 tests) 288ms
+ ✓ ../../tests/frontend/pages/Trash.test.tsx (2 tests) 227ms
+ ✓ ../../tests/frontend/components/admin/MetadataPanel.test.tsx (6 tests) 257ms
+ ✓ ../../tests/frontend/components/auth/PasswordChangeForm.test.tsx (5 tests) 261ms
+ ✓ ../../tests/frontend/components/ui/MediaTile.test.tsx (5 tests) 1283ms
+   ✓ MediaTile > only requests a hover preview for video  1134ms
+ ✓ ../../tests/frontend/pages/Faces.test.tsx (11 tests) 1221ms
+   ✓ Faces page > rejects one group without reloading surviving or deleted thumbnails  379ms
+ ✓ ../../tests/frontend/pages/Login.test.tsx (2 tests) 242ms
+ ✓ ../../tests/frontend/components/albums/AlbumView.test.tsx (5 tests) 256ms
+ ✓ ../../tests/frontend/components/layout/Layout.test.tsx (4 tests) 276ms
+(node:303036) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/albums/AddToAlbumModal.test.tsx (2 tests) 276ms
+ ✓ ../../tests/frontend/components/albums/AlbumList.test.tsx (2 tests) 223ms
+(node:303097) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:303089) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/viewer/Lightbox.test.tsx (21 tests) 1907ms
+   ✓ Lightbox > shows the loader on a preview miss, then the contained preview, without requesting the thumbnail  1083ms
+stdout | ../../tests/frontend/context/AuthContext.test.tsx > AuthProvider > clears the session and redirects to login after a 403 response
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.resize (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:374:16)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/mediaCache.ts:13:48
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+stdout | ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts > falls back to memory when IndexedDB cannot open
+Media cache unavailable Error: unavailable
+    at FDBFactory.<anonymous> (/home/zyin/dev/momento/tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts:136:11)
+    at FDBFactory.mockCall (file:///home/zyin/dev/momento/node_modules/.pnpm/@vitest+spy@3.2.7/node_modules/@vitest/spy/dist/index.js:96:15)
+    at FDBFactory.open (file:///home/zyin/dev/momento/node_modules/.pnpm/tinyspy@4.0.4/node_modules/tinyspy/dist/index.js:47:80)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:33
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.read (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:234:31)
+    at local (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:59:38)
+    at resolveMediaAsset (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:73:10)
+
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts (10 tests) 151ms
+ ✓ ../../tests/frontend/components/viewer/MediaDetails.test.tsx (5 tests) 178ms
+(node:303207) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useMediaStreamURL.test.tsx (2 tests) 122ms
+ ✓ ../../tests/frontend/hooks/usePollingStatus.test.tsx (1 test) 123ms
+ ✓ ../../tests/frontend/context/AuthContext.test.tsx (5 tests) 166ms
+(node:303132) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/common/PageErrorBoundary.test.tsx (6 tests) 143ms
+ ✓ ../../tests/frontend/pages/admin/AdminLayout.test.tsx (4 tests) 99ms
+ ✓ ../../tests/frontend/components/ui/CollectionCard.test.tsx (3 tests) 102ms
+ ✓ ../../tests/frontend/components/map/MapView.test.tsx (6 tests) 207ms
+ ✓ ../../tests/frontend/components/timeline/TimelineView.test.tsx (3 tests) 121ms
+ ✓ ../../tests/frontend/components/admin/ImportPanel.test.tsx (3 tests) 152ms
+ ✓ ../../tests/frontend/components/ui/FloatingGlass.test.tsx (4 tests) 103ms
+ ✓ ../../tests/frontend/components/ui/Dialog.test.tsx (2 tests) 105ms
+(node:303357) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/admin/AiPanel.test.tsx (10 tests) 2598ms
+   ✓ AiPanel > renders one status-table row per feature with the five requested job states  497ms
+   ✓ AiPanel > requires confirmation before cleaning a feature  343ms
+   ✓ AiPanel > surfaces status errors, clean errors, and non-success per-feature outcomes  414ms
+ ✓ ../../tests/frontend/components/ui/SelectionBar.test.tsx (2 tests) 114ms
+ ✓ ../../tests/frontend/components/timeline/TimelineScrubber.test.tsx (1 test) 92ms
+ ✓ ../../tests/frontend/context/ThemeContext.test.tsx (3 tests) 89ms
+ ✓ ../../tests/frontend/components/timeline/PhotoGrid.test.tsx (2 tests) 89ms
+ ✓ ../../tests/frontend/components/ui/SearchField.test.tsx (2 tests) 86ms
+ ✓ ../../tests/frontend/components/timeline/DateHeader.test.tsx (1 test) 73ms
+ ✓ ../../tests/frontend/pages/Map.test.tsx (1 test) 88ms
+ ✓ ../../tests/frontend/components/layout/PageLayout.test.tsx (2 tests) 69ms
+ ✓ ../../tests/frontend/components/ui/Button.test.tsx (3 tests) 81ms
+ ✓ ../../tests/frontend/lib/map/mapTileCache.test.ts (4 tests) 73ms
+ ✓ ../../tests/frontend/components/layout/Header.test.tsx (1 test) 65ms
+ ✓ ../../tests/frontend/components/ui/PageState.test.tsx (3 tests) 72ms
+ ✓ ../../tests/frontend/api/client.test.ts (7 tests) 68ms
+ ✓ ../../tests/frontend/components/common/ConfirmationDialog.test.tsx (1 test) 71ms
+ ✓ ../../tests/frontend/components/admin/AdminComponents.test.tsx (2 tests) 70ms
+(node:303682) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/GlassSurface.test.tsx (2 tests) 58ms
+ ✓ ../../tests/frontend/components/timeline/TimelineDateCapsule.test.tsx (2 tests) 38ms
+(node:303800) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useInfiniteScroll.test.tsx (2 tests) 31ms
+ ✓ ../../tests/frontend/components/map/MapClusterMarkers.test.tsx (1 test) 45ms
+ ✓ ../../tests/frontend/components/layout/AndroidAppDownloadLink.test.tsx (2 tests) 75ms
+ ✓ ../../tests/frontend/hooks/useCurrentLocation.test.ts (4 tests) 19ms
+ ✓ ../../tests/frontend/hooks/useTimelineNavigation.test.tsx (11 tests) 41ms
+ ✓ ../../tests/frontend/lib/theme.test.ts (4 tests) 17ms
+ ✓ ../../tests/frontend/components/viewer/ManagedLightbox.test.tsx (1 test) 22ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadScheduler.test.ts (5 tests) 20ms
+ ✓ ../../tests/frontend/lib/timelineDate.test.ts (5 tests) 15ms
+ ✓ ../../tests/frontend/hooks/useLightbox.test.tsx (2 tests) 13ms
+ ✓ ../../tests/frontend/components/media/MediaSelectionOverlay.test.tsx (2 tests) 17ms
+ ✓ ../../tests/frontend/hooks/useMediaQuery.test.ts (1 test) 14ms
+ ✓ ../../tests/frontend/components/map/clusterIcon.test.ts (2 tests) 15ms
+ ✓ ../../tests/frontend/hooks/useMediaSelection.test.tsx (2 tests) 11ms
+ ✓ ../../tests/frontend/api/media/index.test.ts (6 tests) 5ms
+ ✓ ../../tests/frontend/styles/palette.test.ts (28 tests) 5ms
+ ✓ ../../tests/frontend/api/places/index.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/viewerLoadPlan.test.ts (2 tests) 5ms
+ ✓ ../../tests/frontend/lib/mediaLoading/objectUrlCache.test.ts (1 test) 5ms
+ ✓ ../../tests/frontend/api/map.test.ts (7 tests) 4ms
+ ✓ ../../tests/frontend/hooks/useTheme.test.tsx (1 test) 10ms
+ ✓ ../../tests/frontend/api/faces/index.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadSession.test.ts (1 test) 6ms
+ ✓ ../../tests/frontend/api/ai.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/map/tileGrid.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/api/duplicates.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/lib/timelinePresentation.test.ts (5 tests) 2ms
+ ✓ ../../tests/frontend/api/auth.test.ts (2 tests) 7ms
+ ✓ ../../tests/frontend/components/admin/cron.test.ts (2 tests) 2ms
+ ✓ ../../tests/frontend/api/admin.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/lib/queryKeys.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/api/metadata.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/api/albums.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/version.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/lib/mediaFormat.test.ts (9 tests) 2ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/usageFormat.test.ts (6 tests) 2ms
+ ✓ ../../tests/frontend/context/theme.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/api/trash/index.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/hooks/useAlbums.test.ts (1 test) 2ms
+
+ Test Files  94 passed (94)
+      Tests  387 passed (387)
+   Start at  01:19:56
+   Duration  5.19s (transform 2.12s, setup 0ms, collect 13.88s, tests 19.41s, environment 26.62s, prepare 5.00s)
+
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web exec prettier --config package.json --write ../../tests/frontend/components/admin/UserManagement.test.tsx && pnpm --filter @momento/web format:check && pnpm --filter @momento/web build' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+git diff --check && git diff --stat && git log -3 --oneline --no-decorate && ls -la ~/momento_notes/ui-r3/shots' in /home/zyin/dev/momento
+ succeeded in 0ms:
+ src/frontend/components/admin/UserManagement.tsx   | 28 [32m++++++++++++[m[31m-------[m
+ .../components/admin/UserManagement.test.tsx       | 31 [32m+++++++++++++++[m[31m-------[m
+ 2 files changed, 39 insertions(+), 20 deletions(-)
+[33mb410b8d[m Remove Sign out from the web sidebar footer
+[33mf8640fd[m Add a confirmed Sign out action to web Settings
+[33m179b7de[m Bump Android client to 1.0.29
+total 212
+drwxr-xr-x 2 zyin zyin  4096 Dec  6 01:17 .
+drwxr-xr-x 4 zyin zyin  4096 Dec  6 01:18 ..
+-rw-r--r-- 1 zyin zyin 94481 Dec  6 01:17 web-settings-sign-out-confirm.png
+-rw-r--r-- 1 zyin zyin 90047 Dec  6 01:17 web-settings-sign-out.png
+-rw-r--r-- 1 zyin zyin  8528 Dec  6 01:17 web-sidebar-collapsed-after.png
+-rw-r--r-- 1 zyin zyin  6555 Dec  6 01:17 web-sidebar-footer-after.png
+
+ succeeded in 6839ms:
+../../tests/frontend/components/admin/UserManagement.test.tsx 52ms
+
+> @momento/web@0.1.0 format:check /home/zyin/dev/momento/src/frontend
+> prettier --config package.json --check "{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}" "*.{ts,js,html,json}" "../../tests/frontend/**/*.{ts,tsx}"
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> @momento/web@0.1.0 build /home/zyin/dev/momento/src/frontend
+> bash tooling/build.sh
+
+Scope: all 2 workspace projects
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +364
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 364, reused 0, downloaded 364, added 364, done
+.../esbuild@0.25.12/node_modules/esbuild postinstall$ node install.js
+.../esbuild@0.25.12/node_modules/esbuild postinstall: Done
+
+devDependencies:
++ turbo 2.7.5
+
+Done in 1.1s
+vite v6.4.1 building for production...
+
+(!) outDir /home/zyin/dev/momento/build/frontend/run.ifIJzy/export is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+✓ 1978 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../export/index.html                                      0.70 kB │ gzip:   0.38 kB
+../../../export/assets/Map-Dgihpmma.css                        15.04 kB │ gzip:   6.38 kB
+../../../export/assets/index-D0DXO2Nh.css                      49.03 kB │ gzip:   9.56 kB
+../../../export/assets/index-BXy7YXbs.js                        0.07 kB │ gzip:   0.08 kB
+../../../export/assets/useQuery-B6_lnycY.js                     0.10 kB │ gzip:   0.11 kB
+../../../export/assets/x-DMya6OSI.js                            0.33 kB │ gzip:   0.26 kB
+../../../export/assets/useMediaQuery-DYjkUGGv.js                0.39 kB │ gzip:   0.26 kB
+../../../export/assets/ConfirmationDialog-xq4xBWhX.js           0.51 kB │ gzip:   0.34 kB
+../../../export/assets/PhotoGrid-DE9OaJIl.js                    0.54 kB │ gzip:   0.36 kB
+../../../export/assets/play-DOeWBWLx.js                         0.74 kB │ gzip:   0.38 kB
+../../../export/assets/PageLayout-xQrw9del.js                   0.90 kB │ gzip:   0.46 kB
+../../../export/assets/SelectionBar-D_RZ4jhK.js                 1.58 kB │ gzip:   0.89 kB
+../../../export/assets/useInfiniteScroll-D4rUZVRO.js            1.59 kB │ gzip:   0.72 kB
+../../../export/assets/PasswordChangeForm-qhuiIekD.js           2.48 kB │ gzip:   1.13 kB
+../../../export/assets/useCollectionScrollAnchor-BgdO9fQK.js    2.64 kB │ gzip:   1.28 kB
+../../../export/assets/Dialog-CfkJXzBr.js                       2.90 kB │ gzip:   1.34 kB
+../../../export/assets/useMediaSelection-DSnWrwP7.js            3.01 kB │ gzip:   1.08 kB
+../../../export/assets/useMutation-B2vdIING.js                  3.10 kB │ gzip:   1.28 kB
+../../../export/assets/useMediaStreamURL-D21llpn9.js            3.73 kB │ gzip:   1.72 kB
+../../../export/assets/Login-zBR0RvgO.js                        4.14 kB │ gzip:   1.68 kB
+../../../export/assets/CollectionCard-CXYRrEZ5.js               4.36 kB │ gzip:   1.81 kB
+../../../export/assets/Trash-C929b1xY.js                        4.36 kB │ gzip:   2.03 kB
+../../../export/assets/Places-B17ekCq_.js                       5.88 kB │ gzip:   2.25 kB
+../../../export/assets/Deduplicate-BhgRpSG7.js                  6.34 kB │ gzip:   2.72 kB
+../../../export/assets/Settings-32Kwk1nz.js                     8.57 kB │ gzip:   3.06 kB
+../../../export/assets/MediaTile-wNHwbAfO.js                    8.89 kB │ gzip:   3.23 kB
+../../../export/assets/Albums-DxbtVUfV.js                      10.14 kB │ gzip:   4.00 kB
+../../../export/assets/queryKeys-ZvhMG7tR.js                   11.43 kB │ gzip:   4.01 kB
+../../../export/assets/Faces-CVUtht40.js                       12.67 kB │ gzip:   4.70 kB
+../../../export/assets/useLightbox-D4Qy8oIX.js                 23.36 kB │ gzip:   8.54 kB
+../../../export/assets/Timeline-CgpvBrTp.js                    27.13 kB │ gzip:   9.31 kB
+../../../export/assets/AdminLayout-B1KQwoGe.js                 33.09 kB │ gzip:   9.68 kB
+../../../export/assets/Map-Lbf2q2GB.js                        169.46 kB │ gzip:  51.12 kB
+../../../export/assets/index-BxFHwOG3.js                      353.86 kB │ gzip: 116.68 kB
+✓ built in 1.53s
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+mkdir -p "$TMPDIR"
+uv run --offline --no-project --with playwright python - <<'"'PY'
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+class Assets(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/admin/users':
+            self.path = '/index.html'
+        super().do_GET()
+    def log_message(self, *args):
+        pass
+
+shots = Path.home() / 'momento_notes/ui-r3/shots'
+def user(id, username, role, reserved, active):
+    return dict(id=id, username=username, email=f'{username}@example.com', role=role,
+                isReserved=reserved, isActive=active, mustChangePassword=False,
+                generationConcurrency=None, createdAt='2024-01-01T00:00:00Z')
+users = [user(1,'admin','admin',True,True), user(2,'alex','user',False,True), user(3,'casey','user',False,False)]
+def fixture(route):
+    url = urlsplit(route.request.url)
+    if url.hostname "'!= '"'127.0.0.1':
+        return route.abort()
+    if url.path == '/api/v1/user/get':
+        return route.fulfill(json=users[0])
+    if url.path == '/api/v1/user/list':
+        return route.fulfill(json=dict(users=users,generationConcurrencyDefault=2,generationConcurrencyMaximum=8))
+    if url.path == '/api/v1/client/capabilities':
+        return route.fulfill(json={'features': {'mediaLoadSessions': False}})
+    if url.path.startswith('/api/'):
+        return route.fulfill(status=404)
+    route.continue_()
+
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(Assets, directory='dist/frontend')) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        browser = pw.chromium.launch(executable_path='/opt/google/chrome/chrome')
+        page = browser.new_page(viewport={'width':1440,'height':900}, reduced_motion='reduce')
+        page.route('**/*', fixture)
+        page.goto(f'http://127.0.0.1:{server.server_port}/admin/users')
+        table = page.get_by_role('table', name='Managed users')
+        admin = table.get_by_role('row', name=__import__('re').compile('admin@example.com'))
+        sidebar = page.get_by_role('complementary')
+        def capture(label):
+            cells = admin.get_by_role('cell')
+            expect(cells).to_have_count(5)
+            for name in ('admin','Reserved'):
+                expect(cells.nth(0).get_by_text(name, exact=True)).to_be_in_viewport(ratio=1)
+            actions = cells.nth(4)
+            expect(actions.get_by_role('button',name='Deactivate')).to_be_disabled()
+            expect(actions.get_by_role('button',name='Generation concurrency for admin')).to_be_enabled()
+            for b in actions.get_by_role('button').all():
+                expect(b).to_be_in_viewport(ratio=1)
+            page.evaluate(\"document.fonts.ready\")
+            result = table.evaluate('''t => {
+              const rect = e => e.getBoundingClientRect()
+              const inside = (b,c) => b.left >= c.left-1 && b.right <= c.right+1 && b.top >= c.top-1 && b.bottom <= c.bottom+1
+              const hs = [...t.tHead.rows[0].cells].map(rect)
+              const box = rect(t.parentElement)
+              for (const row of t.tBodies[0].rows) {
+                for (const [i,cell] of [...row.cells].entries()) {
+                  const r = rect(cell)
+                  if (Math.abs(r.left-hs[i].left)>1 || Math.abs(r.right-hs[i].right)>1) throw Error('header alignment')
+                  for (const control of cell.querySelectorAll('button, select, span')) {
+                    const b = rect(control)
+                    if ("'!inside(b,r) || !inside(b,box)) throw Error('"'clipped control: '+control.textContent)
+                  }
+                }
+              }
+              const [name,badge] = [...t.tBodies[0].rows[0].cells[0].children].map(rect)
+              if (name.right>badge.left || name.bottom<badge.top || badge.bottom<name.top) throw Error('badge position')
+              return {tableWidth:Math.round(rect(t).width), availableWidth:t.parentElement.clientWidth, actionLines:new Set([...t.tBodies[0].rows[0].querySelectorAll('button')].map(el=>rect(el).top)).size}
+            }''')
+            print(label,result,flush=True)
+            page.mouse.move(10,885)
+            page.screenshot(path=shots/f'users-table-{label}.png',animations='disabled')
+        expand = sidebar.get_by_role('button',name='Expand Sidebar')
+        expect(expand).to_be_visible()
+        capture('rail-collapsed')
+        expand.click()
+        expect(sidebar.get_by_role('button',name='Collapse Sidebar')).to_be_visible()
+        capture('sidebar-expanded')
+        page.set_viewport_size({'width':1024,'height':900})
+        capture('narrow')
+        admin.get_by_role('button',name='Generation concurrency for admin').click()
+        expect(page.get_by_role('dialog',name='Generation concurrency for admin')).to_be_visible()
+        browser.close()
+    finally:
+        server.shutdown()
+PY" in /home/zyin/dev/momento
+ exited 1 in 5844ms:
+rail-collapsed {'tableWidth': 1228, 'availableWidth': 1228, 'actionLines': 1}
+sidebar-expanded {'tableWidth': 1020, 'availableWidth': 1020, 'actionLines': 1}
+Traceback (most recent call last):
+  File "<stdin>", line 86, in <module>
+  File "<stdin>", line 55, in capture
+  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/sync_api/_generated.py", line 14801, in to_be_in_viewport
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.to_be_in_viewport(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            ratio=ratio, timeout=to_milliseconds(timeout)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )
+        ^
+    )
+    ^
+  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 911, in to_be_in_viewport
+    await self._expect_impl(
+    ...<5 lines>...
+    )
+  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        AssertionError(
+        ^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        self._is_soft,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/zyin/.cache/uv/archive-v0/uCHcrHvJ6hNJioJZ/lib/python3.14/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be in viewport
+Actual value: viewport ratio 0.8681161403656006 
+Call log:
+  - Expect "to_be_in_viewport" get_by_role("table", name="Managed users").get_by_role("row", name=re.compile(r"admin@example.com")).get_by_role("cell").nth(4).get_by_role("button").first with timeout 5000ms
+  - waiting for get_by_role("table", name="Managed users").get_by_role("row", name=re.compile(r"admin@example.com")).get_by_role("cell").nth(4).get_by_role("button").first
+    14 × locator resolved to <button type="button" title="Generation concurrency for admin" aria-label="Generation concurrency for admin" class="press inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 select-none whitespace-nowrap transition-[background-color,color,opacity,transform] duration-quick ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40 bg-transparent t…>Concurrency</button>
+       - unexpected value "viewport ratio 0.8681161403656006"
+
+Aria snapshot:
+- button "Generation concurrency for admin": Concurrency
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+uv run --offline --no-project --with playwright python - <<'"'PY'
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+class Assets(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/admin/users':
+            self.path = '/index.html'
+        super().do_GET()
+    def log_message(self, *args):
+        pass
+
+shots = Path.home() / 'momento_notes/ui-r3/shots'
+def user(id, username, role, reserved, active):
+    return dict(id=id, username=username, email=f'{username}@example.com', role=role,
+                isReserved=reserved, isActive=active, mustChangePassword=False,
+                generationConcurrency=None, createdAt='2024-01-01T00:00:00Z')
+users = [user(1,'admin','admin',True,True), user(2,'alex','user',False,True), user(3,'casey','user',False,False)]
+def fixture(route):
+    url = urlsplit(route.request.url)
+    if url.hostname "'!= '"'127.0.0.1':
+        return route.abort()
+    if url.path == '/api/v1/user/get':
+        return route.fulfill(json=users[0])
+    if url.path == '/api/v1/user/list':
+        return route.fulfill(json=dict(users=users,generationConcurrencyDefault=2,generationConcurrencyMaximum=8))
+    if url.path == '/api/v1/client/capabilities':
+        return route.fulfill(json={'features': {'mediaLoadSessions': False}})
+    if url.path.startswith('/api/'):
+        return route.fulfill(status=404)
+    route.continue_()
+
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(Assets, directory='dist/frontend')) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        browser = pw.chromium.launch(executable_path='/opt/google/chrome/chrome')
+        page = browser.new_page(viewport={'width':1440,'height':900}, reduced_motion='reduce')
+        page.route('**/*', fixture)
+        page.goto(f'http://127.0.0.1:{server.server_port}/admin/users')
+        table = page.get_by_role('table', name='Managed users')
+        admin = table.get_by_role('row', name=__import__('re').compile('admin@example.com'))
+        sidebar = page.get_by_role('complementary')
+        def capture(label):
+            cells = admin.get_by_role('cell')
+            expect(cells).to_have_count(5)
+            for name in ('admin','Reserved'):
+                expect(cells.nth(0).get_by_text(name, exact=True)).to_be_in_viewport(ratio=1)
+            actions = cells.nth(4)
+            expect(actions.get_by_role('button',name='Deactivate')).to_be_disabled()
+            expect(actions.get_by_role('button',name='Generation concurrency for admin')).to_be_enabled()
+            print(label,table.evaluate('t=>[t.parentElement.clientWidth,t.clientWidth,...[...t.rows[1].cells].map(c=>[c.clientWidth,getComputedStyle(c).fontSize])]'),flush=True)
+            for b in actions.get_by_role('button').all():
+                pass
+            page.evaluate(\"document.fonts.ready\")
+            result = table.evaluate('''t => {
+              const rect = e => e.getBoundingClientRect()
+              const inside = (b,c) => b.left >= c.left-1 && b.right <= c.right+1 && b.top >= c.top-1 && b.bottom <= c.bottom+1
+              const hs = [...t.tHead.rows[0].cells].map(rect)
+              const box = rect(t.parentElement)
+              for (const row of t.tBodies[0].rows) {
+                for (const [i,cell] of [...row.cells].entries()) {
+                  const r = rect(cell)
+                  if (Math.abs(r.left-hs[i].left)>1 || Math.abs(r.right-hs[i].right)>1) throw Error('header alignment')
+                  for (const control of cell.querySelectorAll('button, select, span')) {
+                    const b = rect(control)
+                    if ("'!inside(b,r)) throw Error('"'clipped control: '+control.textContent)
+                  }
+                }
+              }
+              const [name,badge] = [...t.tBodies[0].rows[0].cells[0].children].map(rect)
+              if (name.right>badge.left || name.bottom<badge.top || badge.bottom<name.top) throw Error('badge position')
+              return {tableWidth:Math.round(rect(t).width), availableWidth:t.parentElement.clientWidth, actionLines:new Set([...t.tBodies[0].rows[0].querySelectorAll('button')].map(el=>rect(el).top)).size}
+            }''')
+            print(label,result,flush=True)
+            page.mouse.move(10,885)
+            page.screenshot(path=shots/f'users-table-{label}.png',animations='disabled')
+        expand = sidebar.get_by_role('button',name='Expand Sidebar')
+        expect(expand).to_be_visible()
+        capture('rail-collapsed')
+        expand.click()
+        expect(sidebar.get_by_role('button',name='Collapse Sidebar')).to_be_visible()
+        capture('sidebar-expanded')
+        page.set_viewport_size({'width':1024,'height':900})
+        capture('narrow')
+        admin.get_by_role('button',name='Generation concurrency for admin').click()
+        expect(page.get_by_role('dialog',name='Generation concurrency for admin')).to_be_visible()
+        browser.close()
+    finally:
+        server.shutdown()
+PY" in /home/zyin/dev/momento
+ succeeded in 797ms:
+rail-collapsed [1228, 1228, [216, '14px'], [248, '14px'], [170, '14px'], [137, '14px'], [458, '14px']]
+rail-collapsed {'tableWidth': 1228, 'availableWidth': 1228, 'actionLines': 1}
+sidebar-expanded [1020, 1020, [180, '14px'], [206, '14px'], [141, '14px'], [113, '14px'], [381, '14px']]
+sidebar-expanded {'tableWidth': 1020, 'availableWidth': 1020, 'actionLines': 1}
+narrow [620, 646, [144, '14px'], [165, '14px'], [113, '14px'], [91, '14px'], [133, '14px']]
+narrow {'tableWidth': 646, 'availableWidth': 620, 'actionLines': 3}
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+sed -i '"'/<table aria-label=\"Managed users\"/,/<\\/table>/s/px-3 py-3/px-2 py-3 xl:px-4/g' src/frontend/components/admin/UserManagement.tsx
+git diff --check" in /home/zyin/dev/momento
+ succeeded in 0ms:
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web test' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web format:check' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web lint' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web exec tsc -b' in /home/zyin/dev/momento
+ succeeded in 2367ms:
+
+> @momento/web@0.1.0 format:check /home/zyin/dev/momento/src/frontend
+> prettier --config package.json --check "{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}" "*.{ts,js,html,json}" "../../tests/frontend/**/*.{ts,tsx}"
+
+Checking formatting...
+All matched files use Prettier code style!
+
+ succeeded in 3478ms:
+ succeeded in 3996ms:
+
+> @momento/web@0.1.0 lint /home/zyin/dev/momento/src/frontend
+> eslint .
+
+
+/home/zyin/dev/momento/src/frontend/components/ui/GlassSurface.tsx
+  7:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+ succeeded in 5634ms:
+
+> @momento/web@0.1.0 test /home/zyin/dev/momento/src/frontend
+> vitest run
+
+
+ RUN  v3.2.7 /home/zyin/dev/momento/src/frontend
+
+(node:306176) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306177) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306174) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306192) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306180) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306179) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306211) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306242) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306195) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306175) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useTimeline.test.tsx (4 tests) 325ms
+ ✓ ../../tests/frontend/components/viewer/ThumbnailStrip.test.tsx (5 tests) 365ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > renders the timeline filters for /timeline/documents
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/pages/Timeline.test.tsx (11 tests) 268ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/mediaCache.test.ts (8 tests) 569ms
+   ✓ accounts for face crops in evictions and namespace clears  512ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stdout | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.refreshUsage (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:104:31)
+    at subscribe (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:88:15)
+    at subscribeToStore (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:16139:10)
+    at commitHookEffectListMount (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+
+ ✓ ../../tests/frontend/App.test.tsx (9 tests) 412ms
+ ✓ ../../tests/frontend/components/admin/UserManagement.test.tsx (7 tests) 472ms
+ ✓ ../../tests/frontend/hooks/useMapClusters.test.tsx (4 tests) 516ms
+ ✓ ../../tests/frontend/hooks/useProgressiveImage.test.tsx (3 tests) 752ms
+   ✓ keeps the thumbnail visible during preview decode or failure (true)  318ms
+   ✓ keeps the thumbnail visible during preview decode or failure (false)  314ms
+ ✓ ../../tests/frontend/components/layout/Sidebar.test.tsx (9 tests) 682ms
+(node:306523) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Places.test.tsx (6 tests) 743ms
+(node:306500) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:306592) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Settings.test.tsx (8 tests) 1062ms
+   ✓ shows live cache usage, changes from another tab, and an immediate clear  562ms
+ ✓ ../../tests/frontend/hooks/useScheduledAsset.test.tsx (3 tests) 300ms
+ ✓ ../../tests/frontend/components/layout/Layout.test.tsx (4 tests) 247ms
+ ✓ ../../tests/frontend/pages/Faces.test.tsx (11 tests) 1126ms
+   ✓ Faces page > rejects one group without reloading surviving or deleted thumbnails  344ms
+ ✓ ../../tests/frontend/components/ui/MediaTile.test.tsx (5 tests) 1240ms
+   ✓ MediaTile > only requests a hover preview for video  1126ms
+ ✓ ../../tests/frontend/components/albums/AddToAlbumModal.test.tsx (2 tests) 257ms
+ ✓ ../../tests/frontend/pages/Deduplicate.test.tsx (5 tests) 310ms
+ ✓ ../../tests/frontend/components/auth/PasswordChangeForm.test.tsx (5 tests) 293ms
+(node:306656) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/albums/AlbumView.test.tsx (5 tests) 264ms
+ ✓ ../../tests/frontend/components/admin/MetadataPanel.test.tsx (6 tests) 321ms
+(node:306691) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Login.test.tsx (2 tests) 288ms
+ ✓ ../../tests/frontend/pages/Trash.test.tsx (2 tests) 286ms
+ ✓ ../../tests/frontend/components/albums/AlbumList.test.tsx (2 tests) 237ms
+(node:306762) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/viewer/MediaDetails.test.tsx (5 tests) 127ms
+(node:306739) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts > falls back to memory when IndexedDB cannot open
+Media cache unavailable Error: unavailable
+    at FDBFactory.<anonymous> (/home/zyin/dev/momento/tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts:136:11)
+    at FDBFactory.mockCall (file:///home/zyin/dev/momento/node_modules/.pnpm/@vitest+spy@3.2.7/node_modules/@vitest/spy/dist/index.js:96:15)
+    at FDBFactory.open (file:///home/zyin/dev/momento/node_modules/.pnpm/tinyspy@4.0.4/node_modules/tinyspy/dist/index.js:47:80)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:33
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.read (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:234:31)
+    at local (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:59:38)
+    at resolveMediaAsset (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:73:10)
+
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts (10 tests) 169ms
+ ✓ ../../tests/frontend/components/viewer/Lightbox.test.tsx (21 tests) 1970ms
+   ✓ Lightbox > shows the loader on a preview miss, then the contained preview, without requesting the thumbnail  1069ms
+stdout | ../../tests/frontend/context/AuthContext.test.tsx > AuthProvider > clears the session and redirects to login after a 403 response
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.resize (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:374:16)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/mediaCache.ts:13:48
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+ ✓ ../../tests/frontend/hooks/useMediaStreamURL.test.tsx (2 tests) 127ms
+ ✓ ../../tests/frontend/hooks/usePollingStatus.test.tsx (1 test) 130ms
+ ✓ ../../tests/frontend/components/common/PageErrorBoundary.test.tsx (6 tests) 133ms
+ ✓ ../../tests/frontend/context/AuthContext.test.tsx (5 tests) 161ms
+(node:306882) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/SelectionBar.test.tsx (2 tests) 129ms
+ ✓ ../../tests/frontend/components/admin/ImportPanel.test.tsx (3 tests) 170ms
+ ✓ ../../tests/frontend/components/ui/Dialog.test.tsx (2 tests) 106ms
+ ✓ ../../tests/frontend/components/map/MapView.test.tsx (6 tests) 237ms
+ ✓ ../../tests/frontend/components/timeline/TimelineView.test.tsx (3 tests) 138ms
+(node:306965) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/FloatingGlass.test.tsx (4 tests) 102ms
+(node:307000) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/CollectionCard.test.tsx (3 tests) 116ms
+ ✓ ../../tests/frontend/components/timeline/TimelineScrubber.test.tsx (1 test) 88ms
+ ✓ ../../tests/frontend/components/admin/AiPanel.test.tsx (10 tests) 2627ms
+   ✓ AiPanel > renders one status-table row per feature with the five requested job states  496ms
+   ✓ AiPanel > requires confirmation before cleaning a feature  357ms
+   ✓ AiPanel > surfaces status errors, clean errors, and non-success per-feature outcomes  397ms
+ ✓ ../../tests/frontend/pages/admin/AdminLayout.test.tsx (4 tests) 111ms
+ ✓ ../../tests/frontend/components/timeline/PhotoGrid.test.tsx (2 tests) 88ms
+ ✓ ../../tests/frontend/context/ThemeContext.test.tsx (3 tests) 108ms
+ ✓ ../../tests/frontend/pages/Map.test.tsx (1 test) 87ms
+ ✓ ../../tests/frontend/components/ui/SearchField.test.tsx (2 tests) 79ms
+ ✓ ../../tests/frontend/lib/map/mapTileCache.test.ts (4 tests) 71ms
+ ✓ ../../tests/frontend/components/ui/Button.test.tsx (3 tests) 73ms
+ ✓ ../../tests/frontend/components/layout/AndroidAppDownloadLink.test.tsx (2 tests) 70ms
+ ✓ ../../tests/frontend/components/timeline/DateHeader.test.tsx (1 test) 86ms
+ ✓ ../../tests/frontend/components/ui/PageState.test.tsx (3 tests) 85ms
+ ✓ ../../tests/frontend/components/common/ConfirmationDialog.test.tsx (1 test) 78ms
+ ✓ ../../tests/frontend/components/layout/PageLayout.test.tsx (2 tests) 74ms
+ ✓ ../../tests/frontend/components/admin/AdminComponents.test.tsx (2 tests) 76ms
+ ✓ ../../tests/frontend/api/client.test.ts (7 tests) 71ms
+ ✓ ../../tests/frontend/components/ui/GlassSurface.test.tsx (2 tests) 60ms
+ ✓ ../../tests/frontend/components/layout/Header.test.tsx (1 test) 61ms
+(node:307332) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useTimelineNavigation.test.tsx (11 tests) 45ms
+ ✓ ../../tests/frontend/hooks/useInfiniteScroll.test.tsx (2 tests) 28ms
+ ✓ ../../tests/frontend/components/timeline/TimelineDateCapsule.test.tsx (2 tests) 41ms
+(node:307423) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/viewer/ManagedLightbox.test.tsx (1 test) 19ms
+ ✓ ../../tests/frontend/components/map/MapClusterMarkers.test.tsx (1 test) 44ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadScheduler.test.ts (5 tests) 22ms
+ ✓ ../../tests/frontend/hooks/useCurrentLocation.test.ts (4 tests) 27ms
+ ✓ ../../tests/frontend/lib/theme.test.ts (4 tests) 15ms
+ ✓ ../../tests/frontend/lib/timelineDate.test.ts (5 tests) 15ms
+ ✓ ../../tests/frontend/components/media/MediaSelectionOverlay.test.tsx (2 tests) 18ms
+ ✓ ../../tests/frontend/components/map/clusterIcon.test.ts (2 tests) 15ms
+ ✓ ../../tests/frontend/hooks/useMediaQuery.test.ts (1 test) 14ms
+ ✓ ../../tests/frontend/hooks/useLightbox.test.tsx (2 tests) 12ms
+ ✓ ../../tests/frontend/hooks/useMediaSelection.test.tsx (2 tests) 12ms
+ ✓ ../../tests/frontend/api/media/index.test.ts (6 tests) 7ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadSession.test.ts (1 test) 6ms
+ ✓ ../../tests/frontend/hooks/useTheme.test.tsx (1 test) 10ms
+ ✓ ../../tests/frontend/lib/mediaLoading/objectUrlCache.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/viewerLoadPlan.test.ts (2 tests) 6ms
+ ✓ ../../tests/frontend/api/auth.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/styles/palette.test.ts (28 tests) 8ms
+ ✓ ../../tests/frontend/api/map.test.ts (7 tests) 4ms
+ ✓ ../../tests/frontend/api/duplicates.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/lib/map/tileGrid.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/api/faces/index.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/api/places/index.test.ts (3 tests) 3ms
+ ✓ ../../tests/frontend/api/ai.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/api/albums.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/queryKeys.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/api/admin.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaFormat.test.ts (9 tests) 3ms
+ ✓ ../../tests/frontend/components/admin/cron.test.ts (2 tests) 2ms
+ ✓ ../../tests/frontend/lib/timelinePresentation.test.ts (5 tests) 3ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/usageFormat.test.ts (6 tests) 2ms
+ ✓ ../../tests/frontend/api/trash/index.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/api/metadata.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/context/theme.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/lib/version.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/hooks/useAlbums.test.ts (1 test) 1ms
+
+ Test Files  94 passed (94)
+      Tests  387 passed (387)
+   Start at  01:21:06
+   Duration  5.24s (transform 1.82s, setup 0ms, collect 13.36s, tests 19.57s, environment 26.80s, prepare 4.94s)
+
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+pnpm --filter @momento/web build && mkdir -p "$TMPDIR" && uv run --offline --no-project --with playwright python - <<'"'PY'
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+
+class Assets(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/admin/users':
+            self.path = '/index.html'
+        super().do_GET()
+    def log_message(self, *args):
+        pass
+
+shots = Path.home() / 'momento_notes/ui-r3/shots'
+def user(id, username, role, reserved, active):
+    return dict(id=id, username=username, email=f'{username}@example.com', role=role,
+                isReserved=reserved, isActive=active, mustChangePassword=False,
+                generationConcurrency=None, createdAt='2024-01-01T00:00:00Z')
+users = [user(1,'admin','admin',True,True), user(2,'alex','user',False,True), user(3,'casey','user',False,False)]
+def fixture(route):
+    url = urlsplit(route.request.url)
+    if url.hostname "'!= '"'127.0.0.1':
+        return route.abort()
+    if url.path == '/api/v1/user/get':
+        return route.fulfill(json=users[0])
+    if url.path == '/api/v1/user/list':
+        return route.fulfill(json=dict(users=users,generationConcurrencyDefault=2,generationConcurrencyMaximum=8))
+    if url.path == '/api/v1/client/capabilities':
+        return route.fulfill(json={'features': {'mediaLoadSessions': False}})
+    if url.path.startswith('/api/'):
+        return route.fulfill(status=404)
+    route.continue_()
+
+with ThreadingHTTPServer(('127.0.0.1', 0), partial(Assets, directory='dist/frontend')) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        browser = pw.chromium.launch(executable_path='/opt/google/chrome/chrome')
+        page = browser.new_page(viewport={'width':1440,'height':900}, reduced_motion='reduce')
+        page.route('**/*', fixture)
+        page.goto(f'http://127.0.0.1:{server.server_port}/admin/users')
+        table = page.get_by_role('table', name='Managed users')
+        admin = table.get_by_role('row', name=__import__('re').compile('admin@example.com'))
+        sidebar = page.get_by_role('complementary')
+        def capture(label):
+            cells = admin.get_by_role('cell')
+            expect(cells).to_have_count(5)
+            for name in ('admin','Reserved'):
+                expect(cells.nth(0).get_by_text(name, exact=True)).to_be_in_viewport(ratio=1)
+            actions = cells.nth(4)
+            expect(actions.get_by_role('button',name='Deactivate')).to_be_disabled()
+            expect(actions.get_by_role('button',name='Generation concurrency for admin')).to_be_enabled()
+            for b in actions.get_by_role('button').all():
+                expect(b).to_be_in_viewport(ratio=1)
+            page.evaluate(\"document.fonts.ready\")
+            result = table.evaluate('''t => {
+              const rect = e => e.getBoundingClientRect()
+              const inside = (b,c) => b.left >= c.left-1 && b.right <= c.right+1 && b.top >= c.top-1 && b.bottom <= c.bottom+1
+              const hs = [...t.tHead.rows[0].cells].map(rect)
+              const box = rect(t.parentElement)
+              for (const row of t.tBodies[0].rows) {
+                for (const [i,cell] of [...row.cells].entries()) {
+                  const r = rect(cell)
+                  if (Math.abs(r.left-hs[i].left)>1 || Math.abs(r.right-hs[i].right)>1) throw Error('header alignment')
+                  for (const control of cell.querySelectorAll('button, select, span')) {
+                    const b = rect(control)
+                    if ("'!inside(b,r) || !inside(b,box)) throw Error('"'clipped control: '+control.textContent)
+                  }
+                }
+              }
+              const [name,badge] = [...t.tBodies[0].rows[0].cells[0].children].map(rect)
+              if (name.right>badge.left || name.bottom<badge.top || badge.bottom<name.top) throw Error('badge position')
+              return {tableWidth:Math.round(rect(t).width), availableWidth:t.parentElement.clientWidth, actionLines:new Set([...t.tBodies[0].rows[0].querySelectorAll('button')].map(el=>rect(el).top)).size}
+            }''')
+            print(label,result,flush=True)
+            page.mouse.move(10,885)
+            page.screenshot(path=shots/f'users-table-{label}.png',animations='disabled')
+        expand = sidebar.get_by_role('button',name='Expand Sidebar')
+        expect(expand).to_be_visible()
+        capture('rail-collapsed')
+        expand.click()
+        expect(sidebar.get_by_role('button',name='Collapse Sidebar')).to_be_visible()
+        capture('sidebar-expanded')
+        page.set_viewport_size({'width':1024,'height':900})
+        capture('narrow')
+        admin.get_by_role('button',name='Generation concurrency for admin').click()
+        expect(page.get_by_role('dialog',name='Generation concurrency for admin')).to_be_visible()
+        users[2]['email'] = 'a' * 64 + '@example.com'
+        page.reload()
+        expect(table.get_by_text(users[2]['email'])).to_be_visible()
+        result = table.evaluate('''t => {
+            const scroller=t.parentElement
+            if (scroller.scrollWidth <= scroller.clientWidth || scroller.scrollLeft "'!== 0) throw Error('"'scroll fallback')
+            if (document.documentElement.scrollWidth > innerWidth) throw Error('page overflow')
+            scroller.scrollLeft = scroller.scrollWidth
+            return {available:scroller.clientWidth, full:scroller.scrollWidth, scrolled:scroller.scrollLeft}
+        }''')
+        for button in admin.get_by_role('button').all():
+            expect(button).to_be_in_viewport(ratio=1)
+        print('Long email scroll fallback',result,flush=True)
+        browser.close()
+    finally:
+        server.shutdown()
+PY" in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+git --no-pager diff --no-color' in /home/zyin/dev/momento
+ succeeded in 0ms:
+diff --git a/src/frontend/components/admin/UserManagement.tsx b/src/frontend/components/admin/UserManagement.tsx
+index 340028c..db921f4 100644
+--- a/src/frontend/components/admin/UserManagement.tsx
++++ b/src/frontend/components/admin/UserManagement.tsx
+@@ -117,13 +117,14 @@ function UsersTable({
+ }) {
+   return (
+     <div className="hairline overflow-x-auto rounded-md bg-card">
+-      <table aria-label="Managed users" className="w-full min-w-[780px] text-callout">
++      <table aria-label="Managed users" className="w-full whitespace-nowrap text-callout">
+         <thead className="hairline-b bg-muted/40">
+           <tr>
+             {['Username', 'Email', 'Role', 'Status', 'Actions'].map((label) => (
+               <th
+                 key={label}
+-                className="px-4 py-3 text-left text-footnote font-semibold text-muted-foreground"
++                scope="col"
++                className="px-2 py-3 xl:px-4 text-left text-footnote font-semibold text-muted-foreground"
+               >
+                 {label}
+               </th>
+@@ -134,6 +135,7 @@ function UsersTable({
+           {users.map((user) => {
+             const protectedUser = user.isReserved || user.id === currentUserId
+             const busy = busyUserIds.has(user.id)
++            const concurrencyLabel = `Generation concurrency for ${user.username}`
+             const protectedTitle = user.isReserved
+               ? 'The reserved admin account cannot be deactivated or deleted'
+               : 'The current account cannot be deactivated or deleted'
+@@ -143,7 +145,7 @@ function UsersTable({
+                 key={user.id}
+                 className="transition-colors duration-quick hover:bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))]"
+               >
+-                <td className="px-4 py-3 font-medium text-foreground">
++                <td className="px-2 py-3 xl:px-4 font-medium text-foreground">
+                   <span>{user.username}</span>
+                   {user.isReserved && (
+                     <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-caption font-semibold text-secondary-foreground">
+@@ -151,8 +153,8 @@ function UsersTable({
+                     </span>
+                   )}
+                 </td>
+-                <td className="px-4 py-3 text-muted-foreground">{user.email}</td>
+-                <td className="px-4 py-3">
++                <td className="px-2 py-3 xl:px-4 text-muted-foreground">{user.email}</td>
++                <td className="px-2 py-3 xl:px-4">
+                   <label htmlFor={`role-${user.id}`} className="sr-only">
+                     Role for {user.username}
+                   </label>
+@@ -168,17 +170,23 @@ function UsersTable({
+                     <option value="admin">Admin</option>
+                   </select>
+                 </td>
+-                <td className="px-4 py-3">
++                <td className="px-2 py-3 xl:px-4">
+                   <span
+                     className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${user.isActive ? 'bg-secondary text-foreground' : 'bg-destructive/10 text-destructive'}`}
+                   >
+                     {user.isActive ? 'Active' : 'Inactive'}
+                   </span>
+                 </td>
+-                <td className="px-4 py-3">
+-                  <div className="flex items-center gap-1">
+-                    <Button size="sm" variant="plain" onClick={() => onEditLimit(user)}>
+-                      Generation concurrency
++                <td className="px-2 py-3 xl:px-4">
++                  <div className="flex flex-wrap items-center gap-1">
++                    <Button
++                      size="sm"
++                      variant="plain"
++                      aria-label={concurrencyLabel}
++                      title={concurrencyLabel}
++                      onClick={() => onEditLimit(user)}
++                    >
++                      Concurrency
+                     </Button>
+                     <Button
+                       size="sm"
+diff --git a/tests/frontend/components/admin/UserManagement.test.tsx b/tests/frontend/components/admin/UserManagement.test.tsx
+index 4932c19..ebb3941 100644
+--- a/tests/frontend/components/admin/UserManagement.test.tsx
++++ b/tests/frontend/components/admin/UserManagement.test.tsx
+@@ -1,5 +1,5 @@
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+-import { cleanup, render, screen } from '@testing-library/react'
++import { cleanup, render, screen, within } from '@testing-library/react'
+ import userEvent from '@testing-library/user-event'
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+ 
+@@ -106,7 +106,7 @@ describe('UserManagement', () => {
+     renderUserManagement()
+     const edit = () =>
+       screen
+-        .findByRole('button', { name: 'Generation concurrency' })
++        .findByRole('button', { name: 'Generation concurrency for member' })
+         .then((b) => userEvent.click(b))
+     await edit()
+     const input = screen.getByPlaceholderText('Default (2)')
+@@ -181,14 +181,25 @@ describe('UserManagement', () => {
+     renderUserManagement()
+ 
+     const table = await screen.findByRole('table', { name: 'Managed users' })
+-    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+-    expect(screen.getByText('Reserved')).toBeTruthy()
+-    const deactivateButtons = screen.getAllByRole('button', { name: 'Deactivate' })
+-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' })
+-    expect((deactivateButtons[0] as HTMLButtonElement).disabled).toBe(true)
+-    expect((deleteButtons[0] as HTMLButtonElement).disabled).toBe(true)
+-    expect((deactivateButtons[1] as HTMLButtonElement).disabled).toBe(false)
+-    expect((deleteButtons[1] as HTMLButtonElement).disabled).toBe(false)
++    expect(within(table).getAllByRole('row')).toHaveLength(3)
++    expect(
++      within(table)
++        .getAllByRole('columnheader')
++        .map((header) => header.textContent)
++    ).toEqual(['Username', 'Email', 'Role', 'Status', 'Actions'])
++    const adminRow = within(table).getByRole('row', { name: /admin@example\.com/ })
++    const cells = within(adminRow).getAllByRole('cell')
++    expect(cells).toHaveLength(5)
++    expect(within(cells[0]).getByText('admin')).toBeTruthy()
++    expect(within(cells[0]).getByText('Reserved')).toBeTruthy()
++    const actions = within(cells[4])
++    expect(actions.getByRole('button', { name: 'Generation concurrency for admin' })).toBeTruthy()
++    expect(actions.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(true)
++    expect(actions.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true)
++
++    const member = within(within(table).getByRole('row', { name: /member@example\.com/ }))
++    expect(member.getByRole('button', { name: 'Deactivate' }).hasAttribute('disabled')).toBe(false)
++    expect(member.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(false)
+   })
+ 
+   it('updates an existing user role from the same table', async () => {
+
+ succeeded in 7155ms:
+
+> @momento/web@0.1.0 build /home/zyin/dev/momento/src/frontend
+> bash tooling/build.sh
+
+Scope: all 2 workspace projects
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +364
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 364, reused 0, downloaded 363, added 363
+Progress: resolved 364, reused 0, downloaded 364, added 364, done
+.../esbuild@0.25.12/node_modules/esbuild postinstall$ node install.js
+.../esbuild@0.25.12/node_modules/esbuild postinstall: Done
+
+devDependencies:
++ turbo 2.7.5
+
+Done in 1.4s
+vite v6.4.1 building for production...
+
+(!) outDir /home/zyin/dev/momento/build/frontend/run.EMkcIt/export is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+✓ 1978 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../export/index.html                                      0.70 kB │ gzip:   0.38 kB
+../../../export/assets/Map-Dgihpmma.css                        15.04 kB │ gzip:   6.38 kB
+../../../export/assets/index-DmY5-wOS.css                      49.07 kB │ gzip:   9.56 kB
+../../../export/assets/index-g5UkvoWt.js                        0.07 kB │ gzip:   0.08 kB
+../../../export/assets/useQuery-DiAyjA_q.js                     0.10 kB │ gzip:   0.11 kB
+../../../export/assets/x-DYWeFmaz.js                            0.33 kB │ gzip:   0.26 kB
+../../../export/assets/useMediaQuery-DNsFeHNB.js                0.39 kB │ gzip:   0.25 kB
+../../../export/assets/ConfirmationDialog-ClGP8Y2E.js           0.51 kB │ gzip:   0.33 kB
+../../../export/assets/PhotoGrid-DLVg7YvC.js                    0.54 kB │ gzip:   0.36 kB
+../../../export/assets/play-amj6TxAM.js                         0.74 kB │ gzip:   0.38 kB
+../../../export/assets/PageLayout-CEVQ5r2w.js                   0.90 kB │ gzip:   0.45 kB
+../../../export/assets/SelectionBar-wRar0cHL.js                 1.58 kB │ gzip:   0.88 kB
+../../../export/assets/useInfiniteScroll-BeGyadxV.js            1.59 kB │ gzip:   0.72 kB
+../../../export/assets/PasswordChangeForm-sfbUm3D4.js           2.48 kB │ gzip:   1.13 kB
+../../../export/assets/useCollectionScrollAnchor-ByXjNEEM.js    2.64 kB │ gzip:   1.28 kB
+../../../export/assets/Dialog-Bg0AiOAf.js                       2.90 kB │ gzip:   1.34 kB
+../../../export/assets/useMediaSelection-DkmAwoQK.js            3.01 kB │ gzip:   1.08 kB
+../../../export/assets/useMutation-D5ZJzbrL.js                  3.10 kB │ gzip:   1.28 kB
+../../../export/assets/useMediaStreamURL-tZh_fXM6.js            3.73 kB │ gzip:   1.72 kB
+../../../export/assets/Login-DW2pQrQY.js                        4.14 kB │ gzip:   1.68 kB
+../../../export/assets/CollectionCard-B0lo-Sb8.js               4.36 kB │ gzip:   1.81 kB
+../../../export/assets/Trash-CaCoSZ6e.js                        4.36 kB │ gzip:   2.03 kB
+../../../export/assets/Places-p2m7OsHU.js                       5.88 kB │ gzip:   2.25 kB
+../../../export/assets/Deduplicate-DIMXgn0-.js                  6.34 kB │ gzip:   2.72 kB
+../../../export/assets/Settings-DFg_6lBd.js                     8.57 kB │ gzip:   3.06 kB
+../../../export/assets/MediaTile-DrPXx-6x.js                    8.89 kB │ gzip:   3.23 kB
+../../../export/assets/Albums-DP_dCNJx.js                      10.14 kB │ gzip:   3.99 kB
+../../../export/assets/queryKeys-BL7I-SYS.js                   11.43 kB │ gzip:   4.01 kB
+../../../export/assets/Faces-BluEWD0M.js                       12.67 kB │ gzip:   4.70 kB
+../../../export/assets/useLightbox-DGkQWmi6.js                 23.36 kB │ gzip:   8.54 kB
+../../../export/assets/Timeline-B_LAHsL5.js                    27.13 kB │ gzip:   9.31 kB
+../../../export/assets/AdminLayout-BjxSIMx2.js                 33.14 kB │ gzip:   9.69 kB
+../../../export/assets/Map-CMZyWllR.js                        169.46 kB │ gzip:  51.11 kB
+../../../export/assets/index-NTGzgDtj.js                      353.86 kB │ gzip: 116.68 kB
+✓ built in 1.56s
+rail-collapsed {'tableWidth': 1228, 'availableWidth': 1228, 'actionLines': 1}
+sidebar-expanded {'tableWidth': 1020, 'availableWidth': 1020, 'actionLines': 1}
+narrow {'tableWidth': 620, 'availableWidth': 620, 'actionLines': 3}
+Long email scroll fallback {'available': 620, 'full': 1062, 'scrolled': 442}
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+git add -- src/frontend/components/admin/UserManagement.tsx tests/frontend/components/admin/UserManagement.test.tsx && git commit -m '"'Keep Admin user-management columns aligned' && git log -3 --format='%H %s' && git status --short --branch && git diff-tree --no-commit-id --name-only -r HEAD" in /home/zyin/dev/momento
+ succeeded in 0ms:
+[main 5d25238] Keep Admin user-management columns aligned
+ 2 files changed, 39 insertions(+), 20 deletions(-)
+5d25238ce1e83d606b14126b2941dc3edfbb3ae5 Keep Admin user-management columns aligned
+b410b8d7b42078a8c69623c09433d77ee2286168 Remove Sign out from the web sidebar footer
+f8640fdc2b52fc6e0231e89b2f5218f557617c19 Add a confirmed Sign out action to web Settings
+## main...origin/main [ahead 3]
+src/frontend/components/admin/UserManagement.tsx
+tests/frontend/components/admin/UserManagement.test.tsx
+
+exec
+/usr/bin/bash -lc 'export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat > ~/momento_notes/ui-r3/table_report.md <<'"'EOF'
+# Admin User Management table
+
+The Username column shows "'`admin` and its Reserved badge side by side. The Actions column shows Concurrency, Deactivate, and Delete. The Concurrency button uses “Generation concurrency for {username}” as its accessible name and tooltip. Deactivate and Delete stay disabled for the reserved account.
+
+The table sizes its columns to their contents. Text stays on one line within each cell. The Actions cell wraps whole buttons when space is tight. Smaller side padding below the extra-large breakpoint gives the controls more room. The table scrolls horizontally if a value exceeds the available width.
+
+## Local commit
+
+Work started on clean `main` at `b410b8d7b42078a8c69623c09433d77ee2286168`. Git shows the following commits in order, oldest first.
+
+| Commit | Subject |
+| --- | --- |
+| `f8640fdc2b52fc6e0231e89b2f5218f557617c19` | Add a confirmed Sign out action to web Settings |
+| `b410b8d7b42078a8c69623c09433d77ee2286168` | Remove Sign out from the web sidebar footer |
+| `5d25238ce1e83d606b14126b2941dc3edfbb3ae5` | Keep Admin user-management columns aligned |
+
+The new commit contains only `src/frontend/components/admin/UserManagement.tsx` and `tests/frontend/components/admin/UserManagement.test.tsx`. The test locates the reserved account by row. It checks the column order, the username and badge in the first cell, and the three buttons in the last cell.
+
+## Web verification
+
+| Command | Result |
+| --- | --- |
+| `pnpm --filter @momento/web lint` | Passed. ESLint reported one existing fast-refresh warning in `GlassSurface.tsx` at line 7. |
+| `pnpm --filter @momento/web test` | All 387 tests in 94 files passed, including the Sign out tests. |
+| `pnpm --filter @momento/web format:check` | Passed. |
+| `pnpm --filter @momento/web exec tsc -b` | Passed. |
+| `pnpm --filter @momento/web build` | Passed. The build exported the web app to `dist/frontend/`. |
+
+## Browser results
+
+Playwright opened the built app in Chrome at `/admin/users` with three local fixture accounts. In all three views, the headers aligned with their cells. Each control fit inside its cell and the visible table. The reserved account’s Concurrency button opened its own dialog.
+
+| Screenshot | Viewport | Table width | Actions per row |
+| --- | --- | --- | --- |
+| [Collapsed sidebar](shots/users-table-rail-collapsed.png) | 1440 × 900 | 1228 px | Three buttons on one line |
+| [Expanded sidebar](shots/users-table-sidebar-expanded.png) | 1440 × 900 | 1020 px | Three buttons on one line |
+| [Narrow desktop with expanded sidebar](shots/users-table-narrow.png) | 1024 × 900 | 620 px | Three buttons stacked in the Actions column |
+
+A separate fixture used a long email address at the narrow width. The table scrolled 442 px horizontally to expose every action. The page fit the viewport.
+
+## Skill files opened
+
+- `/home/zyin/.codex/skills/add-modify-codebase/SKILL.md`
+- `/home/zyin/.codex/skills/project-structure/SKILL.md`
+- `/home/zyin/.codex/skills/general-coding/SKILL.md`
+- `/home/zyin/.codex/skills/code-formatting/SKILL.md`
+
+The worktree is clean. Local main is three commits ahead of origin/main. Android, iOS, backend, and version files are untouched. No push or deployment took place.
+EOF
+cat > ~/momento_notes/ui-r3/table_status.txt <<'"'EOF'
+OK
+Local commit 5d25238 fixes the table layout and passed all five web checks and all three browser layout checks.
+EOF
+test -s ~/momento_notes/ui-r3/table_report.md && cat ~/momento_notes/ui-r3/table_status.txt && file ~/momento_notes/ui-r3/shots/users-table-*.png" in /home/zyin/dev/momento
+ succeeded in 0ms:
+OK
+Local commit 5d25238 fixes the table layout and passed all five web checks and all three browser layout checks.
+/home/zyin/momento_notes/ui-r3/shots/users-table-narrow.png:           PNG image data, 1024 x 900, 8-bit/color RGB, non-interlaced
+/home/zyin/momento_notes/ui-r3/shots/users-table-rail-collapsed.png:   PNG image data, 1440 x 900, 8-bit/color RGB, non-interlaced
+/home/zyin/momento_notes/ui-r3/shots/users-table-sidebar-expanded.png: PNG image data, 1440 x 900, 8-bit/color RGB, non-interlaced
+
+codex
+Fixed the Admin User Management table in local commit `5d25238`. The `admin` username stays beside its Reserved badge. At 1024 px with the sidebar expanded, all three buttons fit inside Actions without clipping. Deactivate and Delete remain disabled for the reserved account.
+
+All five web checks passed, including 387 tests. Lint reported one existing warning in `GlassSurface.tsx`. Playwright verified the collapsed, expanded, and narrow layouts using local fixture accounts.
+
+The worktree is clean. Both Sign out commits precede the table fix. Nothing was pushed or deployed.
+
+[Report](/home/zyin/momento_notes/ui-r3/table_report.md) · [Status](/home/zyin/momento_notes/ui-r3/table_status.txt) · [Narrow screenshot](/home/zyin/momento_notes/ui-r3/shots/users-table-narrow.png)
+tokens used
+62,275
+Fixed the Admin User Management table in local commit `5d25238`. The `admin` username stays beside its Reserved badge. At 1024 px with the sidebar expanded, all three buttons fit inside Actions without clipping. Deactivate and Delete remain disabled for the reserved account.
+
+All five web checks passed, including 387 tests. Lint reported one existing warning in `GlassSurface.tsx`. Playwright verified the collapsed, expanded, and narrow layouts using local fixture accounts.
+
+The worktree is clean. Both Sign out commits precede the table fix. Nothing was pushed or deployed.
+
+[Report](/home/zyin/momento_notes/ui-r3/table_report.md) · [Status](/home/zyin/momento_notes/ui-r3/table_status.txt) · [Narrow screenshot](/home/zyin/momento_notes/ui-r3/shots/users-table-narrow.png)

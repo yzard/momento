@@ -1,0 +1,10 @@
+=== 2026-11-30T05:47:53-05:00 rollback tag of current NAS image afee27b4228e ===
+zhuoyin/momento:20261130-5ad39f5 afee27b4228e About an hour ago 302MB
+zhuoyin/momento:latest afee27b4228e About an hour ago 302MB
+zhuoyin/momento:rollback-20261130-afee27b afee27b4228e About an hour ago 302MB
+zhuoyin/momento:rollback-20261130 ddc152dea7c6 2 weeks ago 302MB
+=== 2026-11-30T05:47:54-05:00 DB-only sqlite backup ===
+ok
+-rw-r--r-- 1 zyin data 1.3G Nov 30 05:48 /data/docker/backups/momento/2026-11-30-webdav-cache/database.sqlite
+=== 2026-11-30T05:49:05-05:00 API image build TAG=20261130-4721a45 (reuse existing APK, skip llm) ===
+/tmp/build_docker_api_only_4721a45.sh: line 58: /tmp/src/backend/version.txt: No such file or directory

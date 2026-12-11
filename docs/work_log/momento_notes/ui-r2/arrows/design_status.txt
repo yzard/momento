@@ -1,0 +1,1 @@
+OK: Wrote design.md for first-level nav arrows (web adds right arrows to leaf items; Android/iOS switch group arrows to right/down, add leaf right arrows, and make group rows navigate); read-only, no source edits or builds, iOS/Android tests not run.

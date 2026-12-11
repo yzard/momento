@@ -1,0 +1,1 @@
+c7572855b48981d91a8fecece90edf038fdfd40948f4a33ba8f648c85a7326fd  /home/zyin/dev/momento/dist/android/momento-client-android-1.0.26.apk

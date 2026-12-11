@@ -1,0 +1,54 @@
+=== 2026-12-03T10:45:22-05:00 Claude design t58u date header + icon pinwheel ===
+bash: cannot set terminal process group (3739295): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 11 days, 17 hours, 57 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: run_t58u_design
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.55 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.06 GiB / 914.83 GiB (81%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I've written the design to `docs/date_header_icon_design.md`. It's the only file I changed: no code, version bump, build or commit, and stash@{0} is untouched.
+
+**HEAD mismatch:** you said HEAD must stay at `adef50c`, but it was already at `8114e9f` when I started (two later commits: the SQLite writer CPU fix and pin-project-lite). Neither touches the frontend or the icons, so the design applies either way. I didn't move HEAD.
+
+**Part 1 — web date header**
+- **Cause of the "black slab":** `DateHeader.tsx` is a sticky 56 px frosted box. It's inset from both sides, so it has hard vertical edges. It also starts a second tinted band just below where the title bar's gradient fades out.
+- **Fix:** the date becomes plain bold type on the page background, like Apple Photos. It scrolls with its photos and has no background. Sizes are 17/22 semibold on mobile and 22/28 bold on desktop, with the item count in grey right after the date ("1 item" / "13 items"). The date is now an `<h2>` instead of an `<h3>`, which fixes a skipped heading level.
+- **Date while scrolling:** a new `TimelineDateCapsule` shows the current date in the same dark floating glass as the other floating controls. It sits 8 px below the title bar and fades in only when the section's date has scrolled under the title bar. It reuses the existing scroll calculation, so there's no new scroll listener. This also gives mobile a date while scrolling, which it lacks without the desktop scrubber.
+- **Android and iOS:** out of scope. Neither timeline has per-date section headers.
+
+**Part 2 — pinwheel size**
+- **Cause:** every icon is a plain resize of one master in which the pinwheel is 59% of the canvas. Android's launcher shows only the middle two-thirds of the icon, so the pinwheel looks like 88% there, nearly touching a round mask. Web and iOS show 59% (your screenshot measures 58%).
+- **Rule:** the pinwheel's height is 72% of the visible white tile on every surface. That means 72% of the canvas for iOS and web, 48% of the Android 108dp canvas (safely inside its 66dp safe zone), and 57.6% for a new maskable web icon. Icons that draw their own tile get rounded corners at 22.37% of the tile.
+- **Single source:** there's no vector version of the artwork, so `momento.png` stays the master. All proportions live in one constant table in `src/branding/tooling/generate.py`. The existing test that checks committed files match the generator output stops them drifting.
+- **Cleanup:** the 10 density PNGs and 2 round-icon XMLs are never used at `minSdk 26`, so the design deletes them. The in-app logos on web, Android and iOS stop clipping their own corners. The Android login background is resized so its pinwheel stays the same size.
+- **New test:** it measures the pinwheel size in every generated asset, including each favicon size, and checks Android icons stay inside the safe zone.
+
+**Release:** web and backend ship in the API image (the backend only needs the new maskable icon added to its public file list). Android changes launcher icons, so it ships as 1.0.24. iOS is source-only on this host.
+
+The doc also has the exact tokens, the full list of files to change, and a screenshot and contact-sheet plan saving to `/home/zyin/momento_refactor/t58u/`.
+CLAUDE_EXIT=0

@@ -1,0 +1,77 @@
+bash: cannot set terminal process group (2225547): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 8 days, 8 hours, 31 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 2.67x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.47 GiB / 60.23 GiB (7%)
+                                         Swap: Disabled
+                                         Disk (/): 713.69 GiB / 914.83 GiB (78%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+warning: --mode auto is not available for this account; continuing in the default mode.
+root agent idle; waiting for 1 background task(s) to finish
+Group 1 (items 1–5: B-H1, B-H2, B-M3, B-M2, B-M1, B-M6) implementation and regression tests are in place; waiting for the focused backend test run to complete.
+Rerunning the Group 1 focused backend tests (including `routes::media`) after adjusting test fixtures for `media_access` ownership.
+Rerunning the updated `media/update` and non-ASCII `dateTaken` timeline tests before moving on to Group 2.
+Running the `timeline_list_handles_non_ascii_date_taken_without_panicking` test with `anchorDate` populated.
+Running Group 2 (`processor::backup` and `routes::backup`) integration tests after implementing B-H4 and B-H5.
+I've finished implementing all 18 items, fixed the Android test import (`./build_android_client.sh verify` passed), verified `src/backend_llm` (140/140 tests pass) and `src/frontend` (`eslint` clean, 271/271 Vitest tests pass), and `cargo clippy --release --all-targets` passed for `src/backend`. Waiting for the full `src/backend` release test suite to finish now.
+Updated the fixture in [file_stream.rs](file:///home/zyin/dev/momento/tests/backend/routes/file_stream.rs) to grant `media_access` to the sharer (required by B-H1) and running the focused `file_stream`, `trash`, and `scheduler` tests now.
+Focused `file_stream`, `trash`, and `scheduler` tests all passed (5/5 integration + 4/4 unit). Waiting for the full `src/backend` release test suite (`cargo clippy --release --all-targets && cargo test --release --all-targets`) to finish, after which I'll update the progress and final implementation reports.
+All 18 items from the first implementation pass in [review_claude.md](file:///home/zyin/dev/momento/docs/review_claude.md) are complete and left uncommitted in `/home/zyin/dev/momento` (base `470df69`, with pre-existing untracked `docs/review_claude.md`).
+
+Detailed logs are written to:
+- [FIX_PROGRESS.md](file:///home/zyin/momento_refactor/FIX_PROGRESS.md)
+- [IMPLEMENTATION_FIXES.md](file:///home/zyin/momento_refactor/IMPLEMENTATION_FIXES.md)
+
+### Completed (1–18)
+1. **B-H1**: Public share queries enforce `users.is_active = 1`, sharer `media_access` (`deleted_at IS NULL`), and `album_access` ([queries/mod.rs](file:///home/zyin/dev/momento/src/backend/database/queries/mod.rs), [operations/mod.rs](file:///home/zyin/dev/momento/src/backend/database/operations/mod.rs), [public.rs](file:///home/zyin/dev/momento/tests/backend/routes/public.rs)).
+2. **B-H2 + B-M3**: Album list/detail queries filter by viewer `media_access`, and `load_album` allows level-1 reads while mutations retain owner checks ([albums.rs](file:///home/zyin/dev/momento/tests/backend/routes/albums.rs)).
+3. **B-M2**: `media/update` requires `access_level = 2` ([media/mod.rs](file:///home/zyin/dev/momento/tests/backend/routes/media/mod.rs)).
+4. **B-M1**: Validated `date_taken` via `chrono`, replaced byte-indexing with `get(..10)` in `timeline_group_key`, and capped `expires_in_days` to `1..=3650` using `checked_add_signed` ([routes/media/mod.rs](file:///home/zyin/dev/momento/src/backend/routes/media/mod.rs), [routes/share.rs](file:///home/zyin/dev/momento/src/backend/routes/share.rs)).
+5. **B-M6**: WebDAV rejects users with `must_change_password` or a pending admin password reset ([webdav/auth.rs](file:///home/zyin/dev/momento/src/backend/webdav/auth.rs), [webdav/integration.rs](file:///home/zyin/dev/momento/tests/backend/webdav/integration.rs)).
+6. **B-H4**: Classified backup processing errors so only validation/bad-request/payload-too-large errors `Fail` and transient/busy/I/O/conflict errors `Requeue` ([processor/backup.rs](file:///home/zyin/dev/momento/src/backend/processor/backup.rs)).
+7. **B-H5**: Added `BackupChunkClaimGuard` for dropped chunk/batch uploads and stale `writing` recovery by `updated_at` in `maintain_backup_sessions` ([routes/backup/mod.rs](file:///home/zyin/dev/momento/src/backend/routes/backup/mod.rs), [routes/backup/batch.rs](file:///home/zyin/dev/momento/src/backend/routes/backup/batch.rs), [queries/backup/mod.rs](file:///home/zyin/dev/momento/src/backend/database/queries/backup/mod.rs)).
+8. **C6 + B-H3**: Added AI transport reply/defer helpers; version mismatch on a live LLM job returns `Changed` (deferred) rather than `Ignored`, with prepare/ack/commit race test ([processor/ai/transport.rs](file:///home/zyin/dev/momento/src/backend/processor/ai/transport.rs), [tests/backend/processor/ai/transport.rs](file:///home/zyin/dev/momento/tests/backend/processor/ai/transport.rs)).
+9. **B-M8 + B-M9**: Made executor/storage overload and expired/stale correlation replies non-fatal and wrapped WebSocket sends with a timeout ([processor/ai/transport.rs](file:///home/zyin/dev/momento/src/backend/processor/ai/transport.rs)).
+10. **L-M1 + L-L4 + L-L3**: Added WebSocket read-idle/send timeout, constant-time API key comparison, and `watch`-backed lock-free `/health` & `/ready` in `llm-service` ([routes.rs](file:///home/zyin/dev/momento/src/backend_llm/routes.rs), [provider.rs](file:///home/zyin/dev/momento/src/backend_llm/provider.rs)).
+11. **B-M4**: Scheduled periodic `cleanup_expired_trash` from `run_cronjobs` under `FileCleanup` admission ([cronjob.rs](file:///home/zyin/dev/momento/src/backend/cronjob.rs), [tests/backend/cronjob.rs](file:///home/zyin/dev/momento/tests/backend/cronjob.rs)).
+12. **B-M10**: Replaced `yield_now()` with `sleep(IMPORT_DATABASE_RETRY_DELAY)` in `import_staged_file_to_completion` ([processor/import/mod.rs](file:///home/zyin/dev/momento/src/backend/processor/import/mod.rs)).
+13. **B-L1**: Incremented `auth_version` in `prepare_admin_password_reset` ([operations/mod.rs](file:///home/zyin/dev/momento/src/backend/database/operations/mod.rs), [tests/backend/auth/admin.rs](file:///home/zyin/dev/momento/tests/backend/auth/admin.rs)).
+14. **W-M1**: Serialized token refreshes across tabs with `navigator.locks`, retried once before logout, and set `_retry = true` in `retryAfterCurrentRefresh` ([client.ts](file:///home/zyin/dev/momento/src/frontend/api/client.ts), [client.test.ts](file:///home/zyin/dev/momento/tests/frontend/api/client.test.ts)).
+15. **W-M3, W-M5, W-M6, W-L1, W-L4**: Fixed search trailing spaces, album drag-end cleanup, AI panel error/outcome surfacing, deduplicate selection bar `isLoading`, and `PlaceCard` `data-collection-key`.
+16. **A-H1, A-H2, A-M1, A-M2**: Best-effort Android logout, process-wide `BackupDatabase` singleton, `BackupWorkLock` mutex serialization, and clearing backup state/work on logout ([MomentoRepository.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/core/data/MomentoRepository.kt), [BackupDatabase.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/core/database/BackupDatabase.kt), [BackupScheduling.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/feature/backup/BackupScheduling.kt)).
+17. **I-M1**: Quarantined and logged corrupt iOS backup JSON records instead of failing all backups ([BackupRecord.swift](file:///home/zyin/dev/momento/src/ios/Feature/Backup/BackupRecord.swift), [BackupRecordTests.swift](file:///home/zyin/dev/momento/tests/ios/Feature/Backup/BackupRecordTests.swift)).
+18. **Cleanups (C1, C2, C3 + B-M5 per-row savepoint, C4, C5, C7, C14, C16)**: Generic `Lane<C>`, shared artifact journal helpers, shared trash row loader + per-row `savepoint()` conflict isolation, `QueueState` enum + `find_job()` and removal of legacy failed-job resurrection shim, backend auth cleanup + removed empty `src/backend/routes/internal/`, React Query migration for `usePollingStatus`/`UserManagement`/`AddToAlbumModal`, and stable `AuthContext` callbacks/memoized provider value.
+
+### Verification Summary
+- **Backend**: `cargo fmt --check`, `cargo clippy --release --all-targets` (0 new warnings), `cargo test --release --all-targets` — **680 passed (62 unit + 618 integration), 0 failed**.
+- **LLM service**: `cargo fmt --check`, `cargo test --release --locked` — **140 passed (9 unit + 131 integration), 0 failed**.
+- **Frontend**: Prettier on modified files, `pnpm lint` (0 errors), `pnpm test` — **75 files / 271 tests passed, 0 failed**.
+- **Android**: `./build_android_client.sh verify` — **PASS** (compile, JVM tests, lint in Docker).
+- **iOS (not verified on Linux)**: Implemented `I-M1` + unit test, did not run `build_ios.sh` or `xcrun` on this Linux host.
+
+### Skipped / Out of Scope (as instructed)
+- `B-L2`, `B-M7`, `B-L4`, `B-M5` keyset paging / public API cursor changes, Android Room destructive migration, `C8`–`C13`, `C15`, `C17` beyond minimal singleton, OpenAPI, iOS background `URLSession`, and Apple glass redesign.

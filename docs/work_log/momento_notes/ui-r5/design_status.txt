@@ -1,0 +1,1 @@
+OK: Design written; Android/web dark header tint switches from glass gray (#1C1C1E/#1C1C1C @0.70) to the page background (black) so the band disappears while scrolled-photo readability is kept, light is visually identical, and iOS needs no change.

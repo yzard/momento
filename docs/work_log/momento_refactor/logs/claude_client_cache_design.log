@@ -1,0 +1,50 @@
+bash: cannot set terminal process group (2746708): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 9 days, 2 hours, 46 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.06 GiB / 60.23 GiB (8%)
+                                         Swap: Disabled
+                                         Disk (/): 743.02 GiB / 914.83 GiB (81%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I wrote the design to `docs/client_media_cache_design.md`. I didn't change any code, commit anything, or bump versions.
+
+**Decisions you might not expect:**
+
+- **The version key is `assetVersion`, not just `contentHash`.** The server regenerates thumbnails and previews by bumping `media_metadata.artifact_version` while the original's hash stays the same. So the key is `"{content_hash}.{artifact_version}"`, sent as one opaque field. Both columns already exist, so there's no schema change.
+- **The backend fix happens in one place.** `media_response_columns!` gains the two columns, a single `map_media_response` replaces `map_media_response_with_content_hash`, and every list query then returns the version. Trash items, map cluster representatives and album covers each get a matching version field.
+- **Items with no version are never saved to disk.** That covers items still importing, not yet backfilled, or coming from an old server. They load as today and stay in the existing in-memory caches only, so nothing stale is shown and the app doesn't recheck every tile on each visit.
+- **One unit holds all three images for a media item:** `thumbnail`, `tiny` and `preview`. Trash URLs fill the same unit. Each eviction is tagged with a counter, so a preview that finishes after its unit was evicted is not saved and can't leave a lone file behind. Each unit is capped at 1/8 of the budget; anything larger streams without being cached.
+- **Load sessions open lazily on all three clients.** Changing screens only sends `begin` if the previous screen actually had network loads. Otherwise the first cache miss opens the session, which the server already accepts as an implicit begin. A screen where every item is cached sends no media or session requests.
+- **Web uses IndexedDB, not a Service Worker.** A worker would add a second place to handle login cookies and logout. Each web login gets its own cache scope, which is deleted on logout.
+- **Android splits the one disk budget into two pools.** Offline list data and face/place thumbnails are capped at 1/8 of the budget, and media is never allowed to push them out below what they use. Face crops and place covers keep today's 5-minute recheck, because they change when groups change, not with a media version.
+
+**Exceptions, all stated in the doc:**
+- Web and iOS video keep streaming uncached; iOS plays originals, which stay uncached.
+- Upgrading clears the existing Android and iOS caches once. On Android that also drops the offline list snapshots, which refill on the next online browse.
+- The iOS code and tests are specified but can't be built or run on Linux; they need an Xcode run on macOS before merge.
+- The web tests need a new test-only dependency, `fake-indexeddb`, because the current test environment has no IndexedDB.
+CLAUDE_EXIT=0

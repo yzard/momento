@@ -1,0 +1,3 @@
+Name:      docker.io/zhuoyin/momento:20261203-8114e9f
+MediaType: application/vnd.docker.distribution.manifest.v2+json
+Digest:    sha256:bfbc690401842244d9f7be1324b638fc94bf837212e4149e62fa1126e3acad6f

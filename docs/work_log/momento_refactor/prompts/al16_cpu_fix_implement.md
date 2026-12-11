@@ -1,0 +1,15 @@
+You are implementing the AL-16 backend CPU fix in /home/zyin/dev/momento (branch main, clean at adef50c). Do the work yourself. Do not start a second Codex or Claude process.
+
+Spec: read /home/zyin/momento_refactor/INVESTIGATION_AL16_CPU.md in full (do not edit it). Implement section 3 "Proposed fix (for Codex)" exactly as written, in this priority order:
+ 1. 3.1 Journal maintenance (highest priority): the DELETE_EXPIRED_LLM_RESULT_RECEIPT rewrite (correlated PK probe) plus any similar `IN (SELECT ... file_operation_groups ...)` pattern such as PRUNE_GROUP; split maintain_file_operation_journal into independent bounded phases; drain in a loop in main.rs re-acquiring Maintenance admission per page (no new threads/tasks, keep existing page sizes); speed up SELECT_EXPIRED_LLM_RESULT_RECEIPTS. Honor every "Must not regress" item.
+ 2. 3.2 Expired trash: small work-bounded page size for expired cleanup, re-acquire FileCleanup admission between pages; the explicit receipts delete only if it helps. Honor "Must not regress".
+ 3. 3.3 Deduplicate finalization: rewrite SELECT_BAND_CANDIDATE_PAGE and SELECT_TIME_CANDIDATE_PAGE (use `+media_id` trick, not INDEXED BY) with matching parameter binding in deduplicator.rs; stop re-running REQUEUE_MISSING_INPUT_JOBS / SNAPSHOT_QUEUED_INPUTS / COUNT_PENDING_JOBS on every finalization page step (verify in code that jobs cannot be added to a run after finalization state exists; if not certain, use the short-circuit alternative). Do NOT do 3.3 item 4 (behavior change).
+Also add the tests from section 6 of the report (mirror source paths under tests/backend/), including equivalence tests proving identical candidate sets/edges/clusters, and receipt-retention/RESTRICT-FK/version-check regression tests.
+
+Hard constraints:
+- Backend only. NO schema change (no new indexes; schema validation must still pass), NO optional schema item, no frontend changes, no Android changes or version bump, no llm-service changes, no backend version bump.
+- Follow the report; do not invent a different architecture. Follow AGENTS.md and docs/architecture/*.md in the repo (read them first), including any rules on SQLite operations/admission.
+- Do NOT deploy: no docker build/push, no NAS actions (do not ssh to nas for writes; read-only is fine but not needed), no compose up, no container restart, no tags, no Caddy, no registry actions. Do NOT commit and do NOT push; leave changes in the working tree. Do not touch /home/zyin/momento_refactor files except writing your summary. Do not touch other repos or receipt_master processes. Never print secrets.
+- Run the relevant backend tests (cargo fmt, cargo clippy if the repo uses it, and cargo test for the affected modules, then the full backend test suite if feasible). Fix failures that your change causes. Use the repo's own scripts where AGENTS.md prescribes them.
+
+At the end write /home/zyin/momento_refactor/AL16_FIX_SUMMARY.md with: files changed, what changed per item 3.1/3.2/3.3, tests added, exact test commands and results (pass/fail counts), anything not done and why, and measured query timings if you verified them on a synthetic DB. Then stop.

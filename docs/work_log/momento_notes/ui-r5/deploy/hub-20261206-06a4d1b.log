@@ -1,0 +1,44 @@
+The push refers to repository [docker.io/zhuoyin/momento]
+5f70bf18a086: Preparing
+5f70bf18a086: Preparing
+e02106cd48fd: Preparing
+c7130fbdcc22: Preparing
+a5453faf7d4f: Preparing
+d09a7d4858a8: Preparing
+ddffa4f524fb: Preparing
+0051741fcf39: Preparing
+280df632d3cc: Preparing
+5f70bf18a086: Preparing
+5576d11073ea: Preparing
+8af1d03f127d: Preparing
+b954718ada38: Preparing
+2fcf55e1cc89: Preparing
+7d4e5958c4bb: Preparing
+241b5f2bf1c3: Preparing
+75f1d9657d88: Preparing
+8af1d03f127d: Waiting
+7d4e5958c4bb: Waiting
+241b5f2bf1c3: Waiting
+b954718ada38: Waiting
+75f1d9657d88: Waiting
+ddffa4f524fb: Waiting
+0051741fcf39: Waiting
+280df632d3cc: Waiting
+2fcf55e1cc89: Waiting
+5576d11073ea: Waiting
+5f70bf18a086: Layer already exists
+c7130fbdcc22: Layer already exists
+e02106cd48fd: Layer already exists
+ddffa4f524fb: Pushed
+5576d11073ea: Layer already exists
+8af1d03f127d: Layer already exists
+b954718ada38: Layer already exists
+2fcf55e1cc89: Layer already exists
+7d4e5958c4bb: Layer already exists
+241b5f2bf1c3: Layer already exists
+75f1d9657d88: Layer already exists
+0051741fcf39: Pushed
+a5453faf7d4f: Pushed
+280df632d3cc: Pushed
+d09a7d4858a8: Pushed
+20261206-06a4d1b: digest: sha256:c8d1ab7ce60cbeaf5c1b6842114ecdb0d15facca2b5671da6fc89e729e52def9 size: 3865

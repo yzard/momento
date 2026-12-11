@@ -1,0 +1,28 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1mindex 6e49033..480cb58 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[36m@@ -45,7 +45,6 @@[m [mimport io.github.yzard.momento.core.data.MomentoRepository[m
+ import io.github.yzard.momento.core.data.RequestResult[m
+ import io.github.yzard.momento.core.data.runRequest[m
+ import io.github.yzard.momento.core.data.userMessage[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionAction[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionDock[m
+[36m@@ -313,7 +312,6 @@[m [mMomentoSelectionDock([m
+     if (confirmTrash) {[m
+         AlertDialog([m
+             onDismissRequest = { if (!working) confirmTrash = false },[m
+[31m-            containerColor = momentoDialogContainerColor(),[m
+             title = { Text(deduplicateTrashConfirmation(selectedMediaIds.size)) },[m
+             text = { Text("Only the selected media will move. At least one item must remain in every group.") },[m
+             confirmButton = {[m
+[36m@@ -327,7 +325,6 @@[m [mMomentoSelectionDock([m
+     confirmAdminAction?.let { action ->[m
+         AlertDialog([m
+             onDismissRequest = { confirmAdminAction = null },[m
+[31m-            containerColor = momentoDialogContainerColor(),[m
+             title = { Text(if (action == "clean") "Clean deduplication data?" else "Cancel deduplication?") },[m
+             text = { Text(if (action == "clean") "Stored similarity results and duplicate groups will be removed." else "Queued and active deduplication jobs will be cancelled.") },[m
+             confirmButton = {[m

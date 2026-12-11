@@ -1,0 +1,278 @@
+[
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 16,
+    "visible_px": 16,
+    "bbox": [
+      3,
+      3,
+      13,
+      13
+    ],
+    "ratio": 0.625
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 32,
+    "visible_px": 32,
+    "bbox": [
+      7,
+      6,
+      25,
+      26
+    ],
+    "ratio": 0.625
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 48,
+    "visible_px": 48,
+    "bbox": [
+      10,
+      10,
+      37,
+      38
+    ],
+    "ratio": 0.5833333333333334
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 64,
+    "visible_px": 64,
+    "bbox": [
+      14,
+      13,
+      50,
+      51
+    ],
+    "ratio": 0.59375
+  },
+  {
+    "path": "src/frontend/public/brand/momento-180.png",
+    "px": 180,
+    "visible_px": 180,
+    "bbox": [
+      40,
+      37,
+      140,
+      144
+    ],
+    "ratio": 0.5944444444444444
+  },
+  {
+    "path": "src/frontend/public/brand/momento-192.png",
+    "px": 192,
+    "visible_px": 192,
+    "bbox": [
+      42,
+      39,
+      149,
+      153
+    ],
+    "ratio": 0.59375
+  },
+  {
+    "path": "src/frontend/public/brand/momento-32.png",
+    "px": 32,
+    "visible_px": 32,
+    "bbox": [
+      7,
+      6,
+      25,
+      26
+    ],
+    "ratio": 0.625
+  },
+  {
+    "path": "src/frontend/public/brand/momento-512.png",
+    "px": 512,
+    "visible_px": 512,
+    "bbox": [
+      114,
+      106,
+      396,
+      408
+    ],
+    "ratio": 0.58984375
+  },
+  {
+    "path": "src/ios/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "px": 1024,
+    "visible_px": 1024,
+    "bbox": [
+      227,
+      212,
+      792,
+      815
+    ],
+    "ratio": 0.5888671875
+  },
+  {
+    "path": "src/ios/Resources/Assets.xcassets/BrandMark.imageset/BrandMark.png",
+    "px": 256,
+    "visible_px": 256,
+    "bbox": [
+      57,
+      53,
+      198,
+      204
+    ],
+    "ratio": 0.58984375
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png",
+    "px": 432,
+    "visible_px": 288.0,
+    "bbox": [
+      96,
+      89,
+      334,
+      344
+    ],
+    "ratio": 0.8854166666666666
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png",
+    "px": 432,
+    "visible_px": 288.0,
+    "bbox": [
+      95,
+      89,
+      335,
+      344
+    ],
+    "ratio": 0.8854166666666666
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/momento_brand.png",
+    "px": 512,
+    "visible_px": 512,
+    "bbox": [
+      114,
+      106,
+      396,
+      408
+    ],
+    "ratio": 0.58984375
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "px": 72,
+    "visible_px": 72,
+    "bbox": [
+      16,
+      15,
+      56,
+      58
+    ],
+    "ratio": 0.5972222222222222
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "px": 72,
+    "visible_px": 72,
+    "bbox": [
+      16,
+      15,
+      56,
+      58
+    ],
+    "ratio": 0.5972222222222222
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "px": 48,
+    "visible_px": 48,
+    "bbox": [
+      10,
+      10,
+      37,
+      38
+    ],
+    "ratio": 0.5833333333333334
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "px": 48,
+    "visible_px": 48,
+    "bbox": [
+      10,
+      10,
+      37,
+      38
+    ],
+    "ratio": 0.5833333333333334
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "px": 96,
+    "visible_px": 96,
+    "bbox": [
+      21,
+      20,
+      75,
+      77
+    ],
+    "ratio": 0.59375
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "px": 96,
+    "visible_px": 96,
+    "bbox": [
+      21,
+      20,
+      75,
+      77
+    ],
+    "ratio": 0.59375
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "px": 144,
+    "visible_px": 144,
+    "bbox": [
+      32,
+      30,
+      112,
+      115
+    ],
+    "ratio": 0.5902777777777778
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "px": 144,
+    "visible_px": 144,
+    "bbox": [
+      32,
+      30,
+      112,
+      115
+    ],
+    "ratio": 0.5902777777777778
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "px": 192,
+    "visible_px": 192,
+    "bbox": [
+      42,
+      39,
+      149,
+      153
+    ],
+    "ratio": 0.59375
+  },
+  {
+    "path": "src/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "px": 192,
+    "visible_px": 192,
+    "bbox": [
+      42,
+      39,
+      149,
+      153
+    ],
+    "ratio": 0.59375
+  }
+]

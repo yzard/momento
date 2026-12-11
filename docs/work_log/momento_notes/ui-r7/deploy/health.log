@@ -1,0 +1,5 @@
+/ 200 text/html
+/login 200 text/html
+POST /api/v1/user/get 401 application/json
+/momento-android.apk 200 16939664 bytes b7d53b539add3d0c2cad3bdc52270e66eccf29220d26d62f515ebf5a60399cbc byte-identical to aapt-verified 1.0.32 (1000032)
+running true 0 sha256:e21e26f0d651b37fd824ffce2c521089a274c169a6306b609bdbdf8bd1a409ad

@@ -1,0 +1,8 @@
+The emulator used animation scales of 1 for all four recordings. The grid run started with normal thumbnails. The warm run also included tiny thumbnails. Both runs crossed a video item. The Android fixture used an offline media origin. It did not play video bytes.
+
+after_android_viewer_swipe_grid.mp4  83 frames in 4.426 seconds (18.75 fps).
+after_android_viewer_swipe_warm.mp4  74 frames in 4.517 seconds (16.38 fps).
+before_android_viewer_swipe_grid.mp4  92 frames in 4.941 seconds (18.62 fps).
+before_android_viewer_swipe_warm.mp4  78 frames in 5.059 seconds (15.42 fps).
+
+All four recordings ran below 30 fps. The instrumented test advanced the Compose clock in 16 ms steps. The test sampled each visible cell and tracked its node identity across swipes. See after_android_viewer_strip_framelog.json. Each entry contains the media ID, node ID, and sampled ARGB color.

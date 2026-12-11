@@ -1,0 +1,5 @@
+GET / 200 HTML
+GET /login 200 HTML
+POST /api/v1/media/get-batch 401 JSON with detail
+POST /api/v1/timeline/markers 401 JSON with detail
+GET /momento-android.apk 200 16923276 bytes, SHA-256 0544381579e4494612dbed26f90bd90bee65ff9f7ff8747ac357135193e36928

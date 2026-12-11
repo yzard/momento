@@ -1,0 +1,12 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1mindex 0925604..4fb865e 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[36m@@ -285,6 +285,7 @@[m [minternal fun PlaceDetailScreen([m
+         repository = repository,[m
+         pageState = pageState,[m
+         selectedMediaIds = emptySet(),[m
+[32m+[m[32m        selecting = false,[m
+         reserveBottomControls = false,[m
+         bottomContent = null,[m
+         footerContent = if (pagingState.hasMore && pagingState.nextCursor != null) {[m

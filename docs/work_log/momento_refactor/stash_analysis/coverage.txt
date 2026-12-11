@@ -1,0 +1,225 @@
+================================================================================
+COVERAGE CHECK
+================================================================================
+
+### docker/Dockerfile
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt
+  hunk 1: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() } | androidx.compose.runtime.CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {
+  hunk 2: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + }
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt
+  hunk 1: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.foundation.horizontalScroll | import androidx.compose.foundation.rememberScrollState
+  hunk 2: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.foundation.layout.size
+  hunk 3: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.material.icons.filled.Check
+    - import androidx.compose.material.icons.filled.CheckCircle
+  hunk 4: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.runtime.getValue | import androidx.compose.runtime.setValue
+  hunk 5: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.ui.semantics.semantics | import androidx.compose.ui.semantics.contentDescription
+  hunk 6: +7 -6 | added_lines_in_main=False removed_lines_still_in_main=True
+    + androidx.compose.foundation.layout.Box(modifier.size(24.dp).semantics { this.contentDescription = contentDescription }, contentAlignment = Alignment.Center) { | androidx.compose.foundation.Canvas(Modifier.matchParentSize()) { | if (selected) drawCircle(Color(0xFF007AFF)) | drawCircle(Color.White, radius = (size.minDimension - 2.dp.toPx()) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())) | } | if (selected) Icon(Icons.Default.Check, null, tint = Color.White, modifi
+    - Icon( | imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked, | contentDescription = contentDescription, | tint = if (selected) Color.White else Color.White.copy(alpha = 0.82f), | modifier = modifier, | )
+  hunk 7: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + require(selectedCount >= 0) { "Selection count must not be negative" }
+    - require(selectedCount > 0) { "Selection count must be positive" }
+  hunk 8: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + clearEnabled: Boolean,
+  hunk 9: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + modifier = Modifier.padding(start = 10.dp).horizontalScroll(rememberScrollState()),
+    - modifier = Modifier.padding(start = 10.dp),
+  hunk 10: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + IconButton(onClick = clearSelection, enabled = clearEnabled) {
+    - IconButton(onClick = clearSelection) {
+  hunk 11: +19 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + class SelectionDockState { | var content by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null) | var owner: Any? = null | } | val LocalSelectionDock = androidx.compose.runtime.staticCompositionLocalOf<SelectionDockState?> { null } | @Composable | fun PublishSelectionDock(content: @Composable () -> Unit) { | val state = LocalSelectionDock.current | if (state == null) { content(); return } | val owner = androidx.compose.runtime.remember { Any() } | androidx.compose.runtime.Si
+  RESULT: SOME STASH ADDITIONS ARE NOT ON MAIN — review for merge.
+
+### src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt
+  hunk 1: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=True
+    + val selection = io.github.yzard.momento.app.designsystem.LocalSelectionDock.current?.content | val timeline = destination.isTimelinePage() && selection == null
+    - val timeline = destination.isTimelinePage()
+  hunk 2: +9 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + if (selection != null) { | androidx.compose.foundation.layout.Row( | modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 80.dp, end = 12.dp, bottom = 12.dp), | verticalAlignment = Alignment.CenterVertically, | horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End, | ) { | androidx.compose.foundation.layout.Box(Modifier.testTag("shell-selection-actions")) { selection() } | } | }
+  RESULT: additions present, but some removed-by-stash lines still exist on main (maybe redesign restored or different structure).
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = false,
+  hunk 2: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = selecting,
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt
+  hunk 1: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + io.github.yzard.momento.app.designsystem.PublishSelectionDock { | MomentoSelectionDock(
+    - MomentoSelectionDock(
+  hunk 2: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + clearEnabled = !working, | modifier = Modifier,
+    - modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+  hunk 3: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + }
+  hunk 4: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + modifier = Modifier.align(Alignment.TopStart),
+    - modifier = Modifier.align(Alignment.TopEnd),
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FaceSelectionPanel.kt
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FacesScreen.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + modifier = Modifier,
+  hunk 2: +0 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    - removeSelection = { id -> selectedIds = selectedIds - id },
+  hunk 3: +0 -4 | added_lines_in_main=True removed_lines_still_in_main=False
+    - thumbnail = { id, modifier -> SmallFaceThumbnail(repository, id, true, modifier) }, | modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding() | .padding(horizontal = 16.dp) | .padding(bottom = if (maxWidth < 600.dp) 84.dp else 12.dp),
+  hunk 4: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = selecting,
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting: Boolean,
+  hunk 2: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = selecting,
+  hunk 3: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting: Boolean,
+  hunk 4: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + } | if (selecting) {
+  hunk 5: +3 -3 | added_lines_in_main=False removed_lines_still_in_main=False
+    + selected = selected, | contentDescription = if (selected) "Selected" else "Not selected", | modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp),
+    - selected = true, | contentDescription = "Selected", | modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
+  RESULT: SOME STASH ADDITIONS ARE NOT ON MAIN — review for merge.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/media/MomentoCollectionDetail.kt
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = false,
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + selecting = selecting,
+  hunk 2: +3 -2 | added_lines_in_main=True removed_lines_still_in_main=False
+    + if (selecting) { | io.github.yzard.momento.app.designsystem.PublishSelectionDock { | MomentoSelectionDock(
+    - if (selectedIds.isNotEmpty()) { | MomentoSelectionDock(
+  hunk 3: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + enabled = selectedIds.isNotEmpty(),
+    - enabled = true,
+  hunk 4: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + enabled = selectedIds.isNotEmpty(),
+    - enabled = true,
+  hunk 5: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + clearEnabled = true, | modifier = Modifier,
+    - modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+  hunk 6: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + }
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/trash/TrashScreen.kt
+  hunk 1: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=True
+    + selecting = selecting, | modifier = Modifier
+    - modifier = Modifier
+  hunk 2: +3 -2 | added_lines_in_main=True removed_lines_still_in_main=True
+    + if (selecting) { | io.github.yzard.momento.app.designsystem.PublishSelectionDock { | MomentoSelectionDock(
+    - if (selecting && selectedIds.isNotEmpty()) { | MomentoSelectionDock(
+  hunk 3: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + enabled = !working && selectedIds.isNotEmpty(),
+    - enabled = !working,
+  hunk 4: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + enabled = !working && selectedIds.isNotEmpty(),
+    - enabled = !working,
+  hunk 5: +2 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + clearEnabled = !working, | modifier = Modifier,
+    - modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+  hunk 6: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + }
+  RESULT: additions present, but some removed-by-stash lines still exist on main (maybe redesign restored or different structure).
+
+### src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.material.icons.automirrored.filled.ArrowBack
+  hunk 2: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.material.icons.filled.MoreHoriz
+  hunk 3: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.material3.DropdownMenu | import androidx.compose.material3.DropdownMenuItem
+  hunk 4: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + import androidx.compose.ui.text.style.TextOverflow
+  hunk 5: +4 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + fun viewerPlace(media: Media): String? = | listOfNotNull(media.locationCity, media.locationState, media.locationCountry) | .firstOrNull { it.isNotBlank() }
+  hunk 6: +12 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + ViewerTopControls( | timestamp = timestamp, | place = viewerPlace(item), | close = close, | albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) }, | information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) }, | share = { scope.launch { shareCurrent() } }, | trash = { confirmTrash = true }, | sharing = sharing, | interactionChanged = ::changeChromeInteraction, | modifier = Modifier.fillMaxWidth(), | )
+    - ViewerTopControls(timestamp = timestamp, close = close, modifier = Modifier.fillMaxWidth())
+  hunk 7: +12 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + private fun ViewerTopControls( | timestamp: ViewerTimestamp, | place: String?, | close: () -> Unit, | albums: () -> Unit, | information: () -> Unit, | share: () -> Unit, | trash: () -> Unit, | sharing: Boolean, | interactionChanged: (Boolean) -> Unit, | modifier: Modifier, | ) {
+    - private fun ViewerTopControls(timestamp: ViewerTimestamp, close: () -> Unit, modifier: Modifier) {
+  hunk 8: +16 -10 | added_lines_in_main=False removed_lines_still_in_main=True
+    + var menuOpen by remember { mutableStateOf(false) } | fun dismissMenu() { menuOpen = false; interactionChanged(false) } | Row( | modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp), | verticalAlignment = Alignment.CenterVertically, | horizontalArrangement = Arrangement.spacedBy(12.dp), | ) { | MomentoFloatingButton(modifier = Modifier, onClick = close) { | Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close media viewer") | } | Box(Modifier.weight(1f), contentAlignment = Alignment.
+    - Box(modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) { | Surface( | modifier = Modifier.align(Alignment.TopCenter), | color = floatingColors.container, | contentColor = floatingColors.content, | shape = MaterialTheme.shapes.extraLarge, | ) { | Column( | horizontalAlignment = Alignment.CenterHorizontally, | modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+  hunk 9: +12 -3 | added_lines_in_main=True removed_lines_still_in_main=False
+    + Column( | horizontalAlignment = Alignment.CenterHorizontally, | verticalArrangement = Arrangement.Center, | modifier = Modifier.padding(horizontal = 18.dp), | ) { | Text(place ?: timestamp.date, style = MaterialTheme.typography.titleMedium, | maxLines = 1, overflow = TextOverflow.Ellipsis) | val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}" | if (subtitle.isNotBlank()) { | Text(subtitle, style = MaterialTheme.typography.labelSmall, | maxLines = 1, overf
+    - Text(timestamp.date, style = MaterialTheme.typography.titleMedium) | if (timestamp.time.isNotEmpty()) { | Text(timestamp.time, style = MaterialTheme.typography.labelSmall)
+  hunk 10: +11 -4 | added_lines_in_main=True removed_lines_still_in_main=True
+    + Box { | MomentoFloatingButton(modifier = Modifier, onClick = { menuOpen = true; interactionChanged(true) }) { | Icon(Icons.Default.MoreHoriz, "More media actions") | } | DropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) { | DropdownMenuItem(text = { Text("Information") }, onClick = { dismissMenu(); information() }) | DropdownMenuItem(text = { Text("Add to album") }, onClick = { dismissMenu(); albums() }) | DropdownMenuItem(text = { Text("Share original") }, enabled = !sharing, 
+    - MomentoFloatingButton( | modifier = Modifier.align(Alignment.TopEnd), | onClick = close, | ) { Icon(Icons.Default.Close, "Close media viewer") }
+  hunk 11: +3 -8 | added_lines_in_main=False removed_lines_still_in_main=True
+    + Row(modifier = Modifier.height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { | IconButton(onClick = { userInteracted(); albums() }) { | Icon(Icons.Default.AddPhotoAlternate, "Add to album")
+    - Row { | TextButton( | onClick = { userInteracted(); albums() }, | colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content), | ) { | Icon(Icons.Default.AddPhotoAlternate, null) | Spacer(Modifier.width(6.dp)) | Text("Albums")
+  hunk 12: +2 -7 | added_lines_in_main=False removed_lines_still_in_main=True
+    + IconButton(onClick = { userInteracted(); information() }) { | Icon(Icons.Default.Info, "Information")
+    - TextButton( | onClick = { userInteracted(); information() }, | colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content), | ) { | Icon(Icons.Default.Info, null) | Spacer(Modifier.width(6.dp)) | Text("Info")
+  hunk 13: +2 -2 | added_lines_in_main=True removed_lines_still_in_main=False
+    + BoxWithConstraints(modifier.height(52.dp)) { | val thumbnailSize = 32.dp
+    - BoxWithConstraints(modifier.height(58.dp)) { | val thumbnailSize = 46.dp
+  hunk 14: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + horizontalArrangement = Arrangement.spacedBy(4.dp),
+    - horizontalArrangement = Arrangement.spacedBy(6.dp),
+  hunk 15: +2 -2 | added_lines_in_main=True removed_lines_still_in_main=False
+    + .width(thumbnailSize).height(44.dp) | .clip(RoundedCornerShape(4.dp))
+    - .size(thumbnailSize) | .clip(RoundedCornerShape(10.dp))
+  hunk 16: +1 -1 | added_lines_in_main=True removed_lines_still_in_main=False
+    + shape = RoundedCornerShape(4.dp),
+    - shape = RoundedCornerShape(10.dp),
+  RESULT: SOME STASH ADDITIONS ARE NOT ON MAIN — review for merge.
+
+### src/backend/app.rs
+  hunk 1: +1 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + const APPLE_ASSOCIATION_PATH: &str = "/.well-known/apple-app-site-association";
+  hunk 2: +7 -3 | added_lines_in_main=True removed_lines_still_in_main=True
+    + let content_type = if path.relative_path() == APPLE_ASSOCIATION_PATH.trim_start_matches('/') { | "application/json".to_string() | } else { | mime_guess::from_path(path.relative_path()) | .first_or_octet_stream() | .to_string() | };
+    - let content_type = mime_guess::from_path(path.relative_path()) | .first_or_octet_stream() | .to_string();
+  hunk 3: +5 -3 | added_lines_in_main=True removed_lines_still_in_main=True
+    + path == APPLE_ASSOCIATION_PATH.trim_start_matches('/') | || path | .rsplit('/') | .next() | .is_some_and(|name| name.contains('.'))
+    - path.rsplit('/') | .next() | .is_some_and(|name| name.contains('.'))
+  hunk 4: +1 -1 | added_lines_in_main=False removed_lines_still_in_main=False
+    + "/" | "/index.html" | "/favicon.ico" | "/momento-android.apk" | APPLE_ASSOCIATION_PATH
+    - "/" | "/index.html" | "/favicon.ico" | "/momento-android.apk"
+  RESULT: SOME STASH ADDITIONS ARE NOT ON MAIN — review for merge.
+
+### tests/android/instrumented/io/github/yzard/momento/feature/faces/FaceSelectionPanelInstrumentedTest.kt
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### tests/android/io/github/yzard/momento/app/designsystem/MomentoSelectionDockTest.kt
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### tests/android/io/github/yzard/momento/feature/viewer/ViewerScreenTest.kt
+  RESULT: IDENTICAL to current main (already covered / landed).
+
+### tests/backend/app.rs
+  hunk 1: +10 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + let association = | include_bytes!("../../src/backend/resources/webcredentials/apple-app-site-association"); | let association_path = static_directory.join(".well-known/apple-app-site-association"); | std::fs::create_dir(static_directory.join(".well-known")).unwrap(); | std::fs::write(&association_path, association).unwrap(); | std::fs::write( | static_directory.join(".well-known/private.json"), | b"PRIVATE", | ) | .unwrap();
+  hunk 2: +20 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + let association_response = server.get("/.well-known/apple-app-site-association").await; | association_response.assert_status_ok(); | association_response.assert_header("content-type", "application/json"); | assert_eq!(association_response.as_bytes().as_ref(), association); | let head = server | .method( | axum::http::Method::HEAD, | "/.well-known/apple-app-site-association", | ) | .await; | head.assert_status_ok(); | head.assert_header("content-type", "application/json"); | assert!(head.as_bytes
+  hunk 3: +2 -0 | added_lines_in_main=True removed_lines_still_in_main=False
+    + "/.well-known/private.json", | "/.well-known/../.env",
+  RESULT: all stash additions present on main; leftover diff is from later main/glass work.

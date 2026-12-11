@@ -1,0 +1,77 @@
+bash: cannot set terminal process group (247354): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 7 hours, 37 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.70 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 751.84 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I wrote `~/momento_notes/ui-r2/submenu/design.md` and `design_status.txt` (status: **OK**). I did not edit, build or commit anything in the repo, and `git status` is still clean.
+
+**Skill files I opened:**
+- `~/dev/skills/general-coding/SKILL.md`
+- `~/dev/skills/project-structure/SKILL.md`
+- `~/dev/skills/apple-design/SKILL.md`
+- `~/dev/skills/write-swift/SKILL.md`
+- `~/dev/skills/add-modify-codebase/references/client-navigation.md`. All four skills link to this navigation rule, so I read this one reference file. I did not load the `add-modify-codebase` skill itself.
+
+I used the `~/dev/skills` copies, as AGENTS.md says. The `~/.claude/skills` copies exist, but I didn't open them.
+
+**How the web works (`Sidebar.tsx`):**
+- **Items:** Timeline has four children: Photos, Videos, Screenshot and Document. The web labels the last two in the singular.
+- **When they show:** children appear when the current page is in that group. A chevron button stays in the collapsed rail, and the user's choice there overrides the default. That choice is kept in memory only and survives collapsing or expanding the rail.
+- **Sizes:** child icons are 16px, parent icons are 20px. Child rows are 32px tall, parent rows about 44px. The rail is 80px wide with a 64px content column.
+- **Highlighting:** on a child page, both the parent and the child are highlighted.
+- **Clicking:** a child goes straight to its page and the rail stays collapsed. The parent icon goes to its own page: Utility opens Deduplicate and Admin opens Import.
+- **Other groups:** Utility and Admin use the same code, so the design applies to all three groups.
+- **Web code:** I found no bug, so no web change is needed.
+
+**Current Android and iOS:** tapping a group in the collapsed rail opens the full sidebar instead of showing child icons:
+- Android: `MomentoApplication.kt:846-850`, `865-867` and `881-884`. Children are never drawn in the rail (`:932`) and there is no chevron there (`:962`).
+- iOS: `NavigationDrawer.swift:75-79`, with children hidden in the rail at `:25,32,41`.
+
+**The design for Codex:**
+- Children show in the collapsed rail at about 0.75× the parent icon size: 18dp on Android, a small symbol scale on iOS, in 36-unit rows.
+- The chevron shows in the rail.
+- Tapping a group or a child goes to the page and keeps the rail collapsed.
+- The phone drawer, the expanded sidebar, the saved settings, the toggle below Settings and the absence of Sign out are all unchanged.
+
+**Where mobile will differ from the web, on purpose:**
+- **When children show:** mobile uses the existing saved open/closed setting for each group, not "the current page is in this group". The phone drawer and the expanded sidebar share that setting, and you asked for them to stay unchanged. One visible effect: if Timeline was left open, its children still show in the rail while you're on Albums. The web would hide them there.
+- **Admin's children go below the Admin item**, as they already do in the mobile sidebar. The web puts them above. Keeping them below means toggling the rail doesn't move them. This needs your decision before anyone changes it.
+- **Tap sizes:** following the web sizes makes child rows 36 units tall and the chevron 32 wide. Both are below the usual 44–48 minimum. The document records this as a known trade-off.
+
+**Tests:**
+- **Android:** extend the existing `AdaptiveNavigationInstrumentedTest`. At 1024×713 it should check:
+  - the child icons appear under Timeline and are smaller;
+  - tapping Photos navigates, keeps the rail 80 wide and leaves the collapsed setting on;
+  - both Timeline and Photos are highlighted;
+  - the chevron hides and shows the children;
+  - Utility and Admin behave the same way.
+
+  It saves `landscape-rail-submenu.png`. Lines 162-164 of that test check the old behavior and must be replaced.
+- **iOS:** add the same checks to the existing landscape block in `PhysicalBrowsingTests.swift`. This is source only; nothing was compiled because there's no Xcode on this machine.

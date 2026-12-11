@@ -1,0 +1,2 @@
+OK
+Android 1.0.32 passed 316 JVM tests and 101 emulator tests, with both commits local and all screenshot comparisons complete.

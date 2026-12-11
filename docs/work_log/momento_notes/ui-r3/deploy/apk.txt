@@ -1,0 +1,6 @@
+/home/zyin/dev/momento/dist/android/momento-client-android-1.0.29.apk 16923276 bytes
+4b49eb9d6982717f668f84504f0a148c17529c918610ae83252c6685559c06d2  /home/zyin/dev/momento/dist/android/momento-client-android-1.0.29.apk
+aapt dump badging
+package: name='io.github.yzard.momento' versionCode='1000029' versionName='1.0.29' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+application-debuggable marker absent
+apksigner verify passed

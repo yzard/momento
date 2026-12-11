@@ -1,0 +1,1 @@
+Fixture placed a native osmdroid marker using the production cluster drawable and anchor.

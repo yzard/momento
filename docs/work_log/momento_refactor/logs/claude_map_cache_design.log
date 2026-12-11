@@ -1,0 +1,67 @@
+bash: cannot set terminal process group (2820667): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 9 days, 6 hours, 16 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.07 GiB / 60.23 GiB (8%)
+                                         Swap: Disabled
+                                         Disk (/): 741.41 GiB / 914.83 GiB (81%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I wrote the design to `docs/map_cache_design.md`. No code was changed, nothing was committed, and no versions were bumped. The short addendum for `docs/client_media_cache_design.md` and the updates for `docs/architecture/map.md`, `android-media-cache.md` and `ios-client.md` are written out in the design (§8 and §11) but not applied to those files.
+
+**Key decisions:**
+
+- **Map version from the server:** clients get a `mapVersion` value back with each `map/clusters` response, and a new `POST /api/v1/map/version` endpoint returns just that value. Both are additions; older clients ignore them. The value is a SHA-256 over exactly the data that shapes clusters: which geotagged media the user can access, coordinates and geohash, capture time, and the representative's `content_hash` and `artifact_version`.
+  - Unrelated writes produce the same value, so clients don't refetch. This beats SQLite's connection-local `data_version`, which changes on every write.
+  - The server caches the value per connection, using the same invalidation check as the existing cluster indexes. It runs in the reader lane with no schema change and no new executors.
+  - When clients check: when the map opens, when the app comes back to the foreground (at most once a minute), after a local change to the library, and every 5 minutes while the map is visible. Not on pans.
+- **Map areas are cached as fixed tiles:** each tile covers 8×8 of the server's cluster cells. Tiles are keyed by the cluster precision rather than the zoom level, so zoom 0–5 share tiles.
+  - A cluster center always falls inside exactly one tile, a tile holds at most 64 clusters, and a phone screen touches 1–4 tiles.
+  - Camera moves are debounced by 250 ms on all clients. Only missing tiles are requested, grouped into boxes of up to 16 tiles each, using the existing API. Empty tiles are cached too.
+  - Clients still filter by the exact viewport bounds and never re-cluster, so the server's cluster behaviour is unchanged.
+- **One LRU for media and map data:** map tiles become a second entry type next to media units in the same recency list.
+  - Tiles store no thumbnail bytes. Markers reuse the existing unit's `tiny` and `thumbnail` copies.
+  - On Android, cluster data moves out of the aux pool (whose budget/8 cap stays for its other contents), and the 30-second `MAP_FRESH_MILLIS` refresh goes away.
+  - A `budget / 4` ceiling on map data only guards against a runaway pan.
+  - On web, tile records go into the existing `units` store, so the IndexedDB database doesn't need a version bump.
+- **Zoom buttons:**
+  - **Android:** the custom Zoom in / Zoom out buttons are removed.
+  - **iOS:** no change, since it has no zoom buttons today.
+  - **Web:** a new `useMobileLayout` hook matches the app's existing `md` breakpoint (max-width 767.98px). On mobile widths the Leaflet zoom control is hidden; desktop keeps it.
+  - "Locate me" and pinch zoom stay on all three.
+- **Settings usage:** shown as `213 MiB / 512 MiB` plus `N media · M map tiles`. It uses MiB/GiB to match the existing limit labels.
+  - The byte figure is the same total the LRU enforces, including the aux pool on Android and iOS.
+  - Each client pushes live updates: on web via a subscription plus a cross-tab broadcast, on Android via a StateFlow, on iOS via an AsyncStream.
+  - Clearing the cache shows zero immediately.
+
+The test plan covers the three required cases (no cluster requests on cache hits, shared eviction between map tiles and media, and live usage including after clear) on web, Android and iOS, plus backend tests for when the version should and shouldn't change. It notes that the iOS tests can't run on Linux and that the Android UI checks need the instrumented-test run.
+
+Rollout and risks:
+- Ship the backend first.
+- Against an older server, clients fall back to treating cached tiles as expired after 10 minutes.
+- On first launch, Android deletes its old cached cluster responses once. Those were only fresh for 30 seconds anyway, so the cost is one refetch of the visible tiles.
+- If the server's clustering logic changes, a constant in the version hash must be bumped, or clients keep showing old tiles. A backend test is meant to catch this.
+CLAUDE_EXIT=0

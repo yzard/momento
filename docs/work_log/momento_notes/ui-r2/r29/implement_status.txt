@@ -1,0 +1,2 @@
+OK
+Parts A–D are committed on local main at 8132e1d2e8c33f806cfd710ebc166bab667f752e after web, Android, and Python verification. Native iOS and physical Fold behavior remain unverified.

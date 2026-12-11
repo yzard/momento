@@ -1,0 +1,9 @@
+    Fetching advisory database from `https://github.com/RustSec/advisory-db.git`
+      Loaded 1597 security advisories (from /home/zyin/.cargo/advisory-db)
+    Updating crates.io index
+    Scanning src/common/Cargo.lock for vulnerabilities (76 crate dependencies)
+Crate:     pin-project-lite
+Version:   0.2.17
+Warning:   yanked
+
+error: 1 denied warning found!

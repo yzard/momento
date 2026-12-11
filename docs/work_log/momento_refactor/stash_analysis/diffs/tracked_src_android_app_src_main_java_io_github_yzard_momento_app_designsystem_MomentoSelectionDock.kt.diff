@@ -1,0 +1,13 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[1mindex 684e8ed..c3c8198 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[36m@@ -36,7 +36,7 @@[m [mfun MomentoSelectionMark([m
+ ) {[m
+     androidx.compose.foundation.layout.Box(modifier.size(24.dp).semantics { this.contentDescription = contentDescription }, contentAlignment = Alignment.Center) {[m
+         androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {[m
+[31m-            if (selected) drawCircle(Color.Black.copy(alpha = 0.75f))[m
+[32m+[m[32m            if (selected) drawCircle(Color(0xFF007AFF))[m
+             drawCircle(Color.White, radius = (size.minDimension - 2.dp.toPx()) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))[m
+         }[m
+         if (selected) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))[m

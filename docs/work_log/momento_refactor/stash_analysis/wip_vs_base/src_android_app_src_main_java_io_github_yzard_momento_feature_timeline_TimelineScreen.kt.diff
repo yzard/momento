@@ -1,0 +1,49 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[1mindex 3317344..90dc88c 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt[m
+[36m@@ -433,6 +433,7 @@[m [mprivate fun ContinuousTimelineGrid([m
+                     trashed = false,[m
+                     tiny = false,[m
+                     selected = timelineItem.media.id in selectedIds,[m
+[32m+[m[32m                    selecting = selecting,[m
+                     modifier = Modifier[m
+                         .fillMaxWidth()[m
+                         .aspectRatio(1f)[m
+[36m@@ -472,28 +473,31 @@[m [mprivate fun ContinuousTimelineGrid([m
+             cancelSelecting = cancelSelecting,[m
+             modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),[m
+         )[m
+[31m-        if (selectedIds.isNotEmpty()) {[m
+[31m-            MomentoSelectionDock([m
+[32m+[m[32m        if (selecting) {[m
+[32m+[m[32m            io.github.yzard.momento.app.designsystem.PublishSelectionDock {[m
+[32m+[m[32mMomentoSelectionDock([m
+                 selectedCount = selectedIds.size,[m
+                 actions = listOf([m
+                     MomentoSelectionAction([m
+                         label = "Add to album",[m
+                         icon = Icons.Default.AddPhotoAlternate,[m
+[31m-                        enabled = true,[m
+[32m+[m[32m                        enabled = selectedIds.isNotEmpty(),[m
+                         destructive = false,[m
+                         perform = requestAddToAlbum,[m
+                     ),[m
+                     MomentoSelectionAction([m
+                         label = "Move to Trash",[m
+                         icon = Icons.Default.Delete,[m
+[31m-                        enabled = true,[m
+[32m+[m[32m                        enabled = selectedIds.isNotEmpty(),[m
+                         destructive = true,[m
+                         perform = requestTrash,[m
+                     ),[m
+                 ),[m
+                 clearSelection = cancelSelecting,[m
+[31m-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),[m
+[32m+[m[32m                clearEnabled = true,[m
+[32m+[m[32m                modifier = Modifier,[m
+             )[m
+[32m+[m[32m            }[m
+         }[m
+     }[m
+ }[m

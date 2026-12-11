@@ -1,0 +1,21 @@
+.timer on
+SELECT 'llm_result_receipts', count(*), sum(length(CAST(rowid AS TEXT))) FROM llm_result_receipts;
+SELECT 'llm_result_receipts.media_id scan', count(*) FROM llm_result_receipts WHERE media_id = -1;
+SELECT 'media_similarity_edges', count(*) FROM media_similarity_edges;
+SELECT 'edges.right scan', count(*) FROM media_similarity_edges WHERE right_media_id = -1;
+SELECT 'media_similarity_labels', count(*) FROM media_similarity_labels;
+SELECT 'media_similarity_finalizations', count(*) FROM media_similarity_finalizations;
+SELECT 'media_similarity_finalization_dirty', count(*) FROM media_similarity_finalization_dirty;
+SELECT 'media_faces', count(*) FROM media_faces;
+SELECT 'face_groups', count(*) FROM face_groups;
+SELECT 'face_group_representatives', count(*) FROM face_group_representatives;
+SELECT 'face_group_finalization_groups', count(*) FROM face_group_finalization_groups;
+SELECT 'face_group_finalization_faces', count(*) FROM face_group_finalization_faces;
+SELECT 'face_group_members', count(*) FROM face_group_members;
+SELECT 'llm_jobs', count(*) FROM llm_jobs;
+SELECT 'share_links', count(*) FROM share_links;
+SELECT 'trash candidates (30d cutoff)', count(*) FROM media_access WHERE deleted_at IS NOT NULL AND deleted_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', '-30 days');
+SELECT 'faces of trash candidates', count(*) FROM media_faces WHERE media_id IN (SELECT media_id FROM media_access WHERE deleted_at IS NOT NULL AND deleted_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', '-30 days'));
+SELECT 'receipts of trash candidates', count(*) FROM llm_result_receipts WHERE media_id IN (SELECT media_id FROM media_access WHERE deleted_at IS NOT NULL AND deleted_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', '-30 days'));
+SELECT 'llm_jobs of trash candidates', count(*) FROM llm_jobs WHERE media_id IN (SELECT media_id FROM media_access WHERE deleted_at IS NOT NULL AND deleted_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', '-30 days'));
+SELECT 'dbstat-free page count', * FROM pragma_page_count;

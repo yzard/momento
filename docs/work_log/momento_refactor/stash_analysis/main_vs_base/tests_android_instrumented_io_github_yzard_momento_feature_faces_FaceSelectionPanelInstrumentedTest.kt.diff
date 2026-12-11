@@ -1,0 +1,57 @@
+[1mdiff --git a/tests/android/instrumented/io/github/yzard/momento/feature/faces/FaceSelectionPanelInstrumentedTest.kt b/tests/android/instrumented/io/github/yzard/momento/feature/faces/FaceSelectionPanelInstrumentedTest.kt[m
+[1mindex c204e36..1bbb3ae 100644[m
+[1m--- a/tests/android/instrumented/io/github/yzard/momento/feature/faces/FaceSelectionPanelInstrumentedTest.kt[m
+[1m+++ b/tests/android/instrumented/io/github/yzard/momento/feature/faces/FaceSelectionPanelInstrumentedTest.kt[m
+[36m@@ -22,6 +22,7 @@[m [mimport androidx.compose.ui.test.onNodeWithContentDescription[m
+ import androidx.compose.ui.test.onNodeWithTag[m
+ import androidx.compose.ui.test.onNodeWithText[m
+ import androidx.compose.ui.test.performClick[m
+[32m+[m[32mimport androidx.compose.ui.test.performScrollTo[m
+ import androidx.compose.ui.unit.Density[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionAction[m
+[36m@@ -47,9 +48,7 @@[m [mclass FaceSelectionPanelInstrumentedTest {[m
+                                 MomentoSelectionAction("Not a face", Icons.Default.Face, !working, true, {}),[m
+                                 MomentoSelectionAction("Merge", Icons.Default.Face, !working && ids.size > 1, false, {}),[m
+                             ),[m
+[31m-                            removeSelection = { id -> ids = ids - id },[m
+                             clearSelection = { ids = listOf(1L) },[m
+[31m-                            thumbnail = { _, modifier -> Box(modifier.background(Color.Gray)) },[m
+                             modifier = Modifier.testTag("panel"),[m
+                         )[m
+                     }[m
+[36m@@ -60,26 +59,22 @@[m [mclass FaceSelectionPanelInstrumentedTest {[m
+ [m
+     @Test fun portraitLargeTextKeepsActionsAndSelectionTogether() {[m
+         showPanel(320, false, 1.4f)[m
+[31m-        composeRule.onNodeWithTag("panel").assertWidthIsEqualTo(320.dp)[m
+[31m-        composeRule.onNodeWithText("Not a face").assertIsDisplayed()[m
+[31m-        composeRule.onNodeWithText("Merge").assertIsDisplayed()[m
+[31m-        composeRule.onNodeWithContentDescription("Deselect face group 2").performClick()[m
+[31m-        composeRule.onNodeWithText("2 selected").assertIsDisplayed()[m
+[31m-        composeRule.onNodeWithContentDescription("Clear selection").performClick()[m
+[31m-        composeRule.onNodeWithText("Merge").assertIsNotEnabled()[m
+[32m+[m[32m        composeRule.onNodeWithText("Not a face").performScrollTo().assertIsDisplayed()[m
+[32m+[m[32m        composeRule.onNodeWithText("Merge").performScrollTo().assertIsDisplayed()[m
+[32m+[m[32m        composeRule.onNodeWithText("3 selected").performScrollTo().assertIsDisplayed()[m
+[32m+[m[32m        composeRule.onNodeWithContentDescription("Clear selection").performScrollTo().performClick()[m
+[32m+[m[32m        composeRule.onNodeWithText("1 selected").performScrollTo().assertIsDisplayed()[m
+[32m+[m[32m        composeRule.onNodeWithText("Merge").performScrollTo().assertIsNotEnabled()[m
+     }[m
+ [m
+[31m-    @Test fun unfoldedWidthCapsPanelInsteadOfStretching() {[m
+[32m+[m[32m    @Test fun unfoldedDockKeepsTheSelectionCountVisible() {[m
+         showPanel(760, false, 1f)[m
+[31m-        composeRule.onNodeWithTag("panel").assertWidthIsEqualTo(460.dp)[m
+[31m-        composeRule.onNodeWithText("3 selected").assertIsDisplayed()[m
+[31m-        composeRule.onNodeWithContentDescription("Deselect face group 3").assertIsDisplayed()[m
+[32m+[m[32m        composeRule.onNodeWithText("3 selected").performScrollTo().assertIsDisplayed()[m
+     }[m
+ [m
+     @Test fun pendingOperationDisablesSelectionChanges() {[m
+         showPanel(360, true, 1f)[m
+         composeRule.onNodeWithContentDescription("Clear selection").assertIsNotEnabled()[m
+[31m-        composeRule.onNodeWithContentDescription("Deselect face group 2").assertIsNotEnabled()[m
+         composeRule.onNodeWithText("Not a face").assertIsNotEnabled()[m
+         composeRule.onNodeWithText("Merge").assertIsNotEnabled()[m
+     }[m

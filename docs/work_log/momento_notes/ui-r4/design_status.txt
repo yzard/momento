@@ -1,0 +1,1 @@
+OK: design.md written. Android permanent rail/pane and the web desktop sidebar need the content background token with no border; the phone drawer and web mobile sheet stay as sheets; Android bumps to 1.0.30.

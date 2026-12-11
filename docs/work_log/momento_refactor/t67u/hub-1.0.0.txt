@@ -1,0 +1,15 @@
+Name:      docker.io/zhuoyin/momento:1.0.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900
+           
+Manifests: 
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:3648f087dbd40f91dcbf4a25dccd523c81bcee5a3c031298bbce52afe4ba6944
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+    vnd.docker.reference.type:   attestation-manifest

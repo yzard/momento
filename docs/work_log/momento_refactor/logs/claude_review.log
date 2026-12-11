@@ -1,0 +1,74 @@
+bash: cannot set terminal process group (2218510): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 8 days, 8 hours, 18 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 2.67x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 11.75 GiB / 60.23 GiB (20%)
+                                         Swap: Disabled
+                                         Disk (/): 713.68 GiB / 914.83 GiB (78%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+The reviewers are still running. I'll write the doc once their results are in.
+
+The mobile review is in. I'm still waiting on the other four reviewers.
+
+Trash purge only at startup is confirmed. I'm still waiting on the API/auth and runtime/AI reviewers.
+
+The share and date-slicing findings are confirmed. I'm waiting on the last reviewer (runtime/AI).
+
+I wrote the review to `/home/zyin/dev/momento/docs/review_claude.md`. It was a read-only pass over revision `470df69`, and no tests were run. I re-checked six of the most important findings in the code myself: B-H1, B-H3, B-H4, B-M1, B-M4 and W-M3. The rest come from reading the code path but were not checked a second time.
+
+**Highest-priority findings**
+
+High:
+- **B-H1, public share links ignore trash, deactivation and `media_access`.** After the owner trashes a photo or is deactivated, the public link still serves its metadata and original file. Cause: `share::SELECT_BY_TOKEN` and `public::SELECT_ALBUM_MEDIA` don't join `users` or `media_access`.
+- **B-H2, album detail and list skip `media_access`.** Full metadata (filename, GPS, dates) is returned for trashed or co-editor media the caller can't access.
+- **B-H3, a valid AI result can be acknowledged and then thrown away.** If the submission ack and the result arrive in close succession, `commit_llm_result_receipt` treats the version change as "ignored" and llm-service deletes the result. The inference then has to run again.
+- **B-H4, a temporary backup error deletes the staged upload.** Any failure, including a server shutdown or a busy database, marks the asset failed and deletes the file (`processor/backup.rs`). The phone has to upload it again.
+- **B-H5, a dropped chunk upload stays stuck in `writing` until the server restarts.** No drop guard releases it, and session expiry ignores that state.
+- **A-H1 and A-H2 (Android).** Signing out offline crashes the app. The immediate and periodic backup workers can also run at the same time on the same files.
+
+Medium:
+- **B-M1, user input can panic the timeline.** A non-ASCII `date_taken` breaks the timeline for every user who can see that item (`routes/media/mod.rs:341`). A huge share expiry value also panics.
+- **B-M2, view-only recipients can edit global metadata** through `media/update`.
+- **B-M4, expired trash is purged only once, at startup** (`main.rs:120`).
+- **B-M6, WebDAV accepts the default admin password** before the forced password change.
+- **B-M8, B-M9 and L-M1, the Momento–llm-service connection is fragile.**
+  - One temporary error or a late message drops the WebSocket.
+  - A send to a peer that has stopped reading can hang forever.
+  - llm-service never notices a dead connection, so it rejects reconnects with 409.
+- **Web:**
+  - Refreshing in two tabs at once logs one of them out.
+  - The search box eats trailing spaces as you type.
+  - Album drag-reorder gets stuck when you drop outside a tile.
+  - The AI admin panel hides failures.
+
+**Complexity:** most of it is copy-paste: three copies of the scheduler lane helpers, the artifact publish logic and the trash loaders. Two files are very large, `executor/sqlite.rs` at 7.3k lines and `database/operations/mod.rs` at 6k. On the web side, six separate media-tile components will be the main obstacle to the redesign.
+
+The doc ends with an ordered 18-step first pass with no schema or data migrations. It also lists the items that need your decision:
+- whether hiding error messages from clients was deliberate;
+- the Android backup database crash on upgrade, which can't be fixed with a migration under the current rules;
+- caching WebDAV logins;
+- renaming any existing usernames that contain `/`.

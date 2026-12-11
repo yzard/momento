@@ -1,0 +1,2206 @@
+bash: cannot set terminal process group (285803): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 8 hours, 13 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 11.23 GiB / 60.23 GiB (19%)
+                                         Swap: Disabled
+                                         Disk (/): 752.13 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /home/zyin/dev/momento
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a249f0-9670-7192-bcd5-eadc14762fcf
+--------
+user
+Read ~/momento_notes/ui-r2/r29/brief_deploy.md and execute the 1.0.29 production deploy exactly. Load docker-build, add-modify-codebase, project-structure, and general-coding from ~/.codex/skills. Never print credentials. The release script cleaning dist/android/debug is expected: copy the debug APK to ~/momento_notes/ui-r2/artifacts/ first, then continue. Write the deploy report and deploy_status.txt when done.
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll read the deploy brief and the four requested skills, then check the release state and preserve the debug APK before running the release script.
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/skills/docker-build/SKILL.md' in /home/zyin/dev/momento
+ succeeded in 0ms:
+---
+name: docker-build
+description: Create or change Python/Rust Docker images, Android APK builds, entrypoints, and build or publish scripts.
+allowed-tools: Write, Read, Bash, Glob, Grep
+---
+
+# Docker builds
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](../add-modify-codebase/references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+All background-service credentials are embedded in the owning service's `config.toml`;
+follow [the shared credential constraint](../general-coding/SKILL.md#background-service-credentials).
+Do not add credential files, Docker secret mounts, or environment/CLI key/password overrides.
+
+
+Use repository-owned build scripts and mandatory platform entrypoints. Preserve existing
+runtime/deployment contracts; a generic template is not a reason to replace them.
+
+- Default layout is `docker/` for image files and root `build_docker.sh`, with repository
+  exceptions respected. Build context stays at the git root; COPY uses paths inside it.
+- Build scripts resolve their own location, validate arguments, and fail on command errors.
+  Local build is the default. Publishing requires an explicit publish command/flag and user
+  authorization; do not add an unconditional registry push to a build script.
+- Preserve the project's tag scheme. Date tags plus latest are an option for a new script,
+  not a reason to change an existing release contract.
+- Separate dependency installation and model artifacts from source compilation for reuse across builds.
+  Apply the incremental-build and cleanup rules below. Use lockfiles and the project's toolchain. Choose a base compatible with native/GPU dependencies rather than
+  mandating Alpine. Preserve existing Python uv/pip/virtual-environment decisions.
+- Inspect actual binary linkage and include required runtime libraries, certificates, and
+  timezone data. Installing static libraries does not prove a binary is statically linked.
+- Use Dockerfile-specific ignore files beside each Dockerfile. Exclude secrets/runtime data
+  while retaining required COPY inputs, including entrypoints. Compose bind/context paths
+  resolve relative to the Compose file; update build/CI/docs when moving them.
+
+## Incremental builds and cleanup
+
+Build only targets whose inputs changed or whose valid outputs are missing.
+Track target inputs with content fingerprints or a reliable dependency graph.
+Include source, lockfiles, build scripts, toolchain configuration, model revisions,
+and upstream artifact identities. Publish successful state only after checks and export succeed.
+Do not mark a failed or interrupted target as reusable.
+
+Keep unchanged service images and App artifacts. A source-only edit must not rebuild
+unrelated services, reinstall unchanged model runtimes, or download unchanged model weights.
+Store versioned models and runtime dependencies in reusable images or explicitly owned
+artifact stores. Key them by their actual versions and inputs. Resolve mutable upstream
+references through an explicit refresh policy rather than silently treating them as immutable.
+Keep shared image layers and verify the retained artifact exists before skipping a target.
+
+After checks and export succeed, remove disposable temporary files, debug intermediates,
+compiler workspaces, scratch caches, and archive staging directories owned by this build.
+Retain final deliverables, reusable model/runtime artifacts, target fingerprints, signing
+identities, version state, runtime data, backups, and useful validation reports.
+An explicitly requested debug App is a deliverable; its compilation workspace is temporary.
+Use one cleanup implementation for entrypoints that share it.
+
+For Docker, scope the builder and cleanup to this project or invocation. Export the
+reusable artifacts before removing disposable build cache. Do not delete their only
+reusable copy and force a later source-only build to download or compile them again.
+Never use global Docker/system/cache pruning. Do not erase another project's cache
+or an active build workspace. Serialize shared output paths or isolate concurrent builds.
+
+Keep diagnostics on failure. A cleanup failure must produce a nonzero exit status,
+even when artifact generation succeeded. Test unchanged builds, source-only changes,
+model/dependency changes, missing outputs, failure preservation, cleanup scope,
+and preservation of final and reusable artifacts. Exercise the actual build entrypoints.
+
+### Shared Qwen 3.8 model layer: the only cache exception
+
+For OCR projects using the pinned Qwen 3.8 model, retain only its shared model
+weights and license layers. Store one model-only OCI layout under
+`${XDG_CACHE_HOME:-$HOME/.cache}/shared-model-layers/`, keyed by the model
+revision/digest. Capture this location before assigning per-build cache paths.
+Use the same model stage and linked COPY instructions across those projects.
+Do not include CUDA bases, NInfer builds, Rust targets, Python environments or
+package/download caches in this persistent model layout.
+
+Validate an existing local layout and use it directly as the OCR model build
+context. Do not download the weights again when that layout is available.
+A missing layout may be downloaded once with pinned checksums; serialize creation
+across projects and publish it only after validation. An invalid existing layout
+must fail explicitly rather than silently trigger a new large download. Retain
+this shared layout when removing the invocation's builder and other caches.
+Verify reuse with a real offline build as well as repeated-build regression tests.
+
+## Android APK builds
+
+- Use Release configuration for every Android app build, installation, deployment,
+  emulator/device check, and performance measurement. Use the toolchain's Release
+  export and native compilation settings, Release Gradle assembly/lint/test tasks,
+  and the resulting Release APK throughout the workflow. Configure the tested build
+  type as Release when the Android Gradle plugin otherwise creates only Debug tests.
+  Validate that the final APK is non-debuggable before exporting or installing it.
+  Preserve the existing signing identity when changing build configuration.
+- Build Android APKs inside Docker. A repository `build_android.sh` orchestrates the
+  container build and artifact export; it must not compile with host Flutter, Java, or
+  Android SDK installations. This rule does not apply to iOS/Xcode builds.
+- Pin the container's Flutter and Android toolchain versions, honor dependency lockfiles,
+  and cache dependency downloads separately from application source.
+- Export APKs to the repository's build output directory with ownership usable by the
+  invoking user. Preserve the development signing identity across builds, supplying keys
+  through runtime mounts or build secrets; exclude keys and host build state from context.
+- Update callers, CI, and documentation to use the Docker entrypoint, and actually build
+  the APKs to validate the path. Do not claim a container build based on host artifacts.
+
+## Combined mobile and backend builds
+
+Apply these script contracts when a repository includes mobile applications and a Docker
+backend; do not introduce absent platforms or services merely to satisfy the convention.
+
+- Root `build_docker.sh` is the combined build entrypoint. It calls `build_android.sh`
+  (not `android.sh`), stages the resulting APK for backend download, and builds the backend
+  image. A successful combined build must include a freshly built or valid Docker-cached
+  APK; do not silently reuse an unrelated host artifact or skip Android.
+- Root `build_android.sh` owns mobile workspace preparation, Android checks/tests and
+  containerized APK compilation/export. Fold `prepare_mobile.sh` into this entrypoint;
+  a preparation-only mode may be shared by iOS without compiling Android on the host.
+- Provide a separate root `build_ios.sh` for iOS checks/tests and compilation on
+  macOS/Xcode. `build_docker.sh` must not call it. State whether its output is unsigned;
+  do not report iOS compilation as verified on Linux.
+- Fold `run_*checks.sh` into the relevant `build_*.sh` workflow or required Docker build
+  stages. Checks must fail the build on errors. CI calls those maintained entrypoints or
+  their check stages rather than keeping a duplicate standalone check workflow.
+- Root `run_playground.sh` is a no-argument foreground entrypoint, without `up`, `down`,
+  `logs`, or `status` subcommands. Every invocation calls `build_docker.sh` to build the
+  current image and APK, then initializes any image-dependent secrets and starts Docker
+  Compose attached to continuously stream service logs (equivalent to following logs).
+  Use `exec docker compose ... up --no-build` so Ctrl+C reaches Compose, stops the
+  playground containers, and exits. Do not detach or leave services running after Ctrl+C;
+  preserve volumes and data. Build failure must exit before starting/replacing services.
+  Replace service-specific names such as `build_backend_ocr.sh` and `run_backend_ocr.sh`
+  with the combined entrypoints, updating callers, CI and docs and removing obsolete scripts.
+
+### Receipt Master build and publication
+
+Use Receipt Master's `build_docker.sh` to build the single API image. Shared
+Strata inference runs independently. The script builds locally by default.
+Use `--security-scan` in GitHub Actions to scan the release candidate.
+Every publication must pass the same lockfile and final image scans.
+If a scan reports a finding or fails, stop before updating `latest` or pushing.
+
+Use `--publish dockerhub|github --username NAME` for explicit publication.
+Capture `YYYYMMDD` once in the build host's timezone. Push the dated tag first.
+Then push `latest` from the same tested and scanned image ID.
+The `github` option publishes to GHCR. Use the operator's existing Docker login.
+
+The NAS `receipts` service must pull the official Docker Hub release. In
+`/data/docker/2_home_service.yaml`, use
+`image: zhuoyin/receipt-master-backend-api:latest` and `pull_policy: always`.
+Do not deploy a temporary local image ID, a locally transferred image, or a
+`pull_policy: never` fallback. Before recreating `receipts`, make sure that
+the NAS pull matches the published Docker Hub digest. After startup, make sure
+that the running container uses that image and HTTPS health returns `ready`.
+
+For changes to this CLI, registry publishing, or APK packaging, read
+[build, publication and embedded APK contracts](references/receipt-master-build-release.md).
+
+### Playground networking and Compose entrypoint
+
+- `run_playground.sh` starts the stack directly with root-relative
+  `docker/docker-compose.yaml`; keep one canonical Compose file and update callers/docs
+  when renaming it. Retain foreground logs and Ctrl+C shutdown.
+- Publish the API on host `0.0.0.0:<published-port>`, explicitly mapped to its actual
+  container service port. The service inside the container must also listen on `0.0.0.0`.
+- Print the mapping and usable host network IP + published port URLs at startup, including
+  the APK download URL when present. Derive ports from the Compose configuration; do not
+  duplicate them in the script. `0.0.0.0` is a bind address, not a client destination.
+  Exclude loopback and Docker bridge/container interfaces from external address discovery;
+  show a clear fallback if discovery fails. Do not label a LAN address as a public Internet IP
+  or fetch a public IP from an external service just to print local access URLs.
+- Receipt Master's API connects to the shared Strata service at the private
+  address in `[inference].base_url`. Keep the shared service outside the Receipt
+  Master Compose project and keep its inference port private.
+
+### Receipt Master APK delivery contract
+
+For Receipt Master, the combined build atomically stages the Android arm64 APK as
+`build/mobile/receipt_master.apk`. The playground backend serves it at
+`/receipt_master.apk` on port 5000, listening on `0.0.0.0`. Link users to the actual host
+or LAN IP; `0.0.0.0` is the bind address. The initial APK, update manifest and immutable
+update APKs must be copied into the `backend_api` image's `/artifacts/` during the
+combined build, after Android compilation. Do not supply them through a runtime volume
+or bind mount. Preserve readable files and traversable directories for the service UID;
+verify downloads with only `/data` mounted. The API image runs the Rust
+service from `src/backend_api/`. Shared Strata inference owns model weights,
+GPU allocation, model loading, and idle shutdown. Keep these out of the API image.
+
+The API first localizes/crops the logo and resolves its preserved image Alias, then combines
+`[[general]]` and the matching `[[store]]` prompt from `/data/prompt.toml`. Logo localization,
+logo comparison, and receipt prompts all live in this one operator TOML file. Unknown stores
+use general prompts. Keep thinking enabled, all receipt photos in one bounded request, and
+serial inference. Logo matching uses the evaluated concise prompt, opaque reference IDs, 768-pixel crops and at most 15 references per batch; compare all batches and return unknown for conflicting merchant identities. Validate returned IDs against their exact batch; never accept generated store names. The API may strip a whole Markdown fence and project extra metadata fields
+out of the model response, auditing removals; it must still reject missing/wrong required
+fields, truncation and invalid associations. Never correct amounts or invent balancing items.
+Preserve item-discount relationships, multi-photo overlap handling and async jobs. All
+processes remain inside two containers communicating over internal REST.
+`build_docker.sh` builds both
+images as well as Android. Do not recreate separate API and structure containers.
+
+Receipt Master also bundles reviewed merchant logo crops and store names in the API image;
+the build installs the default prompt template in `/data/prompt.toml` on first setup.
+Fresh database initialization installs this catalog without contacting OCR; existing
+catalogs are never overwritten on restart or image upgrade. Keep user-added/edited aliases
+in /data. Build only reviewed source-controlled assets, never automatically snapshot the
+playground database or full receipt photos into a runtime image. Validate empty-database
+matching and preservation of edits/deletions across restarts.
+
+
+The downloaded APK includes only a build-configured initial backend API origin. It never contains user credentials,
+JWTs, refresh tokens, JWT signing secrets or shared client/OCR API keys. The user logs
+into Web to download, installs Android with its server address prefilled, and logs into
+Android separately with a username and password. On app upgrades, preserve the saved
+server URL and device-held login credentials; only fresh installs use the new APK default.
+Derive a phone-accessible host and published port for playground; support
+`RECEIPT_BACKEND_ENDPOINT=https://actual-domain/` for deployment. Changing the endpoint
+invalidates APK build inputs and requires rebuilding and publishing the API image.
+If the trial backend uses HTTP, limit the exception to its provisioned endpoint and Android
+host policy. An upgrade may continue using an HTTP origin already saved after a successful
+login; do not broaden this exception to arbitrary newly entered HTTP hosts.
+
+Initial APK, update manifest and immutable APK URLs require a valid user JWT or Web
+session cookie. Unauthenticated downloads return 401; accounts that must change their
+password return 403. Preserve authenticated GET, HEAD and Range, and `private, no-store`
+responses. Android updates send the current user JWT to the currently authenticated server origin,
+without cross-origin redirects. Verify downloaded bytes match the built artifact and
+that revoked sessions lose download access. Downloads remain available while OCR loads.
+
+When changing identity, configuration initialization, or process startup/shutdown, read
+[entrypoint contracts](references/entrypoints.md). Ordinary image dependency edits do not
+require redesigning the entrypoint.
+
+Validate the changed script/config/image path and relevant startup behavior. Complete local
+checks within the authorized task scope. Build instructions alone do not authorize deploying,
+publishing, or modifying an existing data volume.
+
+### Receipt Master Android client updates
+
+- `backend_api` serves both the initial APK and all client updates. Include a visible
+  "Check for updates" button in Android settings; compare installed version code and
+  SHA256 with the API's update manifest and select the matching device ABI APK.
+- Provision an initial server origin (scheme, phone-accessible host and published port)
+  at build time; Android cannot recover the browser's download URL after ordinary APK
+  installation. A new install prefills this value. An upgrade preserves the user's saved
+  server URL and device-held credentials, even if a later APK has a different default.
+  Never use Docker service DNS, the container's internal port, `0.0.0.0`, or the phone's
+  `localhost` as the initial destination.
+- Fetch `/android-update.json` and `/updates/<sha256>.apk` from the currently
+  authenticated server URL, with the current JWT, and reject cross-origin redirects.
+  Do not introduce an external APK hosting service. A changed build default requires
+  rebuilding the APK and API image, but must not silently replace saved server settings.
+- `build_android.sh` owns persistent version state, source/config/signing fingerprints and
+  final APK hashes. Keep the version for identical inputs and artifacts; increment it when
+  inputs or APK bytes change. Serialize builds and commit state only after success.
+- Publish the current version's hash-addressed APKs before atomically publishing
+  `android-update.json`, then delete every older APK from development, staging and
+  update output directories. Keep only the latest version for each supported ABI;
+  API images contain only these current updates and the fixed initial-install APK.
+  Do not archive older APKs or add a retention/grace period. Failed builds preserve
+  the last valid release; preserve signing keys and version state.
+- Validate size, SHA256, package identity and signing certificate before invoking Android's
+  installer. Never downgrade. Installation remains subject to Android user confirmation.
+- Verify unchanged-build stability, changed-input/hash version increments, hosted artifact
+  equality, and the update UI/install path. Preserve release state and signing keys.
+
+### Receipt Master v2 persistent data
+
+- Android and iOS use the unified `backend_api` for every business read/write, report,
+  recognition job and backup. The backend owns SQLite and original receipt photos.
+  No client business SQLite or legacy test-data import is required.
+- `backend_api` uses `/data` as its persistent data root; Compose binds repository
+  `playground/backend_api/` to `/data` read-write. Keep it out of images, Git and build cleanup.
+  Do not confuse this host-relative directory with the host filesystem's `/data`.
+- Receipt Master `run_playground.sh` exports the invoking user's numeric `PUID` and
+  `PGID` to the API. The entrypoint validates the IDs and drops privileges.
+  It adjusts persistent file ownership only inside the API's `/data` mount.
+- Retain original images and their receipt relationships; rotations produce separate
+  files with correct hashes. Mobile devices retain unacknowledged uploads for retry.
+- Keep `/artifacts` inside the API image and read-only to the service user; no artifact
+  mounts. Keep APK/update URLs on the same published API origin.
+- Data/API availability must survive model failure. Verify persistence across container
+  recreation, authenticated media access, concurrency conflicts and interrupted uploads.
+
+
+For Receipt Master configuration, directory layout, key ownership, prompt ownership,
+bootstrap, and runtime UID/GID, follow the complete
+[data and configuration contract](references/receipt-master-config.md). In particular,
+each service reads its own `/data/config.toml` from the required `--data-dir /data`;
+API config has no `data_dir`, model settings, pricing, budget, or Logo-enable flag.
+Do not package a model choice in the mobile bootstrap or expose OCR/pricing/budget
+controls in Android/iOS. Clients authenticate, capture/upload, submit jobs or edit
+actions, and display server results. Weight conversions, receipt calculations,
+calendar period boundaries and statistics belong in `backend_api`; retain the
+user-requested shared display-unit preference.
+
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/skills/general-coding/SKILL.md' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/skills/project-structure/SKILL.md' in /home/zyin/dev/momento
+ succeeded in 0ms:
+---
+name: general-coding
+description: Apply explicit-input and error-handling conventions when implementing or refactoring code.
+allowed-tools: Read, Edit, Write, Glob, Grep
+---
+
+# General coding
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](../add-modify-codebase/references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Repository contracts and explicit user choices override shared preferences. Apply conventions
+to the affected implementation and callers, including any repository-required layout migration.
+
+- Use early returns for validation, authorization, and failure paths unless nesting is clearer.
+- Catch specific errors where recovery or translation is possible. A top-level service/task
+  boundary may catch broadly to record failure; preserve cancellation and cleanup. Never
+  return fake success or silently substitute defaults after a failure.
+- Keep error ownership clear: retain useful context, log once at the responsible boundary,
+  and keep secrets out of logs and public errors.
+- Function arguments have no defaults unless requested or required by a framework/language
+  contract. New arguments require explicit decisions at every caller.
+- Replace obsolete internal APIs completely. Compatibility requires a concrete external or
+  persisted-data constraint or explicit user requirement.
+- Extract shared behavior before adding a near-duplicate; use explicit parameters or
+  composition for real differences. Update affected callers to one coherent implementation.
+- Parse CLI/config at the application boundary and pass typed configuration explicitly.
+  Use flags for a small new executable or a config file for structured settings; preserve the
+  project's chosen format for tools; background services use `config.toml`. Do not create a second configuration path.
+- Do not add environment reads inside business code. Container entrypoints may translate
+  noncredential environment inputs; background-service credentials come only from TOML.
+
+## Background service credentials
+
+For every background service, including API and OCR services, store all configured API keys,
+tokens, signing secrets and passwords as embedded values in that service's `config.toml`.
+Do not use separate secret/key/password files, `*_file` credential settings, Docker secrets,
+or environment/CLI credential overrides as a second source. Load and validate the TOML at
+the service boundary and pass typed settings explicitly. Preserve the repository's data-root
+and startup CLI conventions. Templates contain empty placeholders, never real credentials;
+secret-bearing operator TOMLs are owner-readable only and excluded from Git, image build
+contexts, client payloads, logs and ordinary business-data exports.
+
+When converting an existing credential-file setup, preserve key values and operator settings,
+validate the complete replacement, persist it atomically, and remove project-owned obsolete
+files only after the TOMLs are durable. Stop affected services before replacing live
+configuration/layout. User-account password hashes and issued-session records remain business
+data in their established stores; build/signing artifacts and platform-managed certificates
+are outside this background-service configuration rule.
+
+Contract-change and regression workflow is in `add-modify-codebase`; placement is in repository
+instructions and `project-structure`. Consult them when those decisions arise, not on every edit.
+
+ succeeded in 0ms:
+---
+name: project-structure
+description: Place or move source, tests, documentation, and build outputs using the repository layout and migration rules.
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+---
+
+# Project structure
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](../add-modify-codebase/references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Repository-specific layouts and explicit user choices override these shared defaults. Apply
+this skill to file placement and directory migrations, not to every edit inside an existing file.
+
+| Content | Default location |
+|---------|------------------|
+| Backend / frontend source | `src/backend/`, `src/frontend/` |
+| Android / iOS platform source | `src/android/`, `src/ios/` |
+| API backend / OCR backend, when implemented | `src/backend_api/`, `src/backend_ocr/` |
+| Shared contracts or code | `src/shared/`, or the repository's named shared component |
+| Tests | `tests/`, mirroring the source path and language's test filename convention |
+| Architecture, guides, design notes | `docs/` |
+| E2E configuration and runtime data | `playground/` |
+| Intermediate artifacts / final products | Root `build/<component>/`, `dist/<component>/` |
+| Dockerfiles, entrypoints, Compose | `docker/`, with documented repository exceptions |
+| Build/run entrypoints | Root `build_docker.sh`, `run_playground.sh`, and applicable `build_android.sh` / `build_ios.sh` |
+
+README, agent instructions, and genuinely project-wide manifests and lockfiles are normal
+root exceptions. Component-owned manifests, lockfiles, and tool configuration belong with
+their component, not at the repository root merely because the tool supports it. Skills and
+other tool-native packages retain their required layouts (`SKILL.md`, `references/`,
+`scripts/`, etc.); do not force them into application `src/` or `docs/` trees.
+
+## Manifest and lockfile ownership
+
+Place a Rust backend's `Cargo.toml`, `Cargo.lock`, and component-specific `.cargo/` in
+`src/backend/` (or its actual named component directory). An independently managed shared
+Rust library belongs in `src/shared/` with its own Cargo files. Do not create an empty shared
+component or a root Cargo workspace just to retain root manifests. Root `Cargo.*` files are
+appropriate only when they actually manage the whole project's Rust workspace, as explicitly
+chosen by the user or established by a repository-wide contract.
+
+On migration, update lib/bin/test paths, build working directories, Docker COPY/context
+rules, documentation and callers together. Keep mirrored tests in `tests/` and outputs in
+root `build/<component>/` and `dist/<component>/`. Cargo discovers `.cargo/config.toml`
+from the invocation directory and its ancestors, not from `--manifest-path` alone; validate
+the documented invocation's resolved package, workspace and target directories. Preserve
+the lockfile's dependency resolution unless a dependency change is part of the task.
+
+## Mobile applications
+
+Keep Android and iOS platform projects in `src/android/` and `src/ios/` and reusable
+application code in `src/shared/`. An implemented OCR backend belongs in
+`src/backend_ocr/`, with the separate API backend in `src/backend_api/`; do not create an empty backend or introduce a server just to fill the
+layout. Preserve other real platform components in their own source directories.
+
+If a cross-platform tool requires platforms nested under a common application root,
+assemble that tool-specific structure under root `build/` through repository-owned
+scripts. Keep a single canonical source tree; do not retain `src/mobile/` as a duplicate
+or compatibility directory. Update developer commands, dependency paths, mirrored tests,
+Docker context/COPY rules, CI and docs, then validate the assembled build. Android APK
+compilation remains inside Docker; iOS validation requires macOS/Xcode. Mobile workspace
+preparation belongs in `build_android.sh` (with a preparation-only mode for iOS), and
+checks belong in the relevant build workflow, not separate `prepare_mobile.sh` or
+`run_*checks.sh` entrypoints. For combined Android/backend builds, `build_docker.sh`
+calls `build_android.sh` and stages its APK for backend download; `build_ios.sh` remains
+independent. See `docker-build` for the build and APK delivery contracts.
+
+## Tests and moves
+
+Map `src/backend/routes/media.rs` to `tests/backend/routes/media.rs`; keep intermediate
+resource directories intact. Move/rename relevant tests with source and update test registration.
+Use the repository's test harness; do not expose private APIs solely to satisfy file layout.
+Coverage concerns executable behavior, not placeholder tests for types, exports, or documentation.
+
+When the affected directory violates the required layout, migrate that affected tree even if
+the requested edit is small. Update imports, callers, tests, fixtures, manifests, build/CI
+references, and documentation together; remove the obsolete layout. Do not add the feature
+in the wrong location or leave two parallel structures. Follow repository-specific migration
+boundaries; do not sweep unrelated directories into the change.
+
+## Conditional details
+
+When changing playground/build/Docker paths, read [build and runtime paths](references/build-paths.md).
+For image contents and entrypoint behavior use `docker-build` if relevant. Ordinary source or
+documentation placement does not require reading those workflows.
+
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/skills/add-modify-codebase/SKILL.md' in /home/zyin/dev/momento
+ succeeded in 0ms:
+---
+name: add-modify-codebase
+description: Change existing behavior, signatures, or shared implementations with explicit caller updates and regression coverage.
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+---
+
+# Changing an existing codebase
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Use the repository's contracts and the user's requested outcome. This skill governs behavior
+and contract changes; it does not require a full workflow for documentation or formatting edits.
+
+## Contract changes
+
+New arguments have no implicit defaults merely to preserve callers. Change the signature and
+update every affected producer, consumer, fixture, generated type, and test explicitly. Remove
+superseded internal paths instead of keeping aliases or deprecated wrappers. Compatibility
+requires a concrete shipped external or persisted-data contract, or an explicit user request.
+
+## Shared implementations
+
+Before adding a variant of existing behavior, extract its shared implementation and make both
+callers use it. Keep real differences in explicit parameters or composed collaborators. Avoid
+abstractions based only on incidental similarity; preserve distinct domain responsibilities.
+
+## Layout and scope
+
+Use the repository's layout rules for the affected tree and mirrored tests. If those rules
+require migrating a nonconforming directory even for a small edit, complete that migration
+with its imports, callers, build/CI references, and tests in the same change. Do not leave
+parallel old/new layouts or compatibility re-exports. A small diff is not a reason to skip
+a required migration. Otherwise keep structural changes within the requested feature.
+
+## Completion
+
+Cover changed behavior and meaningful failure paths with regression tests. Existing tests can
+supply coverage; do not add one test per line or tests that merely repeat the implementation.
+Use the repository's actual test runner and layout, not paths from a generic example.
+
+Run affected tests and relevant type/build/lint checks. Broaden validation when contract or
+layout changes affect multiple components. Once checks pass, repeat them only for subsequent
+changes, failures, or a specific unresolved risk. Finish the authorized implementation and
+verification; report remaining blockers without claiming unrun checks passed.
+
+For error/configuration conventions consult `general-coding` when needed; file-placement
+questions belong to repository guidance and `project-structure`. Load stack-specific skills
+only for the mechanisms being changed, not as a mandatory chain.
+
+exec
+/usr/bin/bash -lc "python3 - <<'PY'
+from pathlib import Path
+import re
+p=Path('/home/zyin/momento_notes/ui-r2/r29/brief_deploy.md')
+for line in p.read_text().splitlines():
+ if re.search(r'(?:password|api[_-]?key|token|secret|authorization)\\s*[:=]\\s*(?"'!'"\\"'$)'"\\S+|://["'^ /]+:[''^ /]+@'"',line,re.I): print('[credential-related line withheld]')
+ else: print(line)
+PY" in /home/zyin/dev/momento
+ succeeded in 0ms:
+# Momento 1.0.29 production deploy (Codex astra, gpt-6.2-astra)
+
+Repo: ~/dev/momento. UI work is committed locally as 8132e1d (ahead of origin/main 70a748c by 1). Working tree should be clean except the version bump you make.
+Implement report: ~/momento_notes/ui-r2/r29/implement_report.md
+Keystore: /home/zyin/signs/momento-client-signing. NEVER print the password or any credential. Redact logs.
+
+## Installed skills — USE THESE
+~/.codex/skills (canonical ~/dev/skills/<name>/SKILL.md; AGENTS.md wins).
+Load: docker-build, add-modify-codebase, project-structure, general-coding.
+Do not load animation, wiki, grilling, sql, REST, fastapi, apple-design, or write-swift.
+List exact skill files opened in the report.
+
+## Hard rules
+- Tag rollback of CURRENT prod BEFORE deploying:
+  Rollback tag: zhuoyin/momento:rollback-20261206-70a748c
+  Current Arch: :latest and :20261206-70a748c = sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+  NAS has only :latest, same ID, running. Confirm by inspect before tagging.
+- `--pull never`. NEVER `--remove-orphans`.
+- Do NOT touch Caddy. Never delete Docker Hub tags.
+- After Hub + health: NAS keeps ONLY zhuoyin/momento:latest.
+- Never delete NAS DB snapshots database.before-faces-20260910.sqlite and database.before-faces-layout-fix-20260910.sqlite. No DB backup needed.
+- Push origin/main only as a normal fast-forward; NEVER force push.
+- The official release script may remove dist/android/debug. That is EXPECTED, not a stop condition.
+  First: mkdir -p ~/momento_notes/ui-r2/artifacts && cp -n dist/android/debug/momento-android-1.0.28-debug.apk ~/momento_notes/ui-r2/artifacts/ if present.
+- If something actually unexpected or destructive appears, STOP and report.
+
+## Steps
+1. Archive 1.0.28 release artifacts:
+   mkdir -p ~/momento_refactor/dist-android-1.0.28
+   mv dist/android/momento-client-android-1.0.28.{apk,aab} there if present.
+   Write 1.0.29 into src/android/version.txt.
+   Commit: `Bump Android client to 1.0.29`
+   FINAL_SHA=$(git rev-parse HEAD); SHORT=$(git rev-parse --short=7 HEAD)
+   TAG=20261206-$SHORT  (America/New_York date is still Dec 6, 2026)
+
+2. git push origin main (no force). Log to ~/momento_notes/ui-r2/r29/deploy/git-push.log
+   Wait for GitHub Actions rust-audit + frontend-audit on that commit (gh as yzard). Do not skip a failing audit. If you cannot confirm CI, STOP.
+
+3. Rollback tags on Arch and NAS. Verify IDs equal sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7 (or the current latest ID before overwrite). Save to deploy/rollback-tags.txt
+
+4. Build API + signed Android 1.0.29, LLM unchanged:
+```
+WRAP=/home/zyin/momento_refactor/build_docker_api_only.sh
+sed -e 's|^ROOT_DIR=.*|ROOT_DIR=/home/zyin/dev/momento|' \
+    -e 's/^BUILD_LLM=true$/BUILD_LLM=false/' \
+    /home/zyin/dev/momento/build_docker.sh > "$WRAP"
+chmod +x "$WRAP"
+cd /home/zyin/dev/momento
+mkdir -p build/tmp; export TMPDIR=$PWD/build/tmp TEMP=$PWD/build/tmp TMP=$PWD/build/tmp
+TAG=20261206-$SHORT bash "$WRAP" /home/zyin/signs/momento-client-signing
+```
+Expect dist/android/momento-client-android-1.0.29.apk, versionName 1.0.29, versionCode 1000029. Record bytes, sha256, aapt. Save image id to deploy/release-image.txt. Confirm local :latest is the new image.
+
+5. docker save zhuoyin/momento:20261206-$SHORT zhuoyin/momento:latest | ssh nas docker load
+   ssh nas 'docker compose -f /data/docker/6_photo.yaml up -d --pull never --force-recreate --no-deps momento-api'
+   Wait for Starting Momento API on 0.0.0.0:8000. Redact secrets.
+
+6. Health: GET / and /login 200 HTML; unauthenticated POSTs 401 JSON; public APK matches local 1.0.29; optional check that served JS contains nav-arrow or similar new web marker if present; container Running, Exit 0, stable restarts.
+
+7. After health: docker push dated tag and latest; verify Hub digests match; NAS cleanup so only :latest remains. Never delete Hub tags or protected DB snapshots.
+
+Write ~/momento_notes/ui-r2/r29/deploy/deploy_report.md and ~/momento_notes/ui-r2/r29/deploy_status.txt (OK/FAIL + one sentence). Logs under ~/momento_notes/ui-r2/r29/deploy/.
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+cat build_docker.sh' in /home/zyin/dev/momento
+ succeeded in 0ms:
+#!/bin/bash
+set -euo pipefail
+
+ROOT_DIR=$(dirname "$(realpath "$0")")
+LOCAL_NAMESPACE=zhuoyin
+
+usage() {
+    local script_name
+    script_name=$(basename "$0")
+    cat <<EOF
+Usage:
+  $script_name <keystore-directory>
+  $script_name publish <github|docker> <namespace> <keystore-directory>
+  $script_name publish-api <github|docker> <namespace> <keystore-directory>
+  $script_name --help
+
+Commands:
+  local (default)  Call build_android_client.sh release, then build momento-api
+                   and llm-service images and load them into the Docker daemon.
+  publish          Build the same Android release and service images, then push
+                   both service images. Android development and tests are not run.
+  publish-api      Build and publish the signed Android release and API image only.
+                   Keep the separate LLM image unchanged for client/Web releases.
+
+Arguments:
+  github           Publish to ghcr.io.
+  docker           Publish to docker.io.
+  namespace        Registry account or organization used in image names.
+  keystore-directory
+                   Directory containing exactly one Android .jks file and a
+                   password.txt file with one non-empty line.
+
+Environment:
+  TAG              Image tag. Defaults to src/backend/version.txt.
+  RUNTIME_REFRESH
+                   Explicit key for refreshing unchanged runtime/base image tags.
+  SOURCE_REPOSITORY
+                   OCI source label. Defaults to https://github.com/yzard/momento.
+
+Behavior:
+  build_android_client.sh is the only Android build/test/debug entrypoint. This
+  script calls only its release command, verifies that exactly one release APK is
+  available to Docker, embeds it as /app/static/momento-android.apk in momento-api,
+  and builds the separate llm-service image.
+  Both Rust services use Cargo's release profile without debug symbols by default
+  to limit disk usage. Success removes this invocation's BuildKit cache and
+  build directory. Docker retains reusable runtime/model images; dist/ retains
+  APK/AAB and Web files, without Docker exports. Unchanged targets are reused.
+  Reports, signing state and fingerprints use the user's XDG state directory.
+EOF
+}
+
+if [[ $# -eq 1 && ( $1 == -h || $1 == --help ) ]]; then
+    usage
+    exit 0
+fi
+
+VERSION=$(<"$ROOT_DIR/src/backend/version.txt")
+
+PUBLISH=false
+BUILD_LLM=true
+REGISTRY=
+NAMESPACE=$LOCAL_NAMESPACE
+KEYSTORE_DIR=
+
+if [[ $# -eq 1 && $1 != publish && $1 != publish-api ]]; then
+    OUTPUT_MODE=--load
+    KEYSTORE_DIR=$1
+elif [[ $# -eq 4 && ( $1 == publish || $1 == publish-api ) ]]; then
+    PUBLISH=true
+    if [[ $1 == publish-api ]]; then BUILD_LLM=false; fi
+    OUTPUT_MODE=--push
+    case "$2" in
+        github)
+            REGISTRY=ghcr.io
+            ;;
+        docker)
+            REGISTRY=docker.io
+            ;;
+        *)
+            printf 'Unsupported registry: %s\n' "$2" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+    NAMESPACE=$3
+    KEYSTORE_DIR=$4
+else
+    usage >&2
+    exit 2
+fi
+
+if [[ ! "$NAMESPACE" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+    printf 'Invalid registry namespace: %s\n' "$NAMESPACE" >&2
+    exit 2
+fi
+
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+    printf 'Invalid version in src/backend/version.txt: %s\n' "$VERSION" >&2
+    exit 1
+fi
+
+source "$ROOT_DIR/docker/lib/build_lifecycle.sh"
+momento_build_begin "$ROOT_DIR" docker
+
+"$ROOT_DIR/build_android_client.sh" release --keystore-dir "$KEYSTORE_DIR"
+
+release_apk() {
+    shopt -s nullglob
+    local apk_candidates=("$ROOT_DIR"/dist/android/*.apk)
+    shopt -u nullglob
+    if (( ${#apk_candidates[@]} != 1 )) || [[ ! -s "${apk_candidates[0]:-}" ]]; then
+        printf 'Expected exactly one non-empty signed release APK in dist/android\n' >&2
+        exit 1
+    fi
+    printf '%s\n' "${apk_candidates[0]}"
+}
+
+ANDROID_RELEASE_APK=$(release_apk)
+printf 'Embedding signed Android release: %s\n' "$(basename "$ANDROID_RELEASE_APK")"
+
+TAG=${TAG:-$VERSION}
+SOURCE_REPOSITORY=${SOURCE_REPOSITORY:-https://github.com/yzard/momento}
+if [[ -n "$REGISTRY" ]]; then
+    IMAGE_PREFIX="${REGISTRY}/${NAMESPACE}"
+else
+    IMAGE_PREFIX=$NAMESPACE
+fi
+
+archive_build_reports() {
+    local logs=("$MOMENTO_BUILD_WORK/"*.log)
+    if [[ -f ${logs[0]} ]]; then
+        mkdir -p "$MOMENTO_BUILD_STATE/docker/reports" || return 1
+        cp "${logs[@]}" "$MOMENTO_BUILD_STATE/docker/reports/" || return 1
+    fi
+}
+MOMENTO_BUILD_CLEANUP_HOOK=archive_build_reports
+
+# Reusable runtime/model images stay in Docker. OCI build contexts are disposable.
+RUNTIME_REFRESH=${RUNTIME_REFRESH:-0}
+MOMENTO_BUILD_PLATFORM=$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')
+key() { printf '%s\n' "$@" | sha256sum | cut -d ' ' -f1; }
+common_inputs=$(momento_build_fingerprint "$ROOT_DIR" build_docker.sh docker/lib/build_lifecycle.sh docker/lib/validate_oci.py docker/lib/docker_archive_oci.py)
+decoder_inputs=$(momento_build_fingerprint "$ROOT_DIR" docker/build_raw_decoder.sh docker/libraw-dng-host.patch docker/dng-sdk-portability.patch tests/docker/build_raw_decoder.sh)
+api_runtime_inputs=$(key "$MOMENTO_BUILD_PLATFORM" "$decoder_inputs" "$RUNTIME_REFRESH" "$SOURCE_REPOSITORY" "$(momento_build_fingerprint "$ROOT_DIR" docker/Dockerfile.runtime docker/Dockerfile.runtime.dockerignore docker/imagemagick-policy.xml tests/docker/libraw-dng-host.sh)")
+llm_runtime_inputs=$(key "$MOMENTO_BUILD_PLATFORM" "$decoder_inputs" "$RUNTIME_REFRESH" "$SOURCE_REPOSITORY" "$(momento_build_fingerprint "$ROOT_DIR" docker/Dockerfile.llm-runtime docker/Dockerfile.llm-runtime.dockerignore src/backend_llm/ocr/requirements.txt)")
+frontend_inputs=$(key "$MOMENTO_BUILD_PLATFORM" "$(momento_build_fingerprint "$ROOT_DIR" src/frontend src/backend/version.txt package.json pnpm-lock.yaml pnpm-workspace.yaml docker/Dockerfile.frontend docker/Dockerfile.frontend.dockerignore docker/lib/build_lifecycle.sh)")
+api_inputs=$(key "$common_inputs" "$SOURCE_REPOSITORY" "$api_runtime_inputs" "$frontend_inputs" "$(sha256sum "$ANDROID_RELEASE_APK" | cut -d ' ' -f1)" "$(momento_build_fingerprint "$ROOT_DIR" src/backend src/common docker/Dockerfile docker/Dockerfile.dockerignore docker/entrypoint.sh docker/entrypoint_common.sh)")
+llm_inputs=$(key "$common_inputs" "$SOURCE_REPOSITORY" "$llm_runtime_inputs" "$(momento_build_fingerprint "$ROOT_DIR" src/backend_llm src/common src/backend/version.txt docker/Dockerfile.llm docker/Dockerfile.llm.dockerignore docker/entrypoint_llm.sh docker/entrypoint_common.sh)")
+
+service_receipt() {
+    printf '%s/docker/state/%s.inputs\n' "$MOMENTO_BUILD_STATE" "$(key "$1:$TAG")"
+}
+
+service_reused() {
+    local image=$1 fingerprint=$2
+    local receipt
+    receipt=$(service_receipt "$image")
+    local candidate
+    for candidate in "$image:$TAG" "$image:latest" "${LOCAL_NAMESPACE}/${image##*/}:$TAG" "${LOCAL_NAMESPACE}/${image##*/}:latest"; do
+        if [[ $(docker image inspect --format '{{index .Config.Labels "io.momento.build.inputs"}}' "$candidate" 2>/dev/null || true) == "$fingerprint" ]]; then
+            docker image tag "$candidate" "$image:$TAG" || exit 1
+            docker image tag "$candidate" "$image:latest" || exit 1
+            if [[ $PUBLISH == true ]]; then
+                docker image push "$image:$TAG" || exit 1
+                docker image push "$image:latest" || exit 1
+                local digest
+                digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:$TAG") || exit 1
+                [[ -n $digest ]] || exit 1
+                mkdir -p "$(dirname "$receipt")" || exit 1
+                printf '%s %s\n' "$fingerprint" "$digest" > "$receipt" || exit 1
+            fi
+            printf 'Reusing unchanged image %s:%s\n' "$image" "$TAG"
+            return 0
+        fi
+    done
+    if [[ $PUBLISH == true && -f $receipt ]]; then
+        local previous_fingerprint previous_digest actual_digest latest_digest
+        read -r previous_fingerprint previous_digest < "$receipt"
+        if [[ $previous_fingerprint == "$fingerprint" ]]; then
+            actual_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:$TAG" 2>/dev/null || true)
+            if [[ -n $actual_digest && $actual_digest == "$previous_digest" ]]; then
+                latest_digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:latest" 2>/dev/null || true)
+                if [[ $latest_digest != "$actual_digest" ]]; then
+                    docker buildx imagetools create -t "$image:latest" "$image@$actual_digest" || exit 1
+                fi
+                printf 'Reusing unchanged published image %s:%s\n' "$image" "$TAG"
+                return 0
+            fi
+        fi
+    fi
+    return 1
+}
+
+build_image() {
+    local dockerfile=$1 image=$2 fingerprint=$3
+    shift 3
+    [[ -n $MOMENTO_BUILD_BUILDER ]] || momento_build_builder
+    local metadata="$MOMENTO_BUILD_WORK/$dockerfile.metadata.json"
+    docker buildx build --builder "$MOMENTO_BUILD_BUILDER" --platform "$MOMENTO_BUILD_PLATFORM" "$OUTPUT_MODE" \
+        --build-arg "SOURCE_REPOSITORY=${SOURCE_REPOSITORY}" \
+        --label "io.momento.build.inputs=$fingerprint" \
+        --metadata-file "$metadata" \
+        -f "$ROOT_DIR/docker/$dockerfile" \
+        -t "${image}:${TAG}" -t "${image}:latest" "$@" "$ROOT_DIR" \
+        2>&1 | tee "$MOMENTO_BUILD_WORK/$dockerfile.log"
+    if [[ $PUBLISH == true ]]; then
+        local digest
+        digest=$(sed -n 's/.*"containerimage.digest": "\([^"]*\)".*/\1/p' "$metadata")
+        [[ -n $digest ]] || { printf 'Published image digest is missing\n' >&2; return 1; }
+        local receipt="$MOMENTO_BUILD_WORK/$dockerfile.inputs"
+        printf '%s %s\n' "$fingerprint" "$digest" > "$receipt"
+        mkdir -p "$MOMENTO_BUILD_STATE/docker/state"
+        mv "$receipt" "$(service_receipt "$image")"
+    fi
+}
+
+if ! service_reused "${IMAGE_PREFIX}/momento" "$api_inputs"; then
+    momento_build_oci "$ROOT_DIR" api-runtime Dockerfile.runtime "$api_runtime_inputs"
+    momento_build_oci "$ROOT_DIR" frontend Dockerfile.frontend "$frontend_inputs"
+    build_image Dockerfile "${IMAGE_PREFIX}/momento" "$api_inputs" \
+        --build-context "momento-api-runtime=oci-layout://$MOMENTO_BUILD_WORK/oci/api-runtime/$api_runtime_inputs" \
+        --build-context "momento-frontend=oci-layout://$MOMENTO_BUILD_WORK/oci/frontend/$frontend_inputs"
+fi
+if [[ $BUILD_LLM == true ]] && ! service_reused "${IMAGE_PREFIX}/momento-llm-service" "$llm_inputs"; then
+    momento_build_oci "$ROOT_DIR" llm-runtime Dockerfile.llm-runtime "$llm_runtime_inputs"
+    build_image Dockerfile.llm "${IMAGE_PREFIX}/momento-llm-service" "$llm_inputs" \
+        --build-context "momento-llm-runtime=oci-layout://$MOMENTO_BUILD_WORK/oci/llm-runtime/$llm_runtime_inputs"
+fi
+
+if [[ "$PUBLISH" == true ]]; then
+    if [[ $BUILD_LLM == true ]]; then
+        printf 'Published Momento %s images to %s\n' "$TAG" "$IMAGE_PREFIX"
+    else
+        printf 'Published Momento %s API image with signed Android release to %s\n' "$TAG" "$IMAGE_PREFIX"
+    fi
+else
+    printf 'Built Momento %s images locally under %s\n' "$TAG" "$IMAGE_PREFIX"
+fi
+momento_build_migrate_oci "$ROOT_DIR"
+momento_build_success
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n '"'1\\.0\\.29|brief_deploy|rollback-20261206' /home/zyin/.codex/memories/MEMORY.md" in /home/zyin/dev/momento
+ exited 1 in 0ms:
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n -i '"'release|aapt|build_docker.sh|shell' docs/development.md
+cat ~/.codex/skills/add-modify-codebase/references/client-navigation.md" in /home/zyin/dev/momento
+ succeeded in 0ms:
+24:./build_docker.sh /path/to/keystore                           # Build both images locally
+25:./build_docker.sh publish github yzard /path/to/keystore      # Build and publish both images to GHCR
+29:./build_android_client.sh shell                               # Containerized Java/Gradle/SDK/ADB shell
+30:./build_android_client.sh release --keystore-dir /path/to/keystore
+33:`run_playground.sh`, `build_docker.sh`, and the explicitly separate Android entrypoint
+41:`run_playground.sh` uses `build_docker.sh` and the root `docker-compose.yaml` to build and start exactly two containers:
+59:`assemble-debug`, `instrumented-test`, `shell`, and `release` commands all run in Docker. Only
+60:`release` accepts `--keystore-dir`; only `instrumented-test` uses the emulator image and `/dev/kvm`.
+62:`dist/android/debug/`, and the single release APK plus AAB directly below
+65:`build_docker.sh` calls only `build_android_client.sh release`, then verifies and embeds the one
+66:release APK into the momento-api image as `/app/static/momento-android.apk`. It separately builds
+71:Explicitly exported debug APKs remain deliverables until a release replaces them.
+72:Unchanged release/debug inputs reuse verified APK/AAB files. Explicit `verify` and
+76:Every installable APK requires a digital signature. Release builds use the supplied persistent signing key.
+78:A valid release signature does not remove this setting or the installation confirmation.
+81:A valid release signature does not bypass this scan recommendation.
+93:CARGO_TARGET_DIR=build/backend/target cargo build --release --manifest-path src/backend/Cargo.toml
+99:# Build (release/no-debug is the default project workflow)
+100:cargo build --release
+103:cargo run --release -- -c ../../playground/config.toml
+107:cargo clippy --release --all-targets
+110:cargo test --release --all-targets
+111:cargo test --release auth
+125:cargo build --release --locked
+126:cargo test --release --locked
+133:CARGO_TARGET_DIR=build/backend_llm/target cargo build --release --locked --manifest-path src/backend_llm/Cargo.toml
+152:cargo build --release
+153:cargo test --release
+160:CARGO_TARGET_DIR=build/common/target cargo test --release --manifest-path src/common/Cargo.toml
+180:`build_docker.sh` live at the git root. Builds use the git root as their context.
+183:./build_docker.sh /path/to/keystore                                      # Build both images locally
+184:./build_docker.sh publish github yzard /path/to/keystore                 # Build and publish to GHCR
+185:./build_docker.sh publish docker zhuoyin /path/to/keystore               # Build and publish to Docker Hub
+199:`build_docker.sh` tracks Android, frontend assets, API runtime, API service, AI runtime/models,
+# Client navigation and editing
+
+This contract applies to Web GUI and mobile application tabs and editable records, including Android and iOS.
+It also applies to nested tabs, receipt editors, account editors, and other editors.
+
+## Preserve the original view
+
+- Keep each visited tab mounted or retain equivalent view state. Load a tab when the user first opens it.
+- Preserve loaded data, scroll positions, filters, sorting, searches, selections, and unfinished input across tab switches.
+- Give each tab and nested tab an independent scroll position or scroll controller.
+- Open editors as overlays, dialogs, or sheets above the original content. A full-screen overlay is valid on small screens.
+- Keep the original view behind the editor. Do not replace or recreate it as a separate navigation page.
+- After the editor closes, restore the original content, position, and focus. Preserve underlying detail panels during nested editing.
+- Hide inactive content from focus and accessibility navigation. Preserve keyboard dismissal, system Back, and unsaved-change protection.
+
+## Writes and requests
+
+- Keep unfinished changes in the client until an explicit save or submission. Do not save automatically after a delay.
+- On discard, abandon local changes and return directly. Do not save them or reload the underlying view.
+- After a successful save, patch the affected records from the authoritative server response. Keep unrelated view state intact.
+- After a successful deletion, remove the corresponding record locally. Remove filtered entries when their returned associations no longer match.
+- Do not request backend data merely because a tab becomes active or an editor closes.
+- Fetch missing editor details when needed. Retain necessary requests for explicit writes, first loads, manual refresh, and genuine data changes.
+- Preserve updates for queued jobs, uploads, and reconnection. Suspend unnecessary polling in hidden or covered Web views.
+- For Receipt Master, keep statistics and business calculations on the backend. Do not calculate replacement reports to avoid requests.
+- Preserve authentication, account isolation, concurrency versions, and offline behavior. Do not reuse another account's retained view data.
+
+## Acceptance
+
+Exercise tab switching and editor save, discard, cancel, Back, and nested editing.
+Make sure that each action preserves the intended content and position.
+Measure backend request counts. Make sure that normal return paths do not reload the original data.
+Make sure that saves and deletions update affected rows from server results and that required background updates still work.
+For concepts, prototypes, and audits, describe this behavior within the skill's scope. Do not claim runtime tests passed for generated images.
+Apply the same behavior to Web and each supported mobile client. Report any platform build or device tests not performed.
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+git status --porcelain=v1 -b
+git log -2 --format='"'%h %s'
+cat src/android/version.txt
+ls -l dist/android dist/android/debug
+ls -ld ~/momento_notes/ui-r2/r29/deploy* ~/momento_refactor/dist-android-1.0.28 ~/momento_notes/ui-r2/artifacts || true" in /home/zyin/dev/momento
+ succeeded in 0ms:
+## main...origin/main [ahead 1]
+8132e1d Show rail submenus and first-level navigation arrows
+70a748c Bump Android client to 1.0.28
+1.0.28
+dist/android:
+total 32496
+drwxr-xr-x 2 zyin zyin     4096 Dec  6 00:58 debug
+-rw-r--r-- 1 zyin zyin 16340996 Dec  6 00:32 momento-client-android-1.0.28.aab
+-rw-r--r-- 1 zyin zyin 16923276 Dec  6 00:32 momento-client-android-1.0.28.apk
+
+dist/android/debug:
+total 23984
+-rw-r--r-- 1 zyin zyin 24554240 Dec  6 00:58 momento-android-1.0.28-debug.apk
+ls: cannot access '/home/zyin/momento_refactor/dist-android-1.0.28': No such file or directory
+drwxr-xr-x 2 zyin zyin 4096 Dec  6 00:31 /home/zyin/momento_notes/ui-r2/artifacts
+drwxr-xr-x 2 zyin zyin 4096 Dec  6 01:00 /home/zyin/momento_notes/ui-r2/r29/deploy
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+python3 - <<'"'PY'
+from pathlib import Path
+p=Path.home()/'momento_notes/ui-r2/r29/implement_report.md'
+print('Implementation report exists:',p.exists())
+PY
+ls .github/workflows" in /home/zyin/dev/momento
+ succeeded in 0ms:
+Implementation report exists: True
+security.yml
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rel="$HOME/momento_notes/ui-r2"
+mkdir -p "$rel/artifacts" "$HOME/momento_refactor/dist-android-1.0.28"
+apk=dist/android/debug/momento-android-1.0.28-debug.apk
+cp -n "$apk" "$rel/artifacts/"
+cmp "$apk" "$rel/artifacts/${apk##*/}"
+for f in dist/android/momento-client-android-1.0.28.{apk,aab}; do test ! -e "$HOME/momento_refactor/dist-android-1.0.28/${f##*/}"; mv "$f" "$HOME/momento_refactor/dist-android-1.0.28/"; done
+test "$(git rev-parse --short=7 HEAD)" = 8132e1d
+test -z "$(git status --porcelain)"
+printf '"'1.0.29\\n' > src/android/version.txt
+git add -- src/android/version.txt
+git commit -m 'Bump Android client to 1.0.29'
+git rev-parse HEAD
+git rev-parse --short=7 HEAD
+ls -A \""'$rel/r29/deploy"
+cat .github/workflows/security.yml | rg '"'name:|push:|branches:'
+gh api user --jq .login" in /home/zyin/dev/momento
+ succeeded in 133ms:
+[main 179b7de] Bump Android client to 1.0.29
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+179b7de39f53168c8170c87146ba463983c20348
+179b7de
+name: Dependency security
+  push:
+    branches: [main]
+yzard
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+test "$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)" = "$(git rev-parse 70a748c)"
+if git push origin main >/dev/null 2>&1; then
+  printf '"'%s\\n' 'git push origin main succeeded (normal push).' \""'$(git rev-parse HEAD) refs/heads/main" > "$D/git-push.log"
+else
+  printf '"'%s\\n' 'git push origin main failed.' > \""'$D/git-push.log"
+  exit 1
+fi
+test "$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)" = "$(git rev-parse HEAD)"
+gh run list -R yzard/momento --commit "$(git rev-parse HEAD)" --json databaseId,headSha,status,conclusion,url' in /home/zyin/dev/momento
+ succeeded in 2177ms:
+[]
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+ls ~/momento_notes/ui-r2
+ls ~/momento_notes/ui-r2/r29
+ls ~/momento_refactor | rg -i '"'deploy|health|android|api_only' | tail -35
+rg -n 'shell\\)|aapt|apksigner|docker run' build_android_client.sh" in /home/zyin/dev/momento
+ succeeded in 0ms:
+arrows
+artifacts
+brief_deploy.md
+brief_deploy_resume.md
+brief_design.md
+brief_implement.md
+brief_implement_r29.md
+claude_design.log
+codex_deploy.log
+codex_deploy_resume.log
+codex_implement.log
+deploy
+deploy-resume
+deploy_status.txt
+design.md
+design_status.txt
+implement_report.md
+implement_status.txt
+r29
+shots
+submenu
+brief_deploy.md
+codex_deploy.log
+codex_implement.log
+deploy
+implement_report.md
+implement_status.txt
+dist-android-1.0.15
+dist-android-1.0.16
+dist-android-1.0.17
+dist-android-1.0.18
+dist-android-1.0.19
+dist-android-1.0.20
+dist-android-1.0.21
+dist-android-1.0.22
+dist-android-1.0.23
+dist-android-1.0.24
+dist-android-1.0.25
+dist-android-1.0.26
+dist-android-1.0.27
+dist-android-1.0.28
+dist-android-20261107
+IMPLEMENTATION_ANDROID_GLASS.md
+run_al16_redeploy_codex.sh
+run_android_gradient_shots.sh
+run_android_progressive_shots.sh
+run_claude_android_glass.sh
+run_deploy_android_glass_api.sh
+run_deploy_api.sh
+run_deploy_client_cache.sh
+run_deploy_faces_places_cache.sh
+run_deploy_gradient_api.sh
+run_deploy_map_cache.sh
+run_deploy_progressive_continue.sh
+run_deploy_progressive.sh
+run_deploy_router_audit.sh
+run_deploy_webdav_api.sh
+run_gemini_android_glass.sh
+run_verify_android_only.sh
+run_verify_android.sh
+run_verify_map_cache_android.sh
+t44u-android-verify.log
+103:    verify | assemble-debug | instrumented-test | shell)
+276:    shell)
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+sha256sum ~/momento_notes/ui-r2/artifacts/momento-android-1.0.28-debug.apk
+readlink -f ~/.codex/skills/{docker-build,add-modify-codebase,project-structure,general-coding}/SKILL.md' in /home/zyin/dev/momento
+ succeeded in 0ms:
+0c6df28ac7388f44de25aa528d57418f97a95540187f339244eaf38d848639bc  /home/zyin/momento_notes/ui-r2/artifacts/momento-android-1.0.28-debug.apk
+/home/zyin/dev/skills/docker-build/SKILL.md
+/home/zyin/dev/skills/add-modify-codebase/SKILL.md
+/home/zyin/dev/skills/project-structure/SKILL.md
+/home/zyin/dev/skills/general-coding/SKILL.md
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+gh run list -R yzard/momento --commit "$(git rev-parse HEAD)" --json databaseId,headSha,status,conclusion,url
+cat .github/workflows/security.yml' in /home/zyin/dev/momento
+ succeeded in 315ms:
+[{"conclusion":"","databaseId":47615812366,"headSha":"179b7de39f53168c8170c87146ba463983c20348","status":"in_progress","url":"https://github.com/yzard/momento/actions/runs/47615812366"}]
+name: Dependency security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level high
+
+  rust-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit --deny warnings --file src/backend/Cargo.lock
+      - run: cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+      - run: cargo audit --deny warnings --file src/common/Cargo.lock
+
+codex
+I verified the archived debug APK matches the original byte for byte and moved the 1.0.28 release APK and AAB into the archive. Commit `179b7de` is on `origin/main`. I’ll wait for both GitHub audits to pass before tagging the production image.
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+python3 - <<'"'PY'
+from pathlib import Path
+import re
+p=Path.home()/'momento_notes/ui-r2'
+for d in [p/'deploy-resume',p/'deploy']:
+ print([f.name for f in d.glob('*') if 'health' in f.name or 'report' in f.name])
+ for f in d.glob('*report*.md'):
+  print(f.name)
+  txt=f.read_text()
+  print(sorted(set(re.findall(r'https?://[a-zA-Z0-9.-]+(?=[/:\\s"'`])'"',txt))))
+  print(sorted(set(re.findall(r'(?:/api/v1/[a-zA-Z0-9_/-]+|/[a-zA-Z0-9/-]+\\.apk)',txt))))
+PY
+sed -n '140,305p' build_android_client.sh" in /home/zyin/dev/momento
+ succeeded in 0ms:
+[]
+['health.txt', 'deploy_report.md', 'container-healthy.txt']
+deploy_report.md
+['https://photos.zhuoyin.info']
+['/api/v1/media/get-batch', '/api/v1/timeline/markers', '/momento-android.apk']
+    if (( ${#jks_candidates[@]} != 1 )) || [[ ! -f "${jks_candidates[0]:-}" ]]; then
+        fail "keystore directory must contain exactly one direct .jks file"
+    fi
+
+    readonly keystore_basename="$(basename "${jks_candidates[0]}")"
+    readonly keystore_stem="${keystore_basename%.jks}"
+    [[ "$keystore_stem" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || fail "keystore filename must use only letters, numbers, hyphens, and underscores before .jks"
+
+    readonly password_file="$keystore_dir/password.txt"
+    [[ -f "$password_file" ]] || fail "keystore directory must contain password.txt"
+    mapfile -t password_lines < "$password_file"
+    if (( ${#password_lines[@]} != 1 )) || [[ -z "${password_lines[0]:-}" ]]; then
+        fail "password.txt must contain exactly one non-empty line"
+    fi
+    unset password_lines
+fi
+
+source "$repository_root/docker/lib/build_lifecycle.sh"
+momento_build_begin "$repository_root" android
+mkdir -p "$distribution_dir" "$MOMENTO_BUILD_STATE/android/state"
+
+cleanup_android_build() {
+    local reports_dir="$MOMENTO_BUILD_STATE/android/reports/$command_name"
+    rm -rf -- "$reports_dir" || return 1
+    mkdir -p "$reports_dir" "$MOMENTO_BUILD_STATE/android/state" || return 1
+    if [[ -f "$build_dir/home/.android/debug.keystore" ]]; then
+        cp "$build_dir/home/.android/debug.keystore" "$MOMENTO_BUILD_STATE/android/state/debug.keystore" || return 1
+    fi
+    local path
+    for path in reports test-results outputs/androidTest-results outputs/connected_android_test_additional_output; do
+        if [[ -d "$build_dir/workspace/src/android/app/build/$path" ]]; then
+            mkdir -p "$reports_dir/$(dirname "$path")" || return 1
+            cp -a "$build_dir/workspace/src/android/app/build/$path" "$reports_dir/$path" || return 1
+        fi
+    done
+    if [[ -f "$build_dir/emulator.log" ]]; then
+        cp "$build_dir/emulator.log" "$reports_dir/emulator.log" || return 1
+    fi
+    cp "$MOMENTO_BUILD_WORK/"*.log "$reports_dir/" || return 1
+    rm -rf -- "$build_dir/workspace" "$build_dir/gradle-user-home" "$build_dir/home" "$build_dir/android-avd" || return 1
+    rm -f -- "$build_dir/emulator.log" || return 1
+    if [[ $command_name == release ]]; then
+        rm -rf -- "$distribution_dir/debug" || return 1
+    fi
+}
+readonly toolchain_fingerprint=$(printf '%s\n%s\n%s\n' \
+    "$(momento_build_fingerprint "$repository_root" docker/Dockerfile.android docker/entrypoint_android.sh)" "$docker_target" "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" | sha256sum | cut -d ' ' -f1)
+readonly invocation_image="momento-android-toolchain:$docker_target-$toolchain_fingerprint"
+readonly source_fingerprint=$(printf '%s\n%s\n%s\n' \
+    "$(momento_build_fingerprint "$repository_root" src/android build_android_client.sh docker/lib/build_lifecycle.sh)" \
+    "$toolchain_fingerprint" \
+    "$(if [[ $command_name == release ]]; then momento_build_fingerprint "$keystore_dir" "$keystore_basename" password.txt; fi)" | sha256sum | cut -d ' ' -f1)
+readonly receipt="$MOMENTO_BUILD_STATE/android/state/$command_name.inputs"
+if [[ $no_cache == false && -f "$receipt" && ( $command_name == release || $command_name == assemble-debug ) ]]; then
+    mapfile -t previous_inputs < "$receipt"
+    if [[ ${previous_inputs[0]:-} == "$source_fingerprint" ]]; then
+        if [[ $command_name == release && -s "$distribution_dir/$keystore_stem-$android_version.apk" && -s "$distribution_dir/$keystore_stem-$android_version.aab" ]] &&
+            [[ ${previous_inputs[1]:-} == "$(sha256sum "$distribution_dir/$keystore_stem-$android_version.apk" | cut -d ' ' -f1)" && ${previous_inputs[2]:-} == "$(sha256sum "$distribution_dir/$keystore_stem-$android_version.aab" | cut -d ' ' -f1)" ]]; then
+            printf 'Reusing unchanged signed Android release artifacts.\n'
+            momento_build_success
+            exit 0
+        elif [[ $command_name == assemble-debug && -s "$distribution_dir/debug/momento-android-$android_version-debug.apk" ]] &&
+            [[ ${previous_inputs[1]:-} == "$(sha256sum "$distribution_dir/debug/momento-android-$android_version-debug.apk" | cut -d ' ' -f1)" ]]; then
+            printf 'Reusing unchanged Android debug APK.\n'
+            momento_build_success
+            exit 0
+        fi
+    fi
+fi
+mkdir -p "$distribution_dir" "$build_dir/home/.android" "$MOMENTO_BUILD_STATE/android/state"
+if [[ ! -f "$build_dir/home/.android/debug.keystore" && -f "$MOMENTO_BUILD_STATE/android/state/debug.keystore" ]]; then
+    cp "$MOMENTO_BUILD_STATE/android/state/debug.keystore" "$build_dir/home/.android/debug.keystore"
+fi
+
+MOMENTO_BUILD_CLEANUP_HOOK=cleanup_android_build
+if [[ $no_cache == true ]] || [[ $(docker image inspect --format '{{index .Config.Labels "io.momento.build.inputs"}}' "$invocation_image" 2>/dev/null || true) != "$toolchain_fingerprint" ]]; then
+    momento_build_builder
+    docker_build_arguments=(
+        buildx build --load --builder "$MOMENTO_BUILD_BUILDER"
+        --file "$repository_root/docker/Dockerfile.android"
+        --target "$docker_target" --tag "$invocation_image"
+        --label "io.momento.build.inputs=$toolchain_fingerprint"
+    )
+    if [[ $no_cache == true ]]; then docker_build_arguments+=(--no-cache); fi
+    docker "${docker_build_arguments[@]}" "$repository_root" 2>&1 | tee "$MOMENTO_BUILD_WORK/toolchain.log"
+else
+    printf 'Reusing Android toolchain image %s\n' "$invocation_image" | tee "$MOMENTO_BUILD_WORK/toolchain.log"
+fi
+
+docker_run_arguments=(
+    run
+    --rm
+    --user "$(id -u):$(id -g)"
+    --volume "$repository_root:/workspace:ro"
+    --volume "$build_dir:/build"
+    --volume "$distribution_dir:/dist"
+)
+
+if [[ "$command_name" == instrumented-test ]]; then
+    docker_run_arguments+=(
+        --device /dev/kvm
+        --group-add "$(stat -c '%g' /dev/kvm)"
+    )
+fi
+if [[ "$command_name" == shell ]]; then
+    docker_run_arguments+=(--interactive --tty)
+fi
+if [[ "$command_name" == release ]]; then
+    docker_run_arguments+=(--volume "$keystore_dir:/signing:ro")
+fi
+
+if [[ $command_name == shell ]]; then
+    docker "${docker_run_arguments[@]}" "$invocation_image" "$command_name"
+else
+    docker "${docker_run_arguments[@]}" "$invocation_image" "$command_name" 2>&1 | tee "$MOMENTO_BUILD_WORK/android.log"
+fi
+
+case "$command_name" in
+    assemble-debug)
+        readonly debug_apk="$distribution_dir/debug/momento-android-$android_version-debug.apk"
+        [[ -f "$debug_apk" ]] || fail "container did not produce the expected debug APK: $debug_apk"
+        printf 'Android debug APK:\n%s\n' "$debug_apk"
+        ;;
+    release)
+        readonly apk_output="$distribution_dir/$keystore_stem-$android_version.apk"
+        readonly aab_output="$distribution_dir/$keystore_stem-$android_version.aab"
+        [[ -f "$apk_output" ]] || fail "container did not produce the expected release APK: $apk_output"
+        [[ -f "$aab_output" ]] || fail "container did not produce the expected release AAB: $aab_output"
+        printf 'Signed Android release artifacts:\n%s\n%s\n' "$apk_output" "$aab_output"
+        ;;
+    verify)
+        printf 'Android compile, JVM tests, and lint passed in Docker.\n'
+        ;;
+    instrumented-test)
+        printf 'Android instrumented tests passed in the Docker emulator.\n'
+        ;;
+    shell)
+        ;;
+esac
+
+if [[ $command_name == release ]]; then
+    printf '%s\n%s\n%s\n' "$source_fingerprint" "$(sha256sum "$apk_output" | cut -d ' ' -f1)" "$(sha256sum "$aab_output" | cut -d ' ' -f1)" > "$MOMENTO_BUILD_WORK/artifact.inputs"
+    momento_build_commit "$MOMENTO_BUILD_WORK/artifact.inputs" "$receipt"
+elif [[ $command_name == assemble-debug ]]; then
+    printf '%s\n%s\n' "$source_fingerprint" "$(sha256sum "$debug_apk" | cut -d ' ' -f1)" > "$MOMENTO_BUILD_WORK/artifact.inputs"
+    momento_build_commit "$MOMENTO_BUILD_WORK/artifact.inputs" "$receipt"
+fi
+momento_build_success
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+gh run view 47615812366 -R yzard/momento --json status,conclusion,jobs --jq '"'[.status,(.jobs[] | {name,status,conclusion})]'" in /home/zyin/dev/momento
+ succeeded in 750ms:
+["in_progress",{"conclusion":"","name":"frontend-audit","status":"in_progress"},{"conclusion":"","name":"rust-audit","status":"in_progress"}]
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+rg -n '"'aapt|badging|apksigner|shell\\)|bash' docker/entrypoint_android.sh
+rg -n 'momento-android.apk' src/backend | head -20
+ls -l ~/momento_refactor/build_docker_api_only.sh
+ls -A build" in /home/zyin/dev/momento
+ succeeded in 0ms:
+1:#!/usr/bin/env bash
+220:    shell)
+222:        exec bash
+238:        apksigner verify --verbose "$apk_output" >/dev/null
+src/backend/app.rs:174:            | "/momento-android.apk"
+-rwxr-xr-x 1 zyin zyin 11204 Dec  6 00:31 /home/zyin/momento_refactor/build_docker_api_only.sh
+tmp
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+python3 - <<'"'PY'
+from pathlib import Path
+for f in ['health.txt','container-healthy.txt']:
+ p=Path.home()/'momento_notes/ui-r2/deploy'/f
+ for l in p.read_text().splitlines():
+  import re
+  if re.fullmatch(r'[a-zA-Z0-9/._ ,;=:+-]{1,250}',l) and not re.search(r'(token|key|pass|secret|auth:|bearer)',l,re.I): print(l)
+PY" in /home/zyin/dev/momento
+ succeeded in 0ms:
+GET / 200 HTML
+GET /login 200 HTML
+POST /api/v1/media/get-batch 401 JSON with detail
+POST /api/v1/timeline/markers 401 JSON with detail
+GET /momento-android.apk 200 16923276 bytes, SHA-256 0544381579e4494612dbed26f90bd90bee65ff9f7ff8747ac357135193e36928
+4e33d28e66da42a8796ff1791359bb60edca14c8448cb6f132b7845393c95577 sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7 true 0 0
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+gh run watch 47615812366 -R yzard/momento --interval 15 --exit-status >/dev/null' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc "rg -n 'nav-arrow|navArrow' src/frontend | head -20
+rg -n 'ANDROID_HOME|PATH=|build-tools' docker/Dockerfile.android
+sed -n '212,245p' docker/entrypoint_android.sh
+rg -n 'migrate_oci|rm -rf|momento_build_begin' docker/lib/build_lifecycle.sh
+ls -A ~/momento_notes/ui-r2/r29/deploy" in /home/zyin/dev/momento
+ succeeded in 0ms:
+src/frontend/components/layout/Sidebar.tsx:93:      data-nav-arrow={direction}
+6:ENV ANDROID_HOME=/opt/android-sdk \
+8:    PATH=/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/android-sdk/build-tools/36.0.0:/opt/android-sdk/emulator:${PATH} \
+17:    && mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+22:    && unzip -q /tmp/android-command-line-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
+23:    && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
+25:    && yes | sdkmanager --sdk_root="${ANDROID_HOME}" --licenses >/dev/null \
+26:    && sdkmanager --sdk_root="${ANDROID_HOME}" \
+27:        "build-tools;35.0.0" \
+28:        "build-tools;36.0.0" \
+61:    && sdkmanager --sdk_root="${ANDROID_HOME}" \
+        ;;
+    assemble-debug)
+        run_gradle :app:assembleDebug
+        export_debug_apk
+        ;;
+    instrumented-test)
+        run_instrumented_tests
+        ;;
+    shell)
+        cd "$android_project_dir"
+        exec bash
+        ;;
+    release)
+        configure_release_signing
+        run_gradle :app:assembleRelease :app:bundleRelease
+
+        readonly apk_source="$android_project_dir/app/build/outputs/apk/release/app-release.apk"
+        readonly aab_source="$android_project_dir/app/build/outputs/bundle/release/app-release.aab"
+        [[ -f "$apk_source" ]] || fail "Gradle did not produce a release APK"
+        [[ -f "$aab_source" ]] || fail "Gradle did not produce a release AAB"
+
+        readonly apk_output="$distribution_root/$keystore_stem-$android_version.apk"
+        readonly aab_output="$distribution_root/$keystore_stem-$android_version.aab"
+        rm -f "$distribution_root"/*.apk "$distribution_root"/*.aab
+        cp "$apk_source" "$apk_output"
+        cp "$aab_source" "$aab_output"
+        apksigner verify --verbose "$apk_output" >/dev/null
+        jarsigner -verify "$aab_output" >/dev/null
+        ;;
+esac
+29:momento_build_begin() {
+140:momento_build_migrate_oci() {
+156:    for name in api-runtime frontend llm-runtime; do rm -rf -- "$root/dist/docker/$name"; done
+189:                [[ ! -L "$MOMENTO_BUILD_ROOT/build" ]] && rm -rf -- "$MOMENTO_BUILD_ROOT/build" || status=1
+191:                rm -rf -- "$MOMENTO_BUILD_WORK" || status=1
+git-push.log
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+gh run view 47615812366 -R yzard/momento --json jobs --jq '"'.jobs[] | [.name,.status,.conclusion,([.steps[] | select(.status==\"in_progress\") | .name] | join(\",\"))] | @tsv'" in /home/zyin/dev/momento
+ succeeded in 714ms:
+frontend-audit	completed	success	
+rust-audit	in_progress		Run cargo install cargo-audit --locked
+
+exec
+/usr/bin/bash -lc "date -Iseconds
+du -hs dist/* build
+rg -n 'APK|version|Fix|Test|Web' ~/momento_notes/ui-r2/r29/implement_report.md | python3 -c \"import sys; print('Implementation report has',sum(1 for _ in sys.stdin),'matching lines.')\"
+ls -la ~/momento_notes/ui-r2/r29/deploy" in /home/zyin/dev/momento
+ succeeded in 0ms:
+2026-12-06T01:02:18-05:00
+24M	dist/android
+28M	dist/backend
+1.2M	dist/frontend
+8.9M	dist/llm
+52M	dist/mobile
+8.0K	build
+Implementation report has 8 matching lines.
+total 12
+drwxr-xr-x 2 zyin zyin 4096 Dec  6 01:01 .
+drwxr-xr-x 3 zyin zyin 4096 Dec  6 01:00 ..
+-rw-r--r-- 1 zyin zyin  103 Dec  6 01:01 git-push.log
+
+exec
+/usr/bin/bash -lc "python3 -c 'import pexpect; print(\"PTY control available\")'
+date -Iseconds
+gh run view 47615812366 -R yzard/momento --json jobs --jq '.jobs[] | [.name,.status,.conclusion,([.steps[] | select(.status==\"in_progress\") | .name] | join(\",\"))] | @tsv'" in /home/zyin/dev/momento
+ succeeded in 921ms:
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import pexpect; print("PTY control available")
+    ^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'pexpect'
+2026-12-06T01:03:11-05:00
+frontend-audit	completed	success	
+rust-audit	in_progress		Run cargo install cargo-audit --locked
+
+exec
+/usr/bin/bash -lc "gh run view 47615812366 -R yzard/momento --json status,conclusion,jobs --jq '[.status,.conclusion,(.jobs[]| [.name,.status,.conclusion,([.steps[]|select(.status==\"in_progress\")|.name]|join(\",\"))])]'" in /home/zyin/dev/momento
+ succeeded in 739ms:
+["in_progress","",["frontend-audit","completed","success",""],["rust-audit","in_progress","","Run cargo install cargo-audit --locked"]]
+
+exec
+/usr/bin/bash -lc "gh run view 47615812366 -R yzard/momento --json status,jobs --jq '.jobs[]|[.name,.status,.conclusion,([.steps[]|select(.status==\"in_progress\")|.name]|join(\",\"))]|@tsv'" in /home/zyin/dev/momento
+ succeeded in 533ms:
+frontend-audit	completed	success	
+rust-audit	completed	success	
+
+ succeeded in 190706ms:
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+gh run view 47615812366 -R yzard/momento --json headSha,url,status,conclusion,jobs --jq '"'{headSha,url,status,conclusion,jobs:[.jobs[]|{name,status,conclusion,url}]}' > \""'$D/ci.json"
+python3 - "$D/ci.json" <<'"'PY'
+import sys,json
+r=json.load(open(sys.argv[1]))
+print(r)
+assert r['headSha']=='179b7de39f53168c8170c87146ba463983c20348' and r['conclusion']=='success' and r['status']=='completed'
+assert {j['name']: (j['status'],j['conclusion']) for j in r['jobs']}=={n: ('completed','success') for n in ['rust-audit','frontend-audit']}
+PY
+archlatest="'$(docker image inspect --format '"'{{.Id}}' \""'$img:latest")
+archdated=$(docker image inspect --format '"'{{.Id}}' \""'$img:20261206-70a748c")
+naslatest=$(ssh -o BatchMode=yes nas "docker image inspect --format '"'{{.Id}}' "'$img:latest")
+naslist=$(ssh nas "docker image ls --format '"'{{.Repository}}:{{.Tag}}' --filter reference='"'$img:*'"'\")
+service="'$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api')
+[[ "'$service =~ ''^[a-f0-9]{12,64}$ ]]
+active=$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}}' '"'$service'"'\")
+test \""'$archlatest" = "$old" && test "$archdated" = "$old" && test "$naslatest" = "$old" && test "$active" = "$old true" && test "$naslist" = "$img:latest" || { echo "Production baseline differs from brief"; exit 1; }
+prior=$(docker image inspect --format '"'{{.Id}}' \""'$img:$rollback" 2>/dev/null || true)
+[[ -z $prior || $prior = "$old" ]]
+docker tag "$old" "$img:$rollback"
+ssh nas "docker tag '"'"'$old'"' '"'$img:$rollback'"'\"
+archrb="'$(docker image inspect --format '"'{{.Id}}' \""'$img:$rollback")
+nasrb=$(ssh nas "docker image inspect --format '"'{{.Id}}' '"'$img:$rollback'"'\")
+[[ "'$archrb = "$old" && $nasrb = "$old" ]]
+printf '"'%s\\n' \"Arch "'$img:latest $archlatest" "Arch $img:20261206-70a748c $archdated" "NAS $img:latest $naslatest" "NAS running $service $active" "Arch $img:$rollback $archrb" "NAS $img:$rollback $nasrb" > "$D/rollback-tags.txt"
+cat "$D/rollback-tags.txt"' in /home/zyin/dev/momento
+ succeeded in 2021ms:
+{'conclusion': 'success', 'headSha': '179b7de39f53168c8170c87146ba463983c20348', 'jobs': [{'conclusion': 'success', 'name': 'frontend-audit', 'status': 'completed', 'url': 'https://github.com/yzard/momento/actions/runs/47615812366/job/145975554050'}, {'conclusion': 'success', 'name': 'rust-audit', 'status': 'completed', 'url': 'https://github.com/yzard/momento/actions/runs/47615812366/job/145975554293'}], 'status': 'completed', 'url': 'https://github.com/yzard/momento/actions/runs/47615812366'}
+Arch zhuoyin/momento:latest sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+Arch zhuoyin/momento:20261206-70a748c sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+NAS zhuoyin/momento:latest sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+NAS running 4e33d28e66da42a8796ff1791359bb60edca14c8448cb6f132b7845393c95577 sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7 true
+Arch zhuoyin/momento:rollback-20261206-70a748c sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+NAS zhuoyin/momento:rollback-20261206-70a748c sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+
+codex
+Both audits passed for `179b7de`. The running NAS container matched the expected production image, and I verified the rollback tag on both Arch and NAS. I’ll now build the signed Android release and the API image with the LLM build disabled.
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+WRAP=/home/zyin/momento_refactor/build_docker_api_only.sh
+sed -e '"'s|"'^ROOT_DIR=.*|ROOT_DIR=/home/zyin/dev/momento|'"' -e 's/"'^BUILD_LLM=true$/BUILD_LLM=false/'"' /home/zyin/dev/momento/build_docker.sh > \""'$WRAP"
+chmod +x "$WRAP"
+rg -qx '"'BUILD_LLM=false' \""'$WRAP"
+mkdir -p build/tmp
+TAG="$TAG" bash "$WRAP" /home/zyin/signs/momento-client-signing 2>&1 | python3 -u -c '"'
+import re,sys
+for line in sys.stdin:
+ s=line.rstrip()
+ if re.fullmatch(r\"> Task :[A-Za-z0-9_:-]+(?: (?:UP-TO-DATE|SKIPPED|NO-SOURCE|FROM-CACHE|FAILED))?\",s) or re.fullmatch(r\"BUILD (?:SUCCESSFUL|FAILED) in [a-zA-Z0-9 .]+\",s) or re.match(r\""'^(?:Embedding signed Android release: momento-client-android-[0-9.]+'"\\.apk|Built Momento [a-z0-9-]+ images locally under zhuoyin)"'$",s): print(s)
+ elif re.search(r"''^#[0-9]+ .*'"\\b(?:COPY|RUN|FROM|exporting)\\b\",s): print(s.split(\" \",1)[0]+\" Docker build step\")
+ elif re.search(r\"(?:"'^ERROR:|''^FAILURE:|''^error:|failed to solve)",s): print("Build error reported (details withheld).")
+'"' > \""'$D/build.log"
+test -s dist/android/momento-client-android-1.0.29.apk
+test -s dist/android/momento-client-android-1.0.29.aab
+id=$(docker image inspect --format '"'{{.Id}}' \""'$img:$TAG")
+latest=$(docker image inspect --format '"'{{.Id}}' \""'$img:latest")
+[[ $id =~ ''^sha256:[a-f0-9]{64}$ && $id != "$old" && $id = "$latest" ]]
+printf '"'Arch %s:%s %s\\nArch %s:latest %s\\n' \""'$img" "$TAG" "$id" "$img" "$latest" > "$D/release-image.txt"
+stat -c '"'%n %s bytes' dist/android/momento-client-android-1.0.29.{apk,aab} > \""'$D/android.txt"
+sha256sum dist/android/momento-client-android-1.0.29.{apk,aab} >> "$D/android.txt"
+cat "$D/release-image.txt" "$D/android.txt"' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc 'tail -4 ~/momento_notes/ui-r2/r29/deploy/build.log
+df -h . | tail -1' in /home/zyin/dev/momento
+ succeeded in 0ms:
+/dev/nvme0n1p2  915G  753G  116G  87% /
+
+exec
+/usr/bin/bash -lc "ls -A build
+docker ps --format '{{.Image}}' | rg 'momento-android|buildkit' | head -10
+rg -n 'shell|cp |project_dir|source_root' docker/entrypoint_android.sh | head -25" in /home/zyin/dev/momento
+ succeeded in 0ms:
+android
+docker
+tmp
+momento-android-toolchain:android-builder-1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d
+moby/buildkit:buildx-stable-1
+moby/buildkit:buildx-stable-1
+moby/buildkit:buildx-stable-1
+10:  build-momento-android shell
+18:  shell              Open Bash in the staged Android project.
+42:    verify | assemble-debug | instrumented-test | shell | release)
+51:readonly source_root="${MOMENTO_SOURCE_ROOT:?MOMENTO_SOURCE_ROOT is required}"
+54:readonly android_source_dir="$source_root/src/android"
+55:readonly android_test_dir="$source_root/tests/android"
+57:readonly android_project_dir="$workspace_dir/src/android"
+77:    -cf - . | tar -C "$android_project_dir" -xf -
+78:cp -a "$android_test_dir" "$workspace_dir/tests/android"
+79:cp -a "$source_root/tests/common" "$workspace_dir/tests/common"
+80:chmod +x "$android_project_dir/gradlew"
+89:        cd "$android_project_dir"
+141:    local apk_source="$android_project_dir/app/build/outputs/apk/debug/app-debug.apk"
+147:    cp "$apk_source" "$debug_distribution/momento-android-$android_version-debug.apk"
+188:        if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+189:            adb shell settings put global window_animation_scale 0
+190:            adb shell settings put global transition_animation_scale 0
+191:            adb shell settings put global animator_duration_scale 0
+220:    shell)
+221:        cd "$android_project_dir"
+228:        readonly apk_source="$android_project_dir/app/build/outputs/apk/release/app-release.apk"
+229:        readonly aab_source="$android_project_dir/app/build/outputs/bundle/release/app-release.aab"
+236:        cp "$apk_source" "$apk_output"
+237:        cp "$aab_source" "$aab_output"
+
+exec
+/usr/bin/bash -lc 'tail -5 ~/momento_notes/ui-r2/r29/deploy/build.log
+ls -l build/android/*.log
+date -Iseconds' in /home/zyin/dev/momento
+ succeeded in 0ms:
+> Task :app:kspReleaseKotlin
+> Task :app:compileReleaseKotlin
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+ls: cannot access 'build/android/*.log': No such file or directory
+2026-12-06T01:06:15-05:00
+
+exec
+/usr/bin/bash -lc "tail -8 ~/momento_notes/ui-r2/r29/deploy/build.log
+rg --files --hidden build -g '*.log' -g '"'!android/gradle-user-home/**'"' | head -25" in /home/zyin/dev/momento
+ succeeded in 0ms:
+> Task :app:dexBuilderRelease
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:generateReleaseLintVitalReportModel
+> Task :app:mergeDexRelease
+> Task :app:processReleaseJavaRes
+> Task :app:compileReleaseArtProfile
+> Task :app:mergeReleaseJavaResource
+> Task :app:buildReleasePreBundle
+build/android/run.LSXbHC/toolchain.log
+build/android/run.LSXbHC/android.log
+build/android/gradle-user-home/daemon/8.11.1/daemon-101.out.log
+
+exec
+/usr/bin/bash -lc "tail -12 ~/momento_notes/ui-r2/r29/deploy/build.log
+ls -l dist/android
+du -hs build/docker
+rg --files --hidden build/docker -g '*.log'" in /home/zyin/dev/momento
+ succeeded in 0ms:
+#15 Docker build step
+#15 Docker build step
+#15 Docker build step
+#7 Docker build step
+#7 Docker build step
+#7 Docker build step
+#7 Docker build step
+#7 Docker build step
+#11 Docker build step
+#12 Docker build step
+#13 Docker build step
+#14 Docker build step
+total 32500
+-rw-r--r-- 1 zyin zyin 16344522 Dec  6 01:06 momento-client-android-1.0.29.aab
+-rw-r--r-- 1 zyin zyin 16923276 Dec  6 01:06 momento-client-android-1.0.29.apk
+234M	build/docker
+build/docker/run.8H1TOo/frontend.log
+build/docker/run.8H1TOo/Dockerfile.log
+
+codex
+The signed 1.0.29 APK and AAB are built, and the API image build is underway. The release script cleared `dist/android/debug` as expected. The verified debug copy is in `~/momento_notes/ui-r2/artifacts/`.
+exec
+/usr/bin/bash -lc "rg -n '"'^FROM|''^RUN|cargo build'"' docker/Dockerfile
+tail -15 build/docker/run.*/Dockerfile.log | python3 -c \"import re,sys; print(''.join(x for x in sys.stdin if re.fullmatch(r'#[0-9]+ [0-9.]+ +Compiling [A-Za-z0-9_.-]+ v[0-9.+a-zA-Z-]+\\n',x)),end='')\"" in /home/zyin/dev/momento
+ succeeded in 0ms:
+1:FROM rust:1-alpine AS backend-builder
+5:RUN apk add --no-cache musl-dev
+10:RUN CARGO_TARGET_DIR=/app/build/backend/target cargo build --release --manifest-path /app/src/backend/Cargo.toml && mkdir -p /app/dist/backend && cp /app/build/backend/target/release/momento-api /app/dist/backend/momento-api
+13:FROM momento-api-runtime
+19:RUN set -- /app/android/*.apk; \
+26:RUN chmod +x /entrypoint.sh
+28:RUN mkdir -p /data
+
+exec
+/usr/bin/bash -lc "date -Iseconds
+tail -12 build/docker/run.*/Dockerfile.log | python3 -c \"import re,sys; print(''.join(x for x in sys.stdin if re.search(r'Compiling [A-Za-z0-9_.-]+ v[0-9.a-zA-Z+-]+\\s*"'$'"',x)),end='')\"
+tail -3 ~/momento_notes/ui-r2/r29/deploy/build.log
+ls -lh build/docker/run.*/Dockerfile.log" in /home/zyin/dev/momento
+ succeeded in 0ms:
+2026-12-06T01:08:41-05:00
+#12 Docker build step
+#13 Docker build step
+#14 Docker build step
+-rw-r--r-- 1 zyin zyin 25K Dec  6 01:08 build/docker/run.8H1TOo/Dockerfile.log
+
+ succeeded in 229727ms:
+Arch zhuoyin/momento:20261206-179b7de sha256:76dc99525f586ad7d83ccbf43573cb998a136981fb1215631dab338d117ef204
+Arch zhuoyin/momento:latest sha256:76dc99525f586ad7d83ccbf43573cb998a136981fb1215631dab338d117ef204
+dist/android/momento-client-android-1.0.29.apk 16923276 bytes
+dist/android/momento-client-android-1.0.29.aab 16344522 bytes
+4b49eb9d6982717f668f84504f0a148c17529c918610ae83252c6685559c06d2  dist/android/momento-client-android-1.0.29.apk
+dffe8372553d773aafcba87b07e6834e171945ba9916722cc79b18ef2317b443  dist/android/momento-client-android-1.0.29.aab
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+./build_android_client.sh shell' in /home/zyin/dev/momento
+ succeeded in 6254ms:
+Reusing Android toolchain image momento-android-toolchain:android-builder-1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d
+groups: cannot find name for group ID 1000
+[?2004hI have no name!@0b80641973a6:/build/workspace/src/android$ set -eo pipefail
+[?2004l[?2004hI have no name!@0b80641973a6:/build/workspace/src/android$ apk=/dist/momento-client-android-1.0.29.apk
+[?2004l[?2004hI have no name!@0b80641973a6:/build/workspace/src/android$ aapt dump badging "$apk" | awk '/^package: /{print} /^application-debuggable/{debug=1} END{exit debug}'
+[?2004lpackage: name='io.github.yzard.momento' versionCode='1000029' versionName='1.0.29' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+[?2004hI have no name!@0b80641973a6:/build/workspace/src/android$ apksigner verify "$apk" && echo SIGNATURE_VALID
+[?2004lPicked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+SIGNATURE_VALID
+[?2004hI have no name!@0b80641973a6:/build/workspace/src/android$ exit
+[?2004lexit
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+mkdir -p build/tmp
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+./build_android_client.sh shell' in /home/zyin/dev/momento
+ succeeded in 6341ms:
+Reusing Android toolchain image momento-android-toolchain:android-builder-1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d
+groups: cannot find name for group ID 1000
+[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ set -eo pipefail
+[?2004l[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ apk=/dist/momento-client-android-1.0.29.apk
+[?2004l[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ badging=$(aapt dump badging "$apk")
+[?2004l[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ printf '%s\n' "$badging" | sed -n '/^package: /p'
+[?2004lpackage: name='io.github.yzard.momento' versionCode='1000029' versionName='1.0.29' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ [[ "$badging" != *application-debuggable* ]]
+[?2004l[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ apksigner verify "$apk" && echo SIGNATURE_VALID
+[?2004lPicked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+SIGNATURE_VALID
+[?2004hI have no name!@e3f852b754ab:/build/workspace/src/android$ exit
+[?2004lexit
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+printf '"'%s\\n' \"package: name='io.github.yzard.momento' versionCode='1000029' versionName='1.0.29'\" 'apksigner verify passed. The manifest has no application-debuggable flag.' >> \""'$D/android.txt"
+id=$(docker image inspect --format '"'{{.Id}}' \""'$img:$TAG")
+[[ $id = "$(docker image inspect --format '"'{{.Id}}' \""'$img:latest")" ]]
+before=$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api' 2>/dev/null)
+[[ "'$before =~ ''^[a-f0-9]{12,64}$ ]]
+[[ "$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}}' '"'$before'"'\")\" = \""'$old true" ]]
+[[ "$(ssh nas "docker image inspect --format '"'{{.Id}}' '"'$img:$rollback'"'\")\" = \""'$old" ]]
+docker save "$img:$TAG" "$img:latest" | ssh nas docker load > /dev/null
+for t in "$TAG" latest; do
+ nasid=$(ssh nas "docker image inspect --format '"'{{.Id}}' '"'$img:$t'"'\")
+ [[ "'$nasid = "$id" ]]
+ printf '"'NAS loaded %s:%s %s\\n' \""'$img" "$t" "$nasid" >> "$D/release-image.txt"
+done
+ssh nas '"'docker compose -f /data/docker/6_photo.yaml up -d --pull never --force-recreate --no-deps momento-api' >/dev/null 2>&1
+service="'$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api' 2>/dev/null)
+[[ "'$service =~ ''^[a-f0-9]{12,64}$ && $service != "$before" ]]
+for attempt in {1..30}; do
+ if ssh nas "docker logs '"'"'$service'"' 2>&1 | grep -F 'Starting Momento API on 0.0.0.0:8000' >/dev/null\"; then
+  state="'$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}} {{.State.ExitCode}} {{.RestartCount}} {{.State.StartedAt}}' '"'$service'"'\")
+  [[ "'$state = "$id true 0 0 "* ]]
+  printf '"'%s\\n' \"Starting Momento API on 0.0.0.0:8000\" \""'$service $state" > "$D/startup.txt"
+  cat "$D/startup.txt"
+  exit 0
+ fi
+ sleep 2
+done
+echo '"'Startup message absent'
+exit 1" in /home/zyin/dev/momento
+ succeeded in 20650ms:
+Starting Momento API on 0.0.0.0:8000
+a1becf746922bd99ab738380564e8d9b94f9d145e5a1c33cfca451d142cf856d sha256:76dc99525f586ad7d83ccbf43573cb998a136981fb1215631dab338d117ef204 true 0 0 2026-12-06T06:09:30.711215776Z
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+mkdir -p build/tmp
+python3 - <<'"'PY' | tee \""'$D/health.txt"
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.parse import urljoin,urlsplit
+from html.parser import HTMLParser
+import hashlib,json
+origin='"'https://photos.zhuoyin.info'
+apk=Path('dist/android/momento-client-android-1.0.29.apk')
+class Scripts(HTMLParser):
+ def handle_starttag(self,tag,attrs):
+  d=dict(attrs)
+  if tag=='script' and d.get('src'): scripts.append(urljoin(origin,d['src']))
+scripts=[]
+for path in ['/','/login']:
+ with urlopen(origin+path,timeout=40) as r:
+  page=r.read().decode()
+  assert r.status==200 and r.headers.get_content_type()=='text/html' and '<html' in page.lower()
+  if path=='/': Scripts().feed(page)
+  print(f'GET {path} 200 HTML')
+for path in ['/api/v1/media/get-batch','/api/v1/timeline/markers']:
+ try:
+  urlopen(Request(origin+path,data=b'{}',headers={'Content-Type':'application/json'}),timeout=40)
+ except HTTPError as e:
+  assert e.code==401 and e.headers.get_content_type()=='application/json' and isinstance(json.load(e)['detail'],str)
+  print(f'POST {path} 401 JSON with detail')
+ else: raise RuntimeError('Unauthenticated POST succeeded')
+with urlopen(origin+'/momento-android.apk',timeout=90) as r:
+ assert r.status==200
+ n=0
+ h=hashlib.sha256()
+ with apk.open('rb') as local:
+  while chunk:=r.read(1024*1024):
+   assert chunk==local.read(len(chunk))
+   h.update(chunk)
+   n+=len(chunk)
+  assert not local.read(1) and n==apk.stat().st_size
+ print(f'GET /momento-android.apk 200, {n} bytes, SHA-256 {h.hexdigest()}, matches signed local APK byte for byte')
+found=False
+for url in scripts:
+ if urlsplit(url).netloc"'!=urlsplit(origin).netloc: continue
+ with urlopen(url,timeout=40) as r:
+  if b'"'data-nav-arrow' in r.read():
+   print('Served JavaScript contains data-nav-arrow in '+urlsplit(url).path)
+   found=True
+   break
+if not found: print('Marker data-nav-arrow absent from directly linked scripts.')
+PY
+service="'$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api' 2>/dev/null)
+state="'$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}} {{.State.ExitCode}} {{.RestartCount}} {{.State.StartedAt}}' '"'$service'"'\")
+[[ \""'$service $state" = "$(tail -1 "$D/startup.txt")" ]]
+printf '"'%s\\n' \""'$service $state" >> "$D/health.txt"' in /home/zyin/dev/momento
+ exited 1 in 0ms:
+GET / 200 HTML
+Traceback (most recent call last):
+  File "<stdin>", line 15, in <module>
+  File "/usr/lib/python3.14/urllib/request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 493, in open
+    response = meth(req, response)
+  File "/usr/lib/python3.14/urllib/request.py", line 602, in http_response
+    response = self.parent.error(
+        'http', request, response, code, msg, hdrs)
+  File "/usr/lib/python3.14/urllib/request.py", line 531, in error
+    return self._call_chain(*args)
+           ~~~~~~~~~~~~~~~~^^^^^^^
+  File "/usr/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/usr/lib/python3.14/urllib/request.py", line 611, in http_error_default
+    raise HTTPError(req.full_url, code, msg, hdrs, fp)
+urllib.error.HTTPError: HTTP Error 404: Not Found
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+rg -n '"'text/html|ACCEPT|SPA fallback' src/backend | head -65" in /home/zyin/dev/momento
+ succeeded in 0ms:
+src/backend/processor/deduplicator.rs:229:        queries::deduplicate::SELECT_RUN_ACCEPTS_JOBS,
+src/backend/app.rs:142:        .get(header::ACCEPT)
+src/backend/app.rs:147:                .any(|part| matches!(part.trim().split(';').next(), Some("text/html" | "*/*")))
+src/backend/database/queries/deduplicate/mod.rs:74:pub const SELECT_RUN_ACCEPTS_JOBS: &str = r#"
+src/backend/routes/file_stream.rs:106:        response = response.header(header::ACCEPT_RANGES, "bytes");
+src/backend/routes/file_stream.rs:154:        .header(header::ACCEPT_RANGES, "bytes")
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+for accept in '"'text/html' '*/*'; do curl -sS --max-time 15 -H \"Accept: "'$accept" -o /dev/null -w '"'%{http_code} %{content_type}\\n' 'https://photos.zhuoyin.info/login'; done" in /home/zyin/dev/momento
+ exited 35 in 0ms:
+curl: (35) Recv failure: Connection reset by peer
+000 
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+python3 - <<'"'PY' | tee \""'$D/health.txt"
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.parse import urljoin,urlsplit
+from html.parser import HTMLParser
+import hashlib,json
+origin='"'https://photos.zhuoyin.info'
+apk=Path('dist/android/momento-client-android-1.0.29.apk')
+class Scripts(HTMLParser):
+ def handle_starttag(self,tag,attrs):
+  d=dict(attrs)
+  if tag=='script' and d.get('src'): scripts.append(urljoin(origin,d['src']))
+scripts=[]
+for path in ['/','/login']:
+ with urlopen(Request(origin+path,headers={'Accept':'text/html'}),timeout=40) as r:
+  page=r.read().decode()
+  assert r.status==200 and r.headers.get_content_type()=='text/html' and '<html' in page.lower()
+  if path=='/': Scripts().feed(page)
+  print(f'GET {path} 200 HTML')
+for path in ['/api/v1/media/get-batch','/api/v1/timeline/markers']:
+ try:
+  urlopen(Request(origin+path,data=b'{}',headers={'Content-Type':'application/json'}),timeout=40)
+ except HTTPError as e:
+  assert e.code==401 and e.headers.get_content_type()=='application/json' and isinstance(json.load(e)['detail'],str)
+  print(f'POST {path} 401 JSON with detail')
+ else: raise RuntimeError('Unauthenticated POST succeeded')
+with urlopen(origin+'/momento-android.apk',timeout=90) as r:
+ assert r.status==200
+ n=0
+ h=hashlib.sha256()
+ with apk.open('rb') as local:
+  while chunk:=r.read(1024*1024):
+   assert chunk==local.read(len(chunk))
+   h.update(chunk)
+   n+=len(chunk)
+  assert not local.read(1) and n==apk.stat().st_size
+ print(f'GET /momento-android.apk 200, {n} bytes, SHA-256 {h.hexdigest()}, matches signed local APK byte for byte')
+found=False
+for url in scripts:
+ if urlsplit(url).netloc"'!=urlsplit(origin).netloc: continue
+ with urlopen(url,timeout=40) as r:
+  if b'"'data-nav-arrow' in r.read():
+   print('Served JavaScript contains data-nav-arrow in '+urlsplit(url).path)
+   found=True
+   break
+if not found: print('Marker data-nav-arrow absent from directly linked scripts.')
+PY
+service="'$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api' 2>/dev/null)
+state="'$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}} {{.State.ExitCode}} {{.RestartCount}} {{.State.StartedAt}}' '"'$service'"'\")
+[[ \""'$service $state" = "$(tail -1 "$D/startup.txt")" ]]
+printf '"'%s\\n' \""'$service $state" >> "$D/health.txt"' in /home/zyin/dev/momento
+ succeeded in 1038ms:
+GET / 200 HTML
+GET /login 200 HTML
+POST /api/v1/media/get-batch 401 JSON with detail
+POST /api/v1/timeline/markers 401 JSON with detail
+GET /momento-android.apk 200, 16923276 bytes, SHA-256 4b49eb9d6982717f668f84504f0a148c17529c918610ae83252c6685559c06d2, matches signed local APK byte for byte
+Served JavaScript contains data-nav-arrow in /assets/index-HSq8sccP.js
+
+codex
+Production served both HTML pages, returned 401 JSON for both unauthenticated API requests, and delivered the signed APK byte for byte. The served JavaScript also contains `data-nav-arrow`. I’ll publish both Docker Hub tags, verify their digests, then remove the temporary NAS tags.
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+id=$(docker image inspect --format '"'{{.Id}}' \""'$img:$TAG")
+digest=
+for t in "$TAG" latest; do
+ [[ "$(docker image inspect --format '"'{{.Id}}' \""'$img:$t")" = "$id" ]]
+ docker push "$img:$t" 2>&1 | awk '"'/digest: sha256:[0-9a-f]+ size: [0-9]+"'$/ {print}'"' >> \""'$D/hub.txt"
+done
+for t in "$TAG" latest; do
+ remote=$(docker buildx imagetools inspect "$img:$t" --format '"'{{.Manifest.Digest}}')
+ [[ "'$remote =~ ''^sha256:[a-f0-9]{64}$ ]]
+ [[ -z $digest || $remote = "$digest" ]]
+ grep -F "$t: digest: $remote " "$D/hub.txt" >/dev/null
+ digest=$remote
+ printf '"'Hub %s:%s %s\\n' \""'$img" "$t" "$remote" >> "$D/hub.txt"
+done
+cat "$D/hub.txt"' in /home/zyin/dev/momento
+exec
+/usr/bin/bash -lc "sed -n '126,165p' src/backend/app.rs
+python3 - <<'PY'
+from pathlib import Path
+import re
+s=(Path.home()/'momento_notes/ui-r2/deploy/deploy_report.md').read_text()
+for line in s.splitlines():
+ if re.search('proxy|--resolve|HTTPS|TLS|loopback',line,re.I) and not re.search('://["'^/ /]+@|pass|secret|token'"',line,re.I): print(line)
+PY
+git status --short -b" in /home/zyin/dev/momento
+ succeeded in 0ms:
+        FileResponseOptions {
+            admission,
+            content_type: &content_type,
+            headers,
+            filename: None,
+            allow_ranges: true,
+            content_disposition: ContentDisposition::Inline,
+            cache_control: "public, max-age=0, must-revalidate",
+            head_only,
+        },
+    )
+    .await
+}
+
+fn accepts_html(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value
+                .split(',')
+                .any(|part| matches!(part.trim().split(';').next(), Some("text/html" | "*/*")))
+        })
+}
+
+fn names_static_asset(path: &str) -> bool {
+    path == APPLE_ASSOCIATION_PATH.trim_start_matches('/')
+        || path
+            .rsplit('/')
+            .next()
+            .is_some_and(|name| name.contains('.'))
+}
+
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+const MAX_REQUEST_URI_BYTES: usize = 8 * 1024;
+
+#[derive(Clone)]
+struct PublicIngressPolicy {
+    webdav_mount_path: String,
+    trusted_proxies: Vec<std::net::IpAddr>,
+Public origin: `https://photos.zhuoyin.info`.
+## main...origin/main
+
+ succeeded in 7113ms:
+20261206-179b7de: digest: sha256:884612075370e5084463ea04f26b5ee8775ecb07a005b7611adfb517162077c1 size: 3865
+latest: digest: sha256:884612075370e5084463ea04f26b5ee8775ecb07a005b7611adfb517162077c1 size: 3865
+Hub zhuoyin/momento:20261206-179b7de sha256:884612075370e5084463ea04f26b5ee8775ecb07a005b7611adfb517162077c1
+Hub zhuoyin/momento:latest sha256:884612075370e5084463ea04f26b5ee8775ecb07a005b7611adfb517162077c1
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+id=$(docker image inspect --format '"'{{.Id}}' \""'$img:latest")
+[[ "$(ssh nas "docker image inspect --format '"'{{.Id}}' '"'$img:$TAG'"' '"'$img:latest'"'\")\" = \""'$(printf '"'%s\\n%s' \""'$id" "$id")" ]]
+[[ "$(ssh nas "docker image inspect --format '"'{{.Id}}' '"'$img:$rollback'"'\")\" = \""'$old" ]]
+tags=$(ssh nas "docker image ls --format '"'{{.Repository}}:{{.Tag}}' --filter reference='"'$img:*'"'\" | sort)
+[[ "'$tags = "$(printf '"'%s\\n' \""'$img:latest" "$img:$TAG" "$img:$rollback" | sort)" ]]
+ssh nas "docker image rm '"'"'$img:$TAG'"' '"'$img:$rollback'"'\" >/dev/null
+tags="'$(ssh nas "docker image ls --format '"'{{.Repository}}:{{.Tag}}' --filter reference='"'$img:*'"'\")
+[[ "'$tags = "$img:latest" ]]
+service=$(ssh nas '"'docker compose -f /data/docker/6_photo.yaml ps -q momento-api' 2>/dev/null)
+state="'$(ssh nas "docker inspect --format '"'{{.Image}} {{.State.Running}} {{.State.ExitCode}} {{.RestartCount}} {{.State.StartedAt}}' '"'$service'"'\")
+[[ \""'$service $state" = "$(tail -1 "$D/startup.txt")" ]]
+printf '"'%s\\n' \""'$tags $id" "NAS running $service $state" > "$D/nas-final.txt"
+cat "$D/nas-final.txt"' in /home/zyin/dev/momento
+ succeeded in 1920ms:
+zhuoyin/momento:latest sha256:76dc99525f586ad7d83ccbf43573cb998a136981fb1215631dab338d117ef204
+NAS running a1becf746922bd99ab738380564e8d9b94f9d145e5a1c33cfca451d142cf856d sha256:76dc99525f586ad7d83ccbf43573cb998a136981fb1215631dab338d117ef204 true 0 0 2026-12-06T06:09:30.711215776Z
+
+exec
+/usr/bin/bash -lc 'set -euo pipefail
+D="$HOME/momento_notes/ui-r2/r29/deploy"
+export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+TAG=20261206-179b7de
+img=zhuoyin/momento
+old=sha256:501cd061e601ab57e6d18f32444ebb7d82330b270bc9668cc95e7584d2353db7
+rollback=rollback-20261206-70a748c
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+[[ "$(docker image inspect --format '"'{{.Id}}' \""'$img:$rollback")" = "$old" ]]
+python3 - <<'"'PY'
+from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import json
+home=Path.home()
+r=home/'momento_notes/ui-r2/r29'
+d=r/'deploy'
+def evidence(name):
+ return (d/name).read_text().strip()
+ci=json.loads(evidence('ci.json'))
+a=evidence('android.txt').splitlines()
+h=evidence('health.txt').splitlines()
+hub=evidence('hub.txt').splitlines()[-1].split()[-1]
+image=evidence('release-image.txt').splitlines()[0].split()[-1]
+prior=evidence('rollback-tags.txt').splitlines()[0].split()[-1]
+container=evidence('nas-final.txt').splitlines()[-1].split()[2]
+time=datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %H:%M:%S %Z')
+text=f\"\"\"# Momento 1.0.29 production deployment
+
+Production passed the release checks at {time}. The NAS runs the API image built from commit "'`{ci['"'headSha']}"'`.
+
+## Source and build
+
+The normal fast-forward push moved `origin/main` from `70a748c` to `179b7de`. The working tree was clean at completion. Both `rust-audit` and `frontend-audit` passed for the release commit. [GitHub Actions]({ci['"'url']})
+
+The build used the requested API-only wrapper and the repository Android release entrypoint. The wrapper skipped the LLM build. The dated tag and "'`latest` on Arch and NAS matched image ID `{image}` before NAS tag cleanup.
+
+| Android artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `momento-client-android-1.0.29.apk` | {a[0].split()[1]} | `{a[2].split()[0]}` |
+| `momento-client-android-1.0.29.aab` | {a[1].split()[1]} | `{a[3].split()[0]}` |
+
+The containerized Android tools reported `{a[4]}`. The APK signature passed verification and the manifest contains no debuggable flag.
+
+The previous release APK and AAB are in `/home/zyin/momento_refactor/dist-android-1.0.28/`. Before the release build, a byte comparison verified the debug copy at `/home/zyin/momento_notes/ui-r2/artifacts/momento-android-1.0.28-debug.apk`. The release script then cleared `dist/android/debug`.
+
+## Production checks
+
+Docker loaded both image tags onto the NAS. Compose recreated only `momento-api` with `--pull never --force-recreate --no-deps`. The new container logged `Starting Momento API on 0.0.0.0:8000`.
+
+Public origin was `https://photos.zhuoyin.info`.
+
+"""
+for line in h[:-1]:
+ text+='"'- '+line+'\\n'
+text+=f\"\"\"
+The first login probe omitted the Accept header and returned 404. The route expects a request that accepts HTML. A separate curl attempt encountered a connection reset. The completed HTTPS checks above used Python and requested "'`text/html` for both pages.
+
+The NAS reported container `{container}` running with exit code 0 and zero restarts. Its start time and restart count matched at startup, after public health checks and after NAS tag cleanup.
+
+## Publication and rollback
+
+After the public checks passed, Docker Hub accepted `zhuoyin/momento:20261206-179b7de` and `zhuoyin/momento:latest`. Separate registry lookups returned `{hub}` for both tags.
+
+Before the build, both hosts tagged the previous running image `{prior}` as `zhuoyin/momento:rollback-20261206-70a748c`. Arch retains this rollback tag. After registry verification, the NAS removed its dated and rollback tags. Its only tag for this repository is now `zhuoyin/momento:latest`.
+
+## Skill files opened
+
+"""
+for name in ['"'docker-build','add-modify-codebase','project-structure','general-coding']:
+ p=home/'.codex/skills'/name/'SKILL.md'
+ text+=f'- "'`{p}` resolves to `{p.resolve()}`.'"\\n'
+p=home/'.codex/skills/add-modify-codebase/references/client-navigation.md'
+text+=f'\\nAdditional skill reference opened at "'`{p}`.'"\\n'
+(d/'deploy_report.md').write_text(text)
+(r/'deploy_status.txt').write_text('OK Momento 1.0.29 passed production health checks, both Docker Hub tags match, and the NAS runs the verified release.\\n')
+assert image in (d/'deploy_report.md').read_text() and hub in (d/'deploy_report.md').read_text()
+print((r/'deploy_status.txt').read_text().strip())
+PY" in /home/zyin/dev/momento
+ succeeded in 0ms:
+OK Momento 1.0.29 passed production health checks, both Docker Hub tags match, and the NAS runs the verified release.
+
+codex
+Momento 1.0.29 is live from commit `179b7de`. Both GitHub audits passed. The NAS API container reported zero restarts, and the public APK matched the signed release byte for byte.
+
+The home and login pages returned 200 with HTML, and both unauthenticated API checks returned 401 with JSON. The first login probe omitted the HTML `Accept` header and returned 404. The corrected probe passed.
+
+Docker Hub’s `20261206-179b7de` and `latest` tags have the same digest. The NAS retains only `zhuoyin/momento:latest`. Arch retains the rollback tag. I verified the archived [1.0.28 debug APK](/home/zyin/momento_notes/ui-r2/artifacts/momento-android-1.0.28-debug.apk) before the release build.
+
+The [deploy status](/home/zyin/momento_notes/ui-r2/r29/deploy_status.txt) is `OK`. The [deploy report](/home/zyin/momento_notes/ui-r2/r29/deploy/deploy_report.md) records the checks, hashes, and rollback details.
+tokens used
+58,330
+Momento 1.0.29 is live from commit `179b7de`. Both GitHub audits passed. The NAS API container reported zero restarts, and the public APK matched the signed release byte for byte.
+
+The home and login pages returned 200 with HTML, and both unauthenticated API checks returned 401 with JSON. The first login probe omitted the HTML `Accept` header and returned 404. The corrected probe passed.
+
+Docker Hub’s `20261206-179b7de` and `latest` tags have the same digest. The NAS retains only `zhuoyin/momento:latest`. Arch retains the rollback tag. I verified the archived [1.0.28 debug APK](/home/zyin/momento_notes/ui-r2/artifacts/momento-android-1.0.28-debug.apk) before the release build.
+
+The [deploy status](/home/zyin/momento_notes/ui-r2/r29/deploy_status.txt) is `OK`. The [deploy report](/home/zyin/momento_notes/ui-r2/r29/deploy/deploy_report.md) records the checks, hashes, and rollback details.

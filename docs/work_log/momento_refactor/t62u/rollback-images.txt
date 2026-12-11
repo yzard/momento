@@ -1,0 +1,2 @@
+Arch sha256:7a2bfb02fde03a6c711d4a53cd861c58fbef8cdaa2fe336c0481e49ac31fdc14
+NAS sha256:7a2bfb02fde03a6c711d4a53cd861c58fbef8cdaa2fe336c0481e49ac31fdc14

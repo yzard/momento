@@ -1,0 +1,73 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1mindex 941db42..ab12dbd 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[36m@@ -7,6 +7,7 @@[m [mimport androidx.compose.foundation.layout.Box[m
+ import androidx.compose.foundation.layout.WindowInsets[m
+ import androidx.compose.foundation.layout.fillMaxSize[m
+ import androidx.compose.foundation.layout.fillMaxWidth[m
+[32m+[m[32mimport androidx.compose.foundation.layout.height[m
+ import androidx.compose.foundation.layout.imePadding[m
+ import androidx.compose.foundation.layout.padding[m
+ import androidx.compose.foundation.layout.safeDrawing[m
+[36m@@ -24,6 +25,7 @@[m [mimport androidx.compose.material.icons.filled.Menu[m
+ import androidx.compose.material.icons.filled.Search[m
+ import androidx.compose.material3.Icon[m
+ import androidx.compose.material3.MaterialTheme[m
+[32m+[m[32mimport androidx.compose.material3.Surface[m
+ import androidx.compose.material3.Text[m
+ import androidx.compose.runtime.Composable[m
+ import androidx.compose.runtime.LaunchedEffect[m
+[36m@@ -51,7 +53,6 @@[m [mimport androidx.compose.ui.text.input.TextFieldValue[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingButton[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingDock[m
+[31m-import io.github.yzard.momento.app.designsystem.MomentoFloatingSurface[m
+ import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors[m
+ import io.github.yzard.momento.feature.timeline.TimelinePeriod[m
+ import io.github.yzard.momento.feature.timeline.normalizedTimelineSearchQuery[m
+[36m@@ -112,7 +113,7 @@[m [minternal fun ShellOverlay([m
+         }[m
+         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {[m
+             MomentoFloatingButton([m
+[31m-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("timeline-menu-button"),[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),[m
+                 onClick = { dismissEditing(); openMenu() },[m
+             ) { Icon(Icons.Default.Menu, "Open navigation menu") }[m
+ [m
+[36m@@ -133,10 +134,15 @@[m [minternal fun ShellOverlay([m
+                 )[m
+             }[m
+             if (timeline && (activeSearch || editing)) {[m
+[31m-                MomentoFloatingSurface([m
+[32m+[m[32m                Surface([m
+                     modifier = Modifier.align(Alignment.BottomCenter)[m
+                         .fillMaxWidth().padding(start = 80.dp, end = 80.dp, bottom = 12.dp)[m
+[31m-                        .testTag("timeline-search-bar"),[m
+[32m+[m[32m                        .height(56.dp).testTag("timeline-search-bar"),[m
+[32m+[m[32m                    shape = CircleShape,[m
+[32m+[m[32m                    color = floatingColors.container,[m
+[32m+[m[32m                    contentColor = floatingColors.content,[m
+[32m+[m[32m                    shadowElevation = 0.dp,[m
+[32m+[m[32m                    tonalElevation = 0.dp,[m
+                 ) {[m
+                     Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {[m
+                         BasicTextField([m
+[36m@@ -152,7 +158,7 @@[m [minternal fun ShellOverlay([m
+                             keyboardActions = KeyboardActions(onSearch = { submitSearch() }),[m
+                             decorationBox = { innerTextField ->[m
+                                 Box {[m
+[31m-                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.content.copy(alpha = 0.75f))[m
+[32m+[m[32m                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.content.copy(alpha = 0.7f))[m
+                                     innerTextField()[m
+                                 }[m
+                             },[m
+[36m@@ -162,7 +168,7 @@[m [minternal fun ShellOverlay([m
+             }[m
+             if (timeline) {[m
+                 MomentoFloatingButton([m
+[31m-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("timeline-search-button"),[m
+[32m+[m[32m                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),[m
+                     onClick = {[m
+                         when {[m
+                             activeSearch -> clearSearch()[m

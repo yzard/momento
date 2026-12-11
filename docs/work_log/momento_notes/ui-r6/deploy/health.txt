@@ -1,0 +1,6 @@
+GET / 200 text/html
+GET /login 200 text/html
+POST /api/v1/user/get 401 application/json
+POST /api/v1/user/list 401 application/json
+GET /momento-android.apk 200 application/vnd.android.package-archive
+public APK bytes=16923276 sha256=e4313a5ce5c5afb8d4f28af5caf6fb3025d53e156dd03f38515436617e5f5679 byte-for-byte match with locally verified signed 1.0.31 (1000031)

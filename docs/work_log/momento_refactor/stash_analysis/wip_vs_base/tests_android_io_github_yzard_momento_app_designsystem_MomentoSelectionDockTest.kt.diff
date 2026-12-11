@@ -1,0 +1,18 @@
+[1mdiff --git a/tests/android/io/github/yzard/momento/app/designsystem/MomentoSelectionDockTest.kt b/tests/android/io/github/yzard/momento/app/designsystem/MomentoSelectionDockTest.kt[m
+[1mindex d1a8964..6d35878 100644[m
+[1m--- a/tests/android/io/github/yzard/momento/app/designsystem/MomentoSelectionDockTest.kt[m
+[1m+++ b/tests/android/io/github/yzard/momento/app/designsystem/MomentoSelectionDockTest.kt[m
+[36m@@ -8,10 +8,11 @@[m [mclass MomentoSelectionDockTest {[m
+     @Test[m
+     fun selectionCountLabelIsConcise() {[m
+         assertEquals("4 selected", momentoSelectionCountLabel(4))[m
+[32m+[m[32m        assertEquals("0 selected", momentoSelectionCountLabel(0))[m
+     }[m
+ [m
+     @Test[m
+[31m-    fun emptySelectionCannotCreateDockLabel() {[m
+[31m-        assertThrows(IllegalArgumentException::class.java) { momentoSelectionCountLabel(0) }[m
+[32m+[m[32m    fun rejectsNegativeSelectionCount() {[m
+[32m+[m[32m        assertThrows(IllegalArgumentException::class.java) { momentoSelectionCountLabel(-1) }[m
+     }[m
+ }[m

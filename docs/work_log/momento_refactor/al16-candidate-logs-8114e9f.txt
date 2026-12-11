@@ -1,0 +1,7 @@
+2026-12-03T10:45:09.777427Z INFO Starting Momento API on 0.0.0.0:8000
+1 WARN GET /login 404 00.15ms 
+1 WARN POST /[redacted] 401 00.12ms [request body was not fully consumed]
+1 WARN POST /api/v1/timeline/list 401 00.17ms [request body was not fully consumed]
+1 WARN POST /api/v1/trash/list 401 00.12ms [request body was not fully consumed]
+1 WARN POST /api/v1/user/authenticate 401 00.18ms [request body was not fully consumed]
+Total warning/error lines 5

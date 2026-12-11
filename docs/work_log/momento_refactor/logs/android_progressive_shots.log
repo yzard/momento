@@ -1,0 +1,20 @@
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       [=========                              ] 25% Fetch remote repository...        [=======================================] 100% Fetch remote repository...       
+Auto-selecting single ABI x86_64
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+Performing Streamed Install
+Success
+Night mode: no
+Starting: Intent { cmp=io.github.yzard.momento/.app.MainActivity }
+captured login-light 150848 bytes
+Night mode: yes
+Starting: Intent { cmp=io.github.yzard.momento/.app.MainActivity }
+captured login-dark 204620 bytes
+SHOTS_OK
+total 348
+-rw-r--r-- 1 1000 1000 204620 Nov 30 23:31 login-dark.png
+-rw-r--r-- 1 1000 1000 150848 Nov 30 23:31 login-light.png
+total 348
+-rw-r--r-- 1 zyin zyin 204620 Nov 30 18:31 login-dark.png
+-rw-r--r-- 1 zyin zyin 150848 Nov 30 18:31 login-light.png
+ANDROID_SHOTS_OK

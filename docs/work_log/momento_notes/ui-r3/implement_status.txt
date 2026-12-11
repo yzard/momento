@@ -1,0 +1,1 @@
+OK. Two local commits moved web Sign out to Settings, all required web checks passed, and Playwright captured all four screenshots.

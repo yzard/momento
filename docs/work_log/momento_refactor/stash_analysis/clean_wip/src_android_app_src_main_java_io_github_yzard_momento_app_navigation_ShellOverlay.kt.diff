@@ -1,0 +1,30 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt
+index e0f02a2..ab12dbd 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt
+@@ -71,7 +71,8 @@ internal fun ShellOverlay(
+         mutableStateOf(TextFieldValue(searchQuery))
+     }
+     val activeSearch = searchQuery.isNotBlank()
+-    val timeline = destination.isTimelinePage()
++    val selection = io.github.yzard.momento.app.designsystem.LocalSelectionDock.current?.content
++    val timeline = destination.isTimelinePage() && selection == null
+     val focusManager = LocalFocusManager.current
+     val keyboard = LocalSoftwareKeyboardController.current
+     val focusRequester = remember { FocusRequester() }
+@@ -116,6 +117,15 @@ internal fun ShellOverlay(
+                 onClick = { dismissEditing(); openMenu() },
+             ) { Icon(Icons.Default.Menu, "Open navigation menu") }
+ 
++            if (selection != null) {
++                androidx.compose.foundation.layout.Row(
++                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 80.dp, end = 12.dp, bottom = 12.dp),
++                    verticalAlignment = Alignment.CenterVertically,
++                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
++                ) {
++                    androidx.compose.foundation.layout.Box(Modifier.testTag("shell-selection-actions")) { selection() }
++                }
++            }
+             if (timeline && !activeSearch && !editing) {
+                 TimelinePeriodDock(
+                     selected = timelinePeriod,

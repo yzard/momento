@@ -1,0 +1,4 @@
+Reusing unchanged signed Android release artifacts.
+Embedding signed Android release: momento-client-android-1.0.29.apk
+Reusing unchanged image zhuoyin/momento:20261206-afd6fcb
+Built Momento 20261206-afd6fcb images locally under zhuoyin

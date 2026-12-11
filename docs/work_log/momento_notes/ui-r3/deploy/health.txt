@@ -1,0 +1,9 @@
+GET / 200 HTML
+GET /login 200 HTML
+GET /settings 200 HTML
+POST /api/v1/user/get 401 JSON
+POST /api/v1/user/list 401 JSON
+/assets/index-NTGzgDtj.js contains the account settings link and omits the former sidebar Logout control
+/assets/Settings-DFg_6lBd.js found title:"Sign out?", confirmLabel:"Sign out", Are you sure you want to sign out?
+/assets/AdminLayout-BjxSIMx2.js found Managed users, w-full whitespace-nowrap text-callout, scope:"col", Concurrency
+GET /momento-android.apk 200 16923276 bytes 4b49eb9d6982717f668f84504f0a148c17529c918610ae83252c6685559c06d2 UNCHANGED

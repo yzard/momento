@@ -1,0 +1,112 @@
+shots/after_anim_drawer_t128_dark.png	344×882 px	18890 bytes	After 344 dp modal drawer at 128 ms after opening, dark theme.
+shots/after_anim_drawer_t128_light.png	344×882 px	19363 bytes	After 344 dp modal drawer at 128 ms after opening, light theme.
+shots/after_anim_drawer_t192_dark.png	344×882 px	31992 bytes	After 344 dp modal drawer at 192 ms after opening, dark theme.
+shots/after_anim_drawer_t192_light.png	344×882 px	33456 bytes	After 344 dp modal drawer at 192 ms after opening, light theme.
+shots/after_anim_drawer_t64_dark.png	344×882 px	17720 bytes	After 344 dp modal drawer at 64 ms after opening, dark theme.
+shots/after_anim_drawer_t64_light.png	344×882 px	17880 bytes	After 344 dp modal drawer at 64 ms after opening, light theme.
+shots/after_anim_pane_t128_dark.png	832×750 px	48147 bytes	After Fold landscape permanent pane at 128 ms after opening, dark theme.
+shots/after_anim_pane_t128_light.png	832×750 px	48094 bytes	After Fold landscape permanent pane at 128 ms after opening, light theme.
+shots/after_anim_pane_t192_dark.png	832×750 px	49419 bytes	After Fold landscape permanent pane at 192 ms after opening, dark theme.
+shots/after_anim_pane_t192_light.png	832×750 px	49473 bytes	After Fold landscape permanent pane at 192 ms after opening, light theme.
+shots/after_anim_pane_t64_dark.png	832×750 px	33892 bytes	After Fold landscape permanent pane at 64 ms after opening, dark theme.
+shots/after_anim_pane_t64_light.png	832×750 px	33640 bytes	After Fold landscape permanent pane at 64 ms after opening, light theme.
+shots/after_anim_wide_drawer_t128_dark.png	411×914 px	21348 bytes	After 411 dp modal drawer at 128 ms after opening, dark theme.
+shots/after_anim_wide_drawer_t128_light.png	411×914 px	21912 bytes	After 411 dp modal drawer at 128 ms after opening, light theme.
+shots/after_anim_wide_drawer_t192_dark.png	411×914 px	34347 bytes	After 411 dp modal drawer at 192 ms after opening, dark theme.
+shots/after_anim_wide_drawer_t192_light.png	411×914 px	35780 bytes	After 411 dp modal drawer at 192 ms after opening, light theme.
+shots/after_anim_wide_drawer_t64_dark.png	411×914 px	18994 bytes	After 411 dp modal drawer at 64 ms after opening, dark theme.
+shots/after_anim_wide_drawer_t64_light.png	411×914 px	19164 bytes	After 411 dp modal drawer at 64 ms after opening, light theme.
+shots/after_bare_title_black_dark.png	1080×2400 px	17362 bytes	After Bare Map title over a solid black fill, dark theme.
+shots/after_bare_title_black_light.png	1080×2400 px	19135 bytes	After Bare Map title over a solid black fill, light theme.
+shots/after_bare_title_grey_dark.png	1080×2400 px	18687 bytes	After Bare Map title over a solid grey fill, dark theme.
+shots/after_bare_title_grey_light.png	1080×2400 px	18787 bytes	After Bare Map title over a solid grey fill, light theme.
+shots/after_bare_title_white_dark.png	1080×2400 px	18786 bytes	After Bare Map title over a solid white fill, dark theme.
+shots/after_bare_title_white_light.png	1080×2400 px	17369 bytes	After Bare Map title over a solid white fill, light theme.
+shots/after_cover_drawer_dark.png	344×882 px	31687 bytes	After Open navigation drawer on the 344 dp cover, dark theme.
+shots/after_cover_drawer_light.png	344×882 px	32999 bytes	After Open navigation drawer on the 344 dp cover, light theme.
+shots/after_cover_drawer_wide_dark.png	411×914 px	34147 bytes	After Open navigation drawer on the 411 dp phone window, dark theme.
+shots/after_cover_drawer_wide_light.png	411×914 px	35507 bytes	After Open navigation drawer on the 411 dp phone window, light theme.
+shots/after_fold_portrait_dark.png	750×832 px	30910 bytes	After Fold portrait on Timeline with the default navigation, dark theme.
+shots/after_fold_portrait_light.png	750×832 px	30970 bytes	After Fold portrait on Timeline with the default navigation, light theme.
+shots/after_fold_portrait_pane_dark.png	750×832 px	51804 bytes	After Fold portrait on Timeline with the expanded pane, dark theme.
+shots/after_fold_portrait_pane_light.png	750×832 px	51770 bytes	After Fold portrait on Timeline with the expanded pane, light theme.
+shots/after_map_title_cover_dark.png	411×914 px	13313 bytes	After Map title on the 411 dp cover window, dark theme.
+shots/after_map_title_cover_light.png	411×914 px	12787 bytes	After Map title on the 411 dp cover window, light theme.
+shots/after_map_title_dark.png	832×750 px	149034 bytes	After Map title in Fold landscape with the collapsed rail, dark theme.
+shots/after_map_title_light.png	832×750 px	148464 bytes	After Map title in Fold landscape with the collapsed rail, light theme.
+shots/after_pane_1024_dark.png	1024×713 px	49378 bytes	After Timeline with the expanded pane at 1024 dp, dark theme.
+shots/after_pane_1024_light.png	1024×713 px	49186 bytes	After Timeline with the expanded pane at 1024 dp, light theme.
+shots/after_pane_expanded_dark.png	832×750 px	49750 bytes	After Timeline with the expanded pane in Fold landscape, dark theme.
+shots/after_pane_expanded_light.png	832×750 px	49776 bytes	After Timeline with the expanded pane in Fold landscape, light theme.
+shots/after_rail_1024_dark.png	1024×713 px	31131 bytes	After Timeline with the collapsed rail at 1024 dp, dark theme.
+shots/after_rail_1024_light.png	1024×713 px	31212 bytes	After Timeline with the collapsed rail at 1024 dp, light theme.
+shots/after_rail_collapsed_dark.png	832×750 px	31042 bytes	After Timeline with the collapsed rail in Fold landscape, dark theme.
+shots/after_rail_collapsed_light.png	832×750 px	31034 bytes	After Timeline with the collapsed rail in Fold landscape, light theme.
+shots/before_anim_drawer_t128_dark.png	344×882 px	30945 bytes	Before 344 dp modal drawer at 128 ms after opening, dark theme.
+shots/before_anim_drawer_t128_light.png	344×882 px	31315 bytes	Before 344 dp modal drawer at 128 ms after opening, light theme.
+shots/before_anim_drawer_t192_dark.png	344×882 px	41386 bytes	Before 344 dp modal drawer at 192 ms after opening, dark theme.
+shots/before_anim_drawer_t192_light.png	344×882 px	40326 bytes	Before 344 dp modal drawer at 192 ms after opening, light theme.
+shots/before_anim_drawer_t64_dark.png	344×882 px	18876 bytes	Before 344 dp modal drawer at 64 ms after opening, dark theme.
+shots/before_anim_drawer_t64_light.png	344×882 px	19326 bytes	Before 344 dp modal drawer at 64 ms after opening, light theme.
+shots/before_anim_pane_t128_dark.png	832×750 px	49750 bytes	Before Fold landscape permanent pane at 128 ms after opening, dark theme.
+shots/before_anim_pane_t128_light.png	832×750 px	49776 bytes	Before Fold landscape permanent pane at 128 ms after opening, light theme.
+shots/before_anim_pane_t192_dark.png	832×750 px	49750 bytes	Before Fold landscape permanent pane at 192 ms after opening, dark theme.
+shots/before_anim_pane_t192_light.png	832×750 px	49776 bytes	Before Fold landscape permanent pane at 192 ms after opening, light theme.
+shots/before_anim_pane_t64_dark.png	832×750 px	49750 bytes	Before Fold landscape permanent pane at 64 ms after opening, dark theme.
+shots/before_anim_pane_t64_light.png	832×750 px	49776 bytes	Before Fold landscape permanent pane at 64 ms after opening, light theme.
+shots/before_cover_drawer_dark.png	344×882 px	41172 bytes	Before Open navigation drawer on the 344 dp cover, dark theme.
+shots/before_cover_drawer_light.png	344×882 px	40501 bytes	Before Open navigation drawer on the 344 dp cover, light theme.
+shots/before_cover_drawer_wide_dark.png	411×914 px	43228 bytes	Before Open navigation drawer on the 411 dp phone window, dark theme.
+shots/before_cover_drawer_wide_light.png	411×914 px	42930 bytes	Before Open navigation drawer on the 411 dp phone window, light theme.
+shots/before_fold_portrait_dark.png	750×832 px	21718 bytes	Before Fold portrait on Timeline with the default navigation, dark theme.
+shots/before_fold_portrait_light.png	750×832 px	21984 bytes	Before Fold portrait on Timeline with the default navigation, light theme.
+shots/before_map_title_cover_dark.png	411×914 px	12291 bytes	Before Map title on the 411 dp cover window, dark theme.
+shots/before_map_title_cover_light.png	411×914 px	12220 bytes	Before Map title on the 411 dp cover window, light theme.
+shots/before_map_title_dark.png	832×750 px	145482 bytes	Before Map title in Fold landscape with the collapsed rail, dark theme.
+shots/before_map_title_light.png	832×750 px	145237 bytes	Before Map title in Fold landscape with the collapsed rail, light theme.
+shots/before_pane_1024_dark.png	1024×713 px	49378 bytes	Before Timeline with the expanded pane at 1024 dp, dark theme.
+shots/before_pane_1024_light.png	1024×713 px	49186 bytes	Before Timeline with the expanded pane at 1024 dp, light theme.
+shots/before_pane_expanded_dark.png	832×750 px	49750 bytes	Before Timeline with the expanded pane in Fold landscape, dark theme.
+shots/before_pane_expanded_light.png	832×750 px	49776 bytes	Before Timeline with the expanded pane in Fold landscape, light theme.
+shots/before_rail_1024_dark.png	1024×713 px	30412 bytes	Before Timeline with the collapsed rail at 1024 dp, dark theme.
+shots/before_rail_1024_light.png	1024×713 px	30467 bytes	Before Timeline with the collapsed rail at 1024 dp, light theme.
+shots/before_rail_collapsed_dark.png	832×750 px	30371 bytes	Before Timeline with the collapsed rail in Fold landscape, dark theme.
+shots/before_rail_collapsed_light.png	832×750 px	30376 bytes	Before Timeline with the collapsed rail in Fold landscape, light theme.
+cmp/anim_drawer_t128_dark.png	688×914 px	52928 bytes	Before (left) and after (right): 344 dp modal drawer at 128 ms after opening, dark theme.
+cmp/anim_drawer_t128_light.png	688×914 px	49916 bytes	Before (left) and after (right): 344 dp modal drawer at 128 ms after opening, light theme.
+cmp/anim_drawer_t192_dark.png	688×914 px	73964 bytes	Before (left) and after (right): 344 dp modal drawer at 192 ms after opening, dark theme.
+cmp/anim_drawer_t192_light.png	688×914 px	58278 bytes	Before (left) and after (right): 344 dp modal drawer at 192 ms after opening, light theme.
+cmp/anim_drawer_t64_dark.png	688×914 px	39513 bytes	Before (left) and after (right): 344 dp modal drawer at 64 ms after opening, dark theme.
+cmp/anim_drawer_t64_light.png	688×914 px	39390 bytes	Before (left) and after (right): 344 dp modal drawer at 64 ms after opening, light theme.
+cmp/anim_pane_t128_dark.png	1664×782 px	62936 bytes	Before (left) and after (right): Fold landscape permanent pane at 128 ms after opening, dark theme.
+cmp/anim_pane_t128_light.png	1664×782 px	62322 bytes	Before (left) and after (right): Fold landscape permanent pane at 128 ms after opening, light theme.
+cmp/anim_pane_t192_dark.png	1664×782 px	67397 bytes	Before (left) and after (right): Fold landscape permanent pane at 192 ms after opening, dark theme.
+cmp/anim_pane_t192_light.png	1664×782 px	66880 bytes	Before (left) and after (right): Fold landscape permanent pane at 192 ms after opening, light theme.
+cmp/anim_pane_t64_dark.png	1664×782 px	67941 bytes	Before (left) and after (right): Fold landscape permanent pane at 64 ms after opening, dark theme.
+cmp/anim_pane_t64_light.png	1664×782 px	67166 bytes	Before (left) and after (right): Fold landscape permanent pane at 64 ms after opening, light theme.
+cmp/animation_parity_after_dark.png	2520×1844 px	143271 bytes	After drawer (top) and pane (bottom) at 64, 128, and 192 ms, dark theme.
+cmp/animation_parity_after_light.png	2520×1844 px	143446 bytes	After drawer (top) and pane (bottom) at 64, 128, and 192 ms, light theme.
+cmp/animation_parity_before_dark.png	2520×1844 px	149603 bytes	Before drawer (top) and pane (bottom) at 64, 128, and 192 ms, dark theme.
+cmp/animation_parity_before_light.png	2520×1844 px	155368 bytes	Before drawer (top) and pane (bottom) at 64, 128, and 192 ms, light theme.
+cmp/cover_drawer_dark.png	688×914 px	72677 bytes	Before (left) and after (right): Open navigation drawer on the 344 dp cover, dark theme.
+cmp/cover_drawer_light.png	688×914 px	55390 bytes	Before (left) and after (right): Open navigation drawer on the 344 dp cover, light theme.
+cmp/cover_drawer_vs_pane_after_dark.png	1176×914 px	79300 bytes	After 344 dp cover drawer (left) and 832 dp expanded pane (right), dark theme.
+cmp/cover_drawer_vs_pane_after_light.png	1176×914 px	80452 bytes	After 344 dp cover drawer (left) and 832 dp expanded pane (right), light theme.
+cmp/cover_drawer_vs_pane_before_dark.png	1176×914 px	97572 bytes	Before 344 dp cover drawer (left) and 832 dp expanded pane (right), dark theme.
+cmp/cover_drawer_vs_pane_before_light.png	1176×914 px	90197 bytes	Before 344 dp cover drawer (left) and 832 dp expanded pane (right), light theme.
+cmp/cover_drawer_wide_dark.png	822×946 px	75745 bytes	Before (left) and after (right): Open navigation drawer on the 411 dp phone window, dark theme.
+cmp/cover_drawer_wide_light.png	822×946 px	58246 bytes	Before (left) and after (right): Open navigation drawer on the 411 dp phone window, light theme.
+cmp/fold_portrait_dark.png	1500×864 px	47405 bytes	Before (left) and after (right): Fold portrait on Timeline with the default navigation, dark theme.
+cmp/fold_portrait_light.png	1500×864 px	47603 bytes	Before (left) and after (right): Fold portrait on Timeline with the default navigation, light theme.
+cmp/map_title_cover_dark.png	822×946 px	29632 bytes	Before (left) and after (right): Map title on the 411 dp cover window, dark theme.
+cmp/map_title_cover_light.png	822×946 px	28312 bytes	Before (left) and after (right): Map title on the 411 dp cover window, light theme.
+cmp/map_title_dark.png	1664×782 px	205183 bytes	Before (left) and after (right): Map title in Fold landscape with the collapsed rail, dark theme.
+cmp/map_title_light.png	1664×782 px	205103 bytes	Before (left) and after (right): Map title in Fold landscape with the collapsed rail, light theme.
+cmp/pane_1024_dark.png	2048×745 px	62077 bytes	Before (left) and after (right): Timeline with the expanded pane at 1024 dp, dark theme.
+cmp/pane_1024_light.png	2048×745 px	61614 bytes	Before (left) and after (right): Timeline with the expanded pane at 1024 dp, light theme.
+cmp/pane_expanded_dark.png	1664×782 px	62001 bytes	Before (left) and after (right): Timeline with the expanded pane in Fold landscape, dark theme.
+cmp/pane_expanded_light.png	1664×782 px	61673 bytes	Before (left) and after (right): Timeline with the expanded pane in Fold landscape, light theme.
+cmp/rail_1024_dark.png	2048×745 px	43018 bytes	Before (left) and after (right): Timeline with the collapsed rail at 1024 dp, dark theme.
+cmp/rail_1024_light.png	2048×745 px	42948 bytes	Before (left) and after (right): Timeline with the collapsed rail at 1024 dp, light theme.
+cmp/rail_collapsed_dark.png	1664×782 px	42463 bytes	Before (left) and after (right): Timeline with the collapsed rail in Fold landscape, dark theme.
+cmp/rail_collapsed_light.png	1664×782 px	42369 bytes	Before (left) and after (right): Timeline with the collapsed rail in Fold landscape, light theme.

@@ -1,0 +1,671 @@
+=== 2026-11-30T06:55:11-05:00 rollback tag rollback-20261130-4721a45 of current 2550f703eebb (no DB backup) ===
+local:
+zhuoyin/momento:20261130-4721a45 2550f703eebb
+zhuoyin/momento:latest 2550f703eebb
+zhuoyin/momento:rollback-20261130-4721a45 2550f703eebb
+zhuoyin/momento:20261130-5ad39f5 afee27b4228e
+NAS:
+zhuoyin/momento:20261130-4721a45 2550f703eebb
+zhuoyin/momento:latest 2550f703eebb
+zhuoyin/momento:rollback-20261130-4721a45 2550f703eebb
+zhuoyin/momento:20261130-5ad39f5 afee27b4228e
+zhuoyin/momento:rollback-20261130-afee27b afee27b4228e
+zhuoyin/momento:rollback-20261130 ddc152dea7c6
+=== 2026-11-30T06:55:12-05:00 API image build TAG=20261130-612fde0 (reuse 1.0.14 APK, skip llm) ===
+Reusing existing signed APK (already built 1.0.14)
+Embedding signed Android release: momento-client-android-1.0.14.apk
+Reusing api-runtime image momento-build-api-runtime:125a3870ce9d09a2d20b3852b2ba8a475497bceeb7481b28c1775e20d45fd7b6
+Reusing frontend image momento-build-frontend:1abed446865800b87319103bd5e2d4341c7097f44576247c31fa8d6a3ad2b5d1
+#0 building with "momento-run-fmbqqp-2479011" instance using docker-container driver
+
+#1 [internal] booting buildkit
+#1 pulling image moby/buildkit:buildx-stable-1
+#1 pulling image moby/buildkit:buildx-stable-1 0.2s done
+#1 creating container buildx_buildkit_momento-run-fmbqqp-24790110
+#1 creating container buildx_buildkit_momento-run-fmbqqp-24790110 0.6s done
+#1 DONE 0.8s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.45kB done
+#2 DONE 0.0s
+
+#3 [auth] library/rust:pull token for registry-1.docker.io
+#3 DONE 0.0s
+
+#4 [context momento-frontend] load metadata for docker.io/library/momento-frontend@sha256:a0d5aac088436cefebc3b69459516d3d956ab09212b627ef8e68e9d4c12980aa
+#4 DONE 0.1s
+
+#5 [context momento-api-runtime] load metadata for docker.io/library/momento-api-runtime@sha256:a2bec9427bde9bc63329798da7f9d3c1f103466c158cd522793e8faa82068311
+#5 DONE 0.1s
+
+#6 [internal] load metadata for docker.io/library/rust:1-alpine
+#6 DONE 0.5s
+
+#7 [context momento-frontend] OCI load from client
+#7 resolve docker.io/library/momento-frontend@sha256:a0d5aac088436cefebc3b69459516d3d956ab09212b627ef8e68e9d4c12980aa 0.0s done
+#7 sha256:f98690ef7326f628d09c8cfba60edd56593597c7e88e75cd6bf5ff9d815abf90 923.65kB / 923.65kB 0.0s done
+#7 extracting sha256:f98690ef7326f628d09c8cfba60edd56593597c7e88e75cd6bf5ff9d815abf90 0.0s done
+#7 DONE 0.2s
+
+#8 [backend-builder 1/6] FROM docker.io/library/rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33
+#8 resolve docker.io/library/rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33 0.0s done
+#8 DONE 0.2s
+
+#9 [context momento-api-runtime] OCI load from client
+#9 resolve docker.io/library/momento-api-runtime@sha256:a2bec9427bde9bc63329798da7f9d3c1f103466c158cd522793e8faa82068311 0.0s done
+#9 sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef 1.02kB / 1.02kB done
+#9 sha256:5576d11073ea680f59ba1cda998fc269648d86adbde93f2a194089899f8579b5 1.54kB / 1.54kB 0.0s done
+#9 sha256:8af1d03f127d330e0d075565a4b1f89d147a1a14a4c52e332673f74806347894 54.27kB / 54.27kB done
+#9 sha256:b954718ada38668c0dfb6d5f9e16cbb3326c4b761fb2bc33095ddfd18aec254c 19.22MB / 19.22MB 0.0s done
+#9 sha256:2fcf55e1cc897b2b97a7ea1e8baeb0400ed4f9ffcd92a2d22fcb13fdbb9b7a68 4.10kB / 4.10kB done
+#9 sha256:241b5f2bf1c350bb8baeba7aa570821db77753436c07c0c0a011b07b79f67a5c 1.54kB / 1.54kB done
+#9 sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064 8.71MB / 8.71MB 0.1s done
+#9 extracting sha256:75f1d9657d880da5f75298e8f40e9928bb6e260c50d26f97af196845307e3064 0.0s done
+#9 sha256:7d4e5958c4bb43ab57adaabbde1060374006563dc6b3cd1748c118998444c16f 65.01MB / 215.71MB 0.2s
+#9 extracting sha256:241b5f2bf1c350bb8baeba7aa570821db77753436c07c0c0a011b07b79f67a5c 0.0s done
+#9 sha256:7d4e5958c4bb43ab57adaabbde1060374006563dc6b3cd1748c118998444c16f 136.31MB / 215.71MB 0.3s
+#9 sha256:7d4e5958c4bb43ab57adaabbde1060374006563dc6b3cd1748c118998444c16f 215.71MB / 215.71MB 0.5s done
+#9 extracting sha256:7d4e5958c4bb43ab57adaabbde1060374006563dc6b3cd1748c118998444c16f
+#9 extracting sha256:7d4e5958c4bb43ab57adaabbde1060374006563dc6b3cd1748c118998444c16f 0.2s done
+#9 extracting sha256:2fcf55e1cc897b2b97a7ea1e8baeb0400ed4f9ffcd92a2d22fcb13fdbb9b7a68 0.0s done
+#9 extracting sha256:b954718ada38668c0dfb6d5f9e16cbb3326c4b761fb2bc33095ddfd18aec254c 0.0s done
+#9 extracting sha256:8af1d03f127d330e0d075565a4b1f89d147a1a14a4c52e332673f74806347894 0.0s done
+#9 DONE 1.3s
+
+#8 [backend-builder 1/6] FROM docker.io/library/rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 83.89MB / 275.28MB 0.9s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 11.53MB / 75.08MB 0.9s
+#8 sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17 3.85MB / 3.85MB 0.2s done
+#8 extracting sha256:881fc932939efef04ca120ad44bbd2c0917851eb247aa4995428afb1e80ede17 0.1s done
+#8 ...
+
+#9 [context momento-api-runtime] OCI load from client
+#9 extracting sha256:5576d11073ea680f59ba1cda998fc269648d86adbde93f2a194089899f8579b5 0.0s done
+#9 extracting sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef 0.0s done
+#9 DONE 1.3s
+
+#8 [backend-builder 1/6] FROM docker.io/library/rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 111.15MB / 275.28MB 1.2s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 18.87MB / 75.08MB 1.2s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 134.22MB / 275.28MB 1.5s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 25.17MB / 75.08MB 1.4s
+#8 ...
+
+#10 [internal] load build context
+#10 transferring context: 23.03MB 1.7s done
+#10 DONE 1.8s
+
+#8 [backend-builder 1/6] FROM docker.io/library/rust:1-alpine@sha256:8d0e82abfdf9a38071e07cabc5afba4ddbe077631a80e4e742a760c38beadc33
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 31.46MB / 75.08MB 1.5s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 153.09MB / 275.28MB 1.8s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 38.80MB / 75.08MB 1.6s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 46.14MB / 75.08MB 1.8s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 171.97MB / 275.28MB 2.1s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 54.53MB / 75.08MB 2.0s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 62.91MB / 75.08MB 2.1s
+#8 sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 75.08MB / 75.08MB 2.4s done
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 192.94MB / 275.28MB 2.4s
+#8 extracting sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 209.72MB / 275.28MB 2.6s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 227.54MB / 275.28MB 2.7s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 243.27MB / 275.28MB 2.9s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 261.10MB / 275.28MB 3.0s
+#8 extracting sha256:3977ee8f9753be68192356e8059febeda0b0f533f3fb5f9f849287a89380a5df 0.5s done
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 275.28MB / 275.28MB 3.2s
+#8 sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 275.28MB / 275.28MB 3.4s done
+#8 extracting sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1
+#8 extracting sha256:60151c82ea7d0e04a957cf42ef769cad19631df5decc8168acc690ec65b215d1 1.6s done
+#8 DONE 5.2s
+
+#11 [backend-builder 2/6] WORKDIR /app
+#11 DONE 1.2s
+
+#12 [backend-builder 3/6] RUN apk add --no-cache musl-dev
+#12 0.450 OK: 198.1 MiB in 31 packages
+#12 DONE 0.5s
+
+#13 [backend-builder 4/6] COPY src/backend ./src/backend
+#13 DONE 0.1s
+
+#14 [backend-builder 5/6] COPY src/common ./src/common
+#14 DONE 0.0s
+
+#15 [backend-builder 6/6] RUN CARGO_TARGET_DIR=/app/build/backend/target cargo build --release --manifest-path /app/src/backend/Cargo.toml && mkdir -p /app/dist/backend && cp /app/build/backend/target/release/momento-api /app/dist/backend/momento-api
+#15 0.107     Updating crates.io index
+#15 2.193  Downloading crates ...
+#15 2.267   Downloaded atomic-waker v1.1.2
+#15 2.270   Downloaded approx v0.5.1
+#15 2.272   Downloaded adler2 v2.0.1
+#15 2.273   Downloaded argon2 v0.5.3
+#15 2.274   Downloaded async-trait v0.1.92
+#15 2.276   Downloaded futures-macro v0.3.34
+#15 2.276   Downloaded block-buffer v0.10.4
+#15 2.278   Downloaded crc32c v0.6.8
+#15 2.279   Downloaded form_urlencoded v1.2.2
+#15 2.279   Downloaded pem v3.0.6
+#15 2.280   Downloaded fallible-iterator v0.3.0
+#15 2.280   Downloaded axum-core v0.4.5
+#15 2.282   Downloaded csv-core v0.1.13
+#15 2.282   Downloaded num-integer v0.1.47
+#15 2.283   Downloaded base64ct v1.8.3
+#15 2.284   Downloaded proc-macro2 v1.0.107
+#15 2.286   Downloaded jsonwebtoken v9.3.1
+#15 2.288   Downloaded futures-util v0.3.34
+#15 2.294   Downloaded geohash v0.13.2
+#15 2.295   Downloaded futures-channel v0.3.34
+#15 2.296   Downloaded crc32fast v1.5.1
+#15 2.297   Downloaded indexmap v2.14.0
+#15 2.300   Downloaded fallible-streaming-iterator v0.1.9
+#15 2.301   Downloaded axum-macros v0.4.2
+#15 2.306   Downloaded equivalent v1.0.2
+#15 2.306   Downloaded percent-encoding v2.3.2
+#15 2.307   Downloaded futures-executor v0.3.34
+#15 2.308   Downloaded axum v0.7.9
+#15 2.312   Downloaded cron v0.15.0
+#15 2.313   Downloaded powerfmt v0.2.0
+#15 2.313   Downloaded rand_chacha v0.3.1
+#15 2.314   Downloaded base64 v0.22.1
+#15 2.316   Downloaded futures v0.3.34
+#15 2.318   Downloaded iana-time-zone v0.1.65
+#15 2.320   Downloaded num-bigint v0.4.8
+#15 2.322   Downloaded generic-array v0.14.7
+#15 2.323   Downloaded sha1 v0.10.7
+#15 2.324   Downloaded crypto-common v0.1.7
+#15 2.324   Downloaded httparse v1.10.1
+#15 2.326   Downloaded scheduled-thread-pool v0.2.7
+#15 2.326   Downloaded siphasher v1.0.3
+#15 2.327   Downloaded sync_wrapper v1.0.2
+#15 2.327   Downloaded cfg-if v1.0.4
+#15 2.328   Downloaded crossbeam-utils v0.8.22
+#15 2.329   Downloaded data-encoding v2.11.1
+#15 2.330   Downloaded num-traits v0.2.19
+#15 2.331   Downloaded password-hash v0.5.0
+#15 2.332   Downloaded ppv-lite86 v0.2.21
+#15 2.332   Downloaded parking_lot_core v0.9.12
+#15 2.334   Downloaded mime v0.3.17
+#15 2.334   Downloaded bytes v1.12.1
+#15 2.336   Downloaded crossbeam-channel v0.5.16
+#15 2.338   Downloaded deranged v0.5.8
+#15 2.339   Downloaded rand_core v0.6.4
+#15 2.340   Downloaded simd-adler32 v0.3.10
+#15 2.341   Downloaded cpufeatures v0.2.17
+#15 2.341   Downloaded sha2 v0.10.9
+#15 2.343   Downloaded shlex v2.0.1
+#15 2.343   Downloaded simple_asn1 v0.6.4
+#15 2.344   Downloaded tracing-log v0.2.0
+#15 2.345   Downloaded byteorder v1.5.0
+#15 2.346   Downloaded digest v0.10.7
+#15 2.347   Downloaded signal-hook-registry v1.4.8
+#15 2.347   Downloaded sharded-slab v0.1.7
+#15 2.349   Downloaded tungstenite v0.24.0
+#15 2.351   Downloaded errno v0.3.14
+#15 2.351   Downloaded num-conv v0.2.2
+#15 2.352   Downloaded futures-sink v0.3.34
+#15 2.352   Downloaded foldhash v0.2.0
+#15 2.353   Downloaded futures-task v0.3.34
+#15 2.353   Downloaded scopeguard v1.2.0
+#15 2.354   Downloaded rand v0.8.8
+#15 2.356   Downloaded rusqlite v0.41.1
+#15 2.359   Downloaded rustversion v1.0.23
+#15 2.360   Downloaded tower-layer v0.3.3
+#15 2.361   Downloaded zeroize v1.9.0
+#15 2.362   Downloaded serde_derive v1.0.229
+#15 2.363   Downloaded rustc_version v0.4.1
+#15 2.364   Downloaded tokio-macros v2.7.2
+#15 2.364   Downloaded subtle v2.6.1
+#15 2.365   Downloaded serde_urlencoded v0.7.1
+#15 2.366   Downloaded serde_spanned v0.6.9
+#15 2.366   Downloaded zmij v1.0.23
+#15 2.367   Downloaded version_check v0.9.5
+#15 2.368   Downloaded ryu v1.0.23
+#15 2.370   Downloaded rustls-webpki v0.103.16
+#15 2.371   Downloaded semver v1.0.28
+#15 2.372   Downloaded serde_path_to_error v0.1.20
+#15 2.373   Downloaded toml_edit v0.22.27
+#15 2.376   Downloaded try-lock v0.2.5
+#15 2.376   Downloaded lazy_static v1.5.0
+#15 2.377   Downloaded autocfg v1.5.1
+#15 2.378   Downloaded httpdate v1.0.3
+#15 2.378   Downloaded futures-core v0.3.34
+#15 2.379   Downloaded futures-io v0.3.34
+#15 2.379   Downloaded phf_shared v0.12.1
+#15 2.380   Downloaded phf v0.12.1
+#15 2.381   Downloaded zerocopy v0.8.56
+#15 2.390   Downloaded untrusted v0.9.0
+#15 2.391   Downloaded nu-ansi-term v0.50.3
+#15 2.392   Downloaded mime_guess v2.0.5
+#15 2.393   Downloaded blake2 v0.10.6
+#15 2.394   Downloaded pkg-config v0.3.34
+#15 2.395   Downloaded r2d2 v0.8.10
+#15 2.396   Downloaded hashlink v0.12.2
+#15 2.397   Downloaded once_cell v1.21.4
+#15 2.398   Downloaded http-body-util v0.1.5
+#15 2.399   Downloaded quote v1.0.47
+#15 2.400   Downloaded getrandom v0.2.17
+#15 2.402   Downloaded pin-project-lite v0.2.17
+#15 2.404   Downloaded getrandom v0.4.3
+#15 2.406   Downloaded toml_write v0.1.2
+#15 2.407   Downloaded itoa v1.0.18
+#15 2.408   Downloaded want v0.3.1
+#15 2.409   Downloaded thread_local v1.1.10
+#15 2.409   Downloaded time-core v0.1.9
+#15 2.410   Downloaded toml_datetime v0.6.11
+#15 2.411   Downloaded http-body v1.1.0
+#15 2.411   Downloaded parking_lot v0.12.5
+#15 2.413   Downloaded lock_api v0.4.14
+#15 2.413   Downloaded log v0.4.34
+#15 2.415   Downloaded miniz_oxide v0.9.1
+#15 2.416   Downloaded bitflags v2.13.1
+#15 2.418   Downloaded geo-types v0.7.20
+#15 2.420   Downloaded find-msvc-tools v0.1.11
+#15 2.420   Downloaded tower-service v0.3.3
+#15 2.421   Downloaded webpki-roots v0.26.11
+#15 2.421   Downloaded time-macros v0.2.32
+#15 2.423   Downloaded serde v1.0.229
+#15 2.424   Downloaded flate2 v1.1.10
+#15 2.427   Downloaded matchit v0.7.3
+#15 2.428   Downloaded memchr v2.8.3
+#15 2.430   Downloaded hmac v0.12.1
+#15 2.431   Downloaded utf-8 v0.7.6
+#15 2.432   Downloaded thiserror v2.0.20
+#15 2.435   Downloaded hyper-util v0.1.20
+#15 2.438   Downloaded thiserror v1.0.69
+#15 2.440   Downloaded thiserror-impl v1.0.69
+#15 2.441   Downloaded thiserror-impl v2.0.20
+#15 2.442   Downloaded tokio-tungstenite v0.24.0
+#15 2.443   Downloaded http v1.5.0
+#15 2.445   Downloaded rustls-pki-types v1.15.1
+#15 2.446   Downloaded slab v0.4.12
+#15 2.447   Downloaded tokio-rustls v0.26.4
+#15 2.448   Downloaded smallvec v1.15.2
+#15 2.449   Downloaded uuid v1.26.0
+#15 2.450   Downloaded unicase v2.9.0
+#15 2.451   Downloaded tracing-attributes v0.1.31
+#15 2.453   Downloaded unicode-ident v1.0.24
+#15 2.454   Downloaded toml v0.8.23
+#15 2.455   Downloaded serde_core v1.0.229
+#15 2.457   Downloaded socket2 v0.6.5
+#15 2.458   Downloaded tower v0.5.3
+#15 2.463   Downloaded mio v1.2.2
+#15 2.466   Downloaded libm v0.2.16
+#15 2.471   Downloaded tracing-core v0.1.36
+#15 2.472   Downloaded hashbrown v0.17.1
+#15 2.475   Downloaded hyper v1.11.1
+#15 2.479   Downloaded chrono v0.4.45
+#15 2.482   Downloaded typenum v1.20.1
+#15 2.484   Downloaded zlib-rs v0.6.7
+#15 2.487   Downloaded tracing-subscriber v0.3.23
+#15 2.491   Downloaded serde_json v1.0.151
+#15 2.495   Downloaded webpki-roots v1.0.11
+#15 2.497   Downloaded winnow v0.6.26
+#15 2.501   Downloaded winnow v0.7.15
+#15 2.506   Downloaded syn v2.0.119
+#15 2.511   Downloaded vcpkg v0.2.15
+#15 2.535   Downloaded syn v3.0.4
+#15 2.540   Downloaded time v0.3.55
+#15 2.546   Downloaded rustls v0.23.46
+#15 2.551   Downloaded libc v0.2.189
+#15 2.568   Downloaded chrono-tz v0.10.4
+#15 2.575   Downloaded csv v1.4.0
+#15 2.584   Downloaded tracing v0.1.44
+#15 2.590   Downloaded ring v0.17.14
+#15 2.607   Downloaded tokio v1.54.1
+#15 2.624   Downloaded libsqlite3-sys v0.39.1
+#15 2.641   Downloaded cc v1.4.4
+#15 2.693    Compiling proc-macro2 v1.0.107
+#15 2.693    Compiling quote v1.0.47
+#15 2.693    Compiling unicode-ident v1.0.24
+#15 2.693    Compiling libc v0.2.189
+#15 2.693    Compiling cfg-if v1.0.4
+#15 2.693    Compiling serde_core v1.0.229
+#15 2.693    Compiling itoa v1.0.18
+#15 2.693    Compiling pin-project-lite v0.2.17
+#15 2.694    Compiling version_check v0.9.5
+#15 2.694    Compiling autocfg v1.5.1
+#15 2.694    Compiling serde v1.0.229
+#15 2.694    Compiling once_cell v1.21.4
+#15 2.694    Compiling libm v0.2.16
+#15 2.694    Compiling bytes v1.12.1
+#15 2.696    Compiling typenum v1.20.1
+#15 2.698    Compiling futures-core v0.3.34
+#15 2.728    Compiling subtle v2.6.1
+#15 2.736    Compiling memchr v2.8.3
+#15 2.742    Compiling futures-sink v0.3.34
+#15 2.787    Compiling futures-channel v0.3.34
+#15 2.791    Compiling log v0.4.34
+#15 2.847    Compiling smallvec v1.15.2
+#15 2.870    Compiling shlex v2.0.1
+#15 2.872    Compiling zeroize v1.9.0
+#15 2.880    Compiling find-msvc-tools v0.1.11
+#15 2.881    Compiling slab v0.4.12
+#15 2.891    Compiling generic-array v0.14.7
+#15 2.966    Compiling num-traits v0.2.19
+#15 2.971    Compiling cc v1.4.4
+#15 2.972    Compiling rustls-pki-types v1.15.1
+#15 2.973    Compiling zerocopy v0.8.56
+#15 2.993    Compiling futures-io v0.3.34
+#15 3.009    Compiling futures-task v0.3.34
+#15 3.029    Compiling untrusted v0.9.0
+#15 3.033    Compiling tracing-core v0.1.36
+#15 3.034    Compiling httparse v1.10.1
+#15 3.096    Compiling zmij v1.0.23
+#15 3.122    Compiling foldhash v0.2.0
+#15 3.136    Compiling rustls v0.23.46
+#15 3.158    Compiling thiserror v2.0.20
+#15 3.234    Compiling cpufeatures v0.2.17
+#15 3.244    Compiling http v1.5.0
+#15 3.270    Compiling rustls-webpki v0.103.16
+#15 3.451    Compiling syn v3.0.4
+#15 3.465    Compiling syn v2.0.119
+#15 3.503    Compiling hashbrown v0.17.1
+#15 3.566    Compiling serde_json v1.0.151
+#15 3.640    Compiling thiserror v1.0.69
+#15 3.679    Compiling parking_lot_core v0.9.12
+#15 3.797    Compiling getrandom v0.2.17
+#15 3.811    Compiling errno v0.3.14
+#15 3.814    Compiling mio v1.2.2
+#15 3.894    Compiling signal-hook-registry v1.4.8
+#15 3.902    Compiling socket2 v0.6.5
+#15 3.964    Compiling block-buffer v0.10.4
+#15 3.969    Compiling crypto-common v0.1.7
+#15 4.023    Compiling rand_core v0.6.4
+#15 4.033    Compiling digest v0.10.7
+#15 4.051    Compiling semver v1.0.28
+#15 4.170    Compiling http-body v1.1.0
+#15 4.208    Compiling rustc_version v0.4.1
+#15 4.255    Compiling scopeguard v1.2.0
+#15 4.259    Compiling num-conv v0.2.2
+#15 4.294    Compiling iana-time-zone v0.1.65
+#15 4.298    Compiling pkg-config v0.3.34
+#15 4.361    Compiling time-core v0.1.9
+#15 4.387    Compiling vcpkg v0.2.15
+#15 4.459    Compiling tower-service v0.3.3
+#15 4.491    Compiling rustversion v1.0.23
+#15 4.508    Compiling time-macros v0.2.32
+#15 4.553    Compiling num-integer v0.1.47
+#15 4.656    Compiling crc32c v0.6.8
+#15 4.702    Compiling lock_api v0.4.14
+#15 4.731    Compiling sha1 v0.10.7
+#15 4.816    Compiling ring v0.17.14
+#15 4.886    Compiling webpki-roots v1.0.11
+#15 4.892    Compiling data-encoding v2.11.1
+#15 4.904    Compiling deranged v0.5.8
+#15 4.910    Compiling libsqlite3-sys v0.39.1
+#15 4.944    Compiling unicase v2.9.0
+#15 4.999    Compiling base64 v0.22.1
+#15 5.062    Compiling getrandom v0.4.3
+#15 5.121    Compiling atomic-waker v1.1.2
+#15 5.181    Compiling sync_wrapper v1.0.2
+#15 5.185    Compiling crc32fast v1.5.1
+#15 5.189    Compiling crossbeam-utils v0.8.22
+#15 5.195    Compiling tower-layer v0.3.3
+#15 5.214    Compiling mime v0.3.17
+#15 5.232    Compiling siphasher v1.0.3
+#15 5.330    Compiling equivalent v1.0.2
+#15 5.338    Compiling powerfmt v0.2.0
+#15 5.340    Compiling httpdate v1.0.3
+#15 5.363    Compiling utf-8 v0.7.6
+#15 5.396    Compiling percent-encoding v2.3.2
+#15 5.442    Compiling ryu v1.0.23
+#15 5.484    Compiling lazy_static v1.5.0
+#15 5.524    Compiling byteorder v1.5.0
+#15 5.524    Compiling sharded-slab v0.1.7
+#15 5.559    Compiling form_urlencoded v1.2.2
+#15 5.594    Compiling phf_shared v0.12.1
+#15 5.635    Compiling indexmap v2.14.0
+#15 5.697    Compiling mime_guess v2.0.5
+#15 5.738    Compiling webpki-roots v0.26.11
+#15 5.741    Compiling parking_lot v0.12.5
+#15 5.769    Compiling num-bigint v0.4.8
+#15 5.896    Compiling http-body-util v0.1.5
+#15 6.050    Compiling tracing-log v0.2.0
+#15 6.080    Compiling thread_local v1.1.10
+#15 6.162    Compiling time v0.3.55
+#15 6.166    Compiling base64ct v1.8.3
+#15 6.175    Compiling adler2 v2.0.1
+#15 6.273    Compiling simd-adler32 v0.3.10
+#15 6.290    Compiling momento-common v1.0.0 (/app/src/common)
+#15 6.355    Compiling toml_write v0.1.2
+#15 6.419    Compiling winnow v0.7.15
+#15 6.455    Compiling chrono-tz v0.10.4
+#15 6.459    Compiling nu-ansi-term v0.50.3
+#15 6.513    Compiling miniz_oxide v0.9.1
+#15 6.556    Compiling password-hash v0.5.0
+#15 6.595    Compiling scheduled-thread-pool v0.2.7
+#15 6.924    Compiling tracing-subscriber v0.3.23
+#15 7.078    Compiling ppv-lite86 v0.2.21
+#15 7.106    Compiling serde_derive v1.0.229
+#15 7.158    Compiling tokio-macros v2.7.2
+#15 7.192    Compiling futures-macro v0.3.34
+#15 7.414    Compiling thiserror-impl v2.0.20
+#15 7.543    Compiling rand_chacha v0.3.1
+#15 7.707    Compiling tokio v1.54.1
+#15 7.723    Compiling tracing-attributes v0.1.31
+#15 7.736    Compiling thiserror-impl v1.0.69
+#15 7.815    Compiling futures-util v0.3.34
+#15 8.046    Compiling rand v0.8.8
+#15 8.052    Compiling async-trait v0.1.92
+#15 8.138    Compiling axum-macros v0.4.2
+#15 8.566    Compiling simple_asn1 v0.6.4
+#15 8.684    Compiling geo-types v0.7.20
+#15 8.793    Compiling phf v0.12.1
+#15 8.835    Compiling tungstenite v0.24.0
+#15 8.874    Compiling tracing v0.1.44
+#15 9.055    Compiling pem v3.0.6
+#15 9.092    Compiling serde_path_to_error v0.1.20
+#15 9.208    Compiling blake2 v0.10.6
+#15 9.436    Compiling hashlink v0.12.2
+#15 9.502    Compiling csv-core v0.1.13
+#15 9.580    Compiling winnow v0.6.26
+#15 9.631    Compiling fallible-iterator v0.3.0
+#15 9.703    Compiling fallible-streaming-iterator v0.1.9
+#15 9.737    Compiling momento-api v1.0.0 (/app/src/backend)
+#15 9.799    Compiling matchit v0.7.3
+#15 9.856    Compiling bitflags v2.13.1
+#15 9.898    Compiling csv v1.4.0
+#15 9.993    Compiling crossbeam-channel v0.5.16
+#15 10.16    Compiling argon2 v0.5.3
+#15 10.17    Compiling uuid v1.26.0
+#15 10.18    Compiling geohash v0.13.2
+#15 10.37    Compiling chrono v0.4.45
+#15 10.41    Compiling serde_spanned v0.6.9
+#15 10.45    Compiling toml_datetime v0.6.11
+#15 10.48    Compiling serde_urlencoded v0.7.1
+#15 10.64    Compiling futures-executor v0.3.34
+#15 10.65    Compiling toml_edit v0.22.27
+#15 10.66    Compiling axum-core v0.4.5
+#15 10.71    Compiling flate2 v1.1.10
+#15 10.76    Compiling futures v0.3.34
+#15 10.78    Compiling r2d2 v0.8.10
+#15 10.80    Compiling hmac v0.12.1
+#15 10.82    Compiling sha2 v0.10.9
+#15 11.58    Compiling cron v0.15.0
+#15 12.08    Compiling hyper v1.11.1
+#15 12.08    Compiling tokio-rustls v0.26.4
+#15 12.31    Compiling tokio-tungstenite v0.24.0
+#15 12.55    Compiling tower v0.5.3
+#15 12.91    Compiling hyper-util v0.1.20
+#15 13.00    Compiling jsonwebtoken v9.3.1
+#15 13.20    Compiling axum v0.7.9
+#15 13.58    Compiling toml v0.8.23
+#15 43.05    Compiling rusqlite v0.41.1
+#15 44.85 warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+#15 44.85     --> executor/cpu.rs:1258:18
+#15 44.85      |
+#15 44.85 1258 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 44.85      |                  ^^^^^^^^^^^^
+#15 44.85      |
+#15 44.85      = note: `#[warn(deprecated)]` on by default
+#15 44.85 help: replace the use of the deprecated method
+#15 44.85      |
+#15 44.85 1258 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 44.85 1258 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 44.85      |
+#15 44.85 
+#15 45.46 warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+#15 45.46   --> runtime/memory.rs:59:18
+#15 45.46    |
+#15 45.46 59 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+#15 45.46    |                  ^^^^^^^^^^^^
+#15 45.46    |
+#15 45.46 help: replace the use of the deprecated method
+#15 45.46    |
+#15 45.46 59 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+#15 45.46 59 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+#15 45.46    |
+#15 45.46 
+#15 47.27 warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+#15 47.27    --> io/file.rs:177:14
+#15 47.27     |
+#15 47.27 177 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+#15 47.27     |              ^^^^^^^^^^^^
+#15 47.27     |
+#15 47.27 help: replace the use of the deprecated method
+#15 47.27     |
+#15 47.27 177 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+#15 47.27 177 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+#15 47.27     |
+#15 47.27 
+#15 47.85 warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+#15 47.85    --> runtime/control/mod.rs:783:14
+#15 47.85     |
+#15 47.85 783 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 47.85     |              ^^^^^^^^^^^^
+#15 47.85     |
+#15 47.85 help: replace the use of the deprecated method
+#15 47.85     |
+#15 47.85 783 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 47.85 783 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+#15 47.85     |
+#15 47.85 
+#15 47.87 warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+#15 47.87    --> runtime/scheduler.rs:221:14
+#15 47.87     |
+#15 47.87 221 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+#15 47.87     |              ^^^^^^^^^^^^
+#15 47.87     |
+#15 47.87 help: replace the use of the deprecated method
+#15 47.87     |
+#15 47.87 221 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+#15 47.87 221 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+#15 47.87     |
+#15 47.87 
+#15 85.71 warning: `momento-api` (lib) generated 5 warnings (run `cargo fix --lib -p momento-api` to apply 5 suggestions)
+#15 104.4     Finished `release` profile [optimized] target(s) in 1m 44s
+#15 DONE 104.6s
+
+#16 [stage-1  1/10] COPY --from=backend-builder /app/dist/backend/momento-api /app/momento-api
+#16 DONE 0.1s
+
+#17 [stage-1  2/10] COPY --from=momento-frontend /static ./static
+#17 DONE 0.0s
+
+#18 [stage-1  3/10] COPY src/backend/resources/webcredentials/apple-app-site-association /app/static/.well-known/apple-app-site-association
+#18 DONE 0.0s
+
+#19 [stage-1  4/10] COPY dist/android/*.apk /app/android/
+#19 DONE 0.1s
+
+#20 [stage-1  5/10] RUN set -- /app/android/*.apk;     [ "$#" -eq 1 ];     cp "$1" /app/static/momento-android.apk;     rm -rf /app/android
+#20 DONE 0.1s
+
+#21 [stage-1  6/10] COPY docker/entrypoint.sh /entrypoint.sh
+#21 DONE 0.0s
+
+#22 [stage-1  7/10] COPY docker/entrypoint_common.sh /entrypoint_common.sh
+#22 DONE 0.0s
+
+#23 [stage-1  8/10] RUN chmod +x /entrypoint.sh
+#23 DONE 0.1s
+
+#24 [stage-1  9/10] RUN mkdir -p /data
+#24 DONE 0.1s
+
+#25 exporting to docker image format
+#25 exporting layers
+#25 exporting layers 0.8s done
+#25 exporting manifest sha256:b95a600dfc1877ac1e5df4fa0a03824cf529b6915d99b6dcc7b9bb222e5d8178 0.0s done
+#25 exporting config sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b 0.0s done
+#25 sending tarball
+#25 sending tarball 1.1s done
+#25 DONE 1.9s
+
+#26 importing to docker
+#26 loading layer 4095a2948fcb 11.78MB / 11.78MB 0.8s done
+#26 loading layer b52e49bbdc26 403.51kB / 403.51kB 0.4s done
+#26 loading layer 3d9a22f3f5c9 279B / 279B 0.3s done
+#26 loading layer 6efd0b419e97 16.11MB / 16.11MB 0.3s done
+#26 loading layer af107939f891 16.11MB / 16.11MB 0.2s done
+#26 loading layer c7130fbdcc22 437B / 437B 0.1s done
+#26 loading layer e02106cd48fd 1.15kB / 1.15kB 0.1s done
+#26 loading layer 5f70bf18a086 32B / 32B 0.1s done
+#26 DONE 0.8s
+
+#27 resolving provenance for metadata file
+#27 DONE 0.0s
+Built Momento 20261130-612fde0 images locally under zhuoyin
+momento-run-fmbqqp-2479011 removed
+=== 2026-11-30T06:57:09-05:00 local images ===
+zhuoyin/momento:20261130-612fde0 69913fd382e8 2 seconds ago 302MB
+zhuoyin/momento:latest 69913fd382e8 2 seconds ago 302MB
+zhuoyin/momento:20261130-4721a45 2550f703eebb About an hour ago 302MB
+zhuoyin/momento:rollback-20261130-4721a45 2550f703eebb About an hour ago 302MB
+zhuoyin/momento:20261130-5ad39f5 afee27b4228e 3 hours ago 302MB
+=== 2026-11-30T06:57:09-05:00 load onto NAS and recreate momento-api ===
+Loaded image: zhuoyin/momento:20261130-612fde0
+The image zhuoyin/momento:latest already exists, renaming the old one with ID sha256:2550f703eebbc131b8826d611df6b75824001826fe1f227b239a1255dc2ea11c to empty string
+Loaded image: zhuoyin/momento:latest
+time="2026-11-30T06:57:28-05:00" level=warning msg="Found orphan containers (longlivehealth, jellyfin, receipts, download_manager, reverse_proxy, unpackerr, nzbget, profilarr, sonarr, radarr, lidarr, prowlarr, whisparr, bazarr, mylar, jellyseerr, finance, syncthing, qbittorrent, xunlei, beszel-agent, beszel, record_server) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Container momento-api Recreate 
+ Container momento-api Recreated 
+ Container momento-api Starting 
+ Container momento-api Started 
+=== 2026-11-30T06:57:22-05:00 wait for API startup ===
+inspect 1: running true rc=0 image=sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b started=2026-11-30T11:57:30.581724672Z
+inspect 2: running true rc=0 image=sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b started=2026-11-30T11:57:30.581724672Z
+inspect 3: running true rc=0 image=sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b started=2026-11-30T11:57:30.581724672Z
+inspect 4: running true rc=0 image=sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b started=2026-11-30T11:57:30.581724672Z
+API started
+Status=running Running=true RestartCount=0 Image=zhuoyin/momento:latest ImageID=sha256:69913fd382e8fc7444a194841b3498042d56b215cc55edf331c9d2fe1c82622b Started=2026-11-30T11:57:30.581724672Z Exit=0 Error=
+Starting with PUID=1002, PGID=1003, UMASK=002
+Setting timezone to US/Eastern
+Startup directory permission checks completed (no recursive ownership changes)
+Running as user 1002:1003
+[2m2026-11-30T11:57:42.345902Z[0m [37mINFO Starting consistency-critical startup recovery[0m
+[2m2026-11-30T11:57:42.346873Z[0m [37mINFO Startup directory-copy recovery completed; requesting prepared rollbacks resumed_directory_copies=0[0m
+[2m2026-11-30T11:57:42.347628Z[0m [37mINFO Startup rollback requests completed; discarding interrupted products prepared_rollbacks=0[0m
+[2m2026-11-30T11:57:42.348099Z[0m [37mINFO Startup product discard requests completed; recovering journal entries discarded_products=0[0m
+[2m2026-11-30T11:57:42.348567Z[0m [37mINFO Consistency-critical journal recovery completed resumed_directory_copies=0 prepared_rollbacks=0 discarded_products=0 recovered_journal_entries=0[0m
+[2m2026-11-30T11:57:42.376146Z[0m [37mINFO Startup import and metadata claims recovered; recovering LLM results[0m
+[2m2026-11-30T11:57:44.116930Z[0m [37mINFO LLM WebSocket connected client_id="playground"[0m
+[2m2026-11-30T11:57:44.122747Z[0m [37mINFO WebDAV server listening at /webdav, using the typed WebDAV storage root[0m
+[2m2026-11-30T11:57:44.129149Z[0m [37mINFO Starting Momento API on 0.0.0.0:8000[0m
+Initializing Momento runtime
+Momento runtime initialized; recovering durable work
+=== 2026-11-30T06:57:39-05:00 health checks ===
+GET https://photos.zhuoyin.info/ -> 200 type=text/html time=0.009089 bytes=701
+GET https://photos.zhuoyin.info/login -> 200 type=text/html time=0.049131 bytes=701
+GET https://photos.zhuoyin.info/momento-android.apk -> 200 type=application/vnd.android.package-archive time=0.193709 bytes=16897444
+login title: <title>Momento</title>
+
+=== APK headers ===
+HTTP/2 200 
+accept-ranges: bytes
+cache-control: public, max-age=0, must-revalidate
+content-security-policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+content-type: application/vnd.android.package-archive
+date: Mon, 30 Nov 2026 11:57:47 GMT
+etag: W/"0-50-49b-b035e6-101d5a4-6b0d6493-0-6b0d64a5-3a0899bb"
+last-modified: Mon, 30 Nov 2026 11:57:07 GMT
+permissions-policy: camera=(), geolocation=(), microphone=()
+referrer-policy: no-referrer
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+x-request-id: c8b07b9d-3daa-4f58-9eaa-8ea0e18f7eac
+content-length: 16897444
+
+downloaded sha256:
+aa4b193b76efebdc64e067843f25d4f9550efac47c7a443bafb40c7e351eb5c2  /tmp/momento-android.apk
+expected aa4b193b76efebdc64e067843f25d4f9550efac47c7a443bafb40c7e351eb5c2
+DEPLOY_OK

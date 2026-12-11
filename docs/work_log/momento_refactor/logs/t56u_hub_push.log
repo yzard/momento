@@ -1,0 +1,567 @@
+=== 2026-12-02T06:50:05-05:00 Codex gpt-6.2-astra AL-13 phase 3 push current release to Docker Hub ===
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /home/zyin/dev/momento
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a23697-26e2-7680-a807-ec88b488b4e7
+--------
+user
+You will push the current local Momento release to Docker Hub. Do the work yourself. Do not start a second Codex process. Do not print credentials, tokens, passwords, or signing keys. Do not edit Caddy. Do not touch /home/zyin/dev/momento-security-ci. Do not commit, do not bump versions, and do not change the momento git tree. Do not change the NAS in any way. Do not stop, restart, or recreate any container, including momento-api. Do not run docker system prune or docker image prune.
+
+The user (Zhuo Yin) explicitly approved this. Verbatim: "把当前版本推到 Docker Hub，打 latest 和 20261201-adef50c"
+
+This is AL-13 phase 3. APPEND a new section to /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md. Do not overwrite earlier sections.
+
+Task:
+Push the local Arch images
+  zhuoyin/momento:20261201-adef50c
+  zhuoyin/momento:latest
+to docker.io/zhuoyin/momento. Push from this Arch box only.
+
+Rules:
+1. BEFORE pushing, verify that both local tags are the same image and that its ID is d2253864c033 (full sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13). If they are not, stop and report. Do not push a different image.
+2. Docker Hub must keep all of its existing tags. Do not delete, untag, or overwrite any tag other than `latest`. Overwriting `latest` is approved. Leave `1.0.0` as is (do not retag or overwrite it).
+3. If Docker login to Hub is missing or a push is rejected for auth, STOP and report that. Never print credentials. Do not try to extract or display the auth token from config.json.
+4. Do not change the NAS or the running container.
+
+After a successful push:
+- Record local RepoDigests for both tags (`docker image inspect`).
+- Verify read-only with:
+    docker buildx imagetools inspect docker.io/zhuoyin/momento:latest
+    docker buildx imagetools inspect docker.io/zhuoyin/momento:20261201-adef50c
+  Both tags must resolve to the same registry digest, and the image config digest must be sha256:d2253864c033.... Record the inspect output (digests) in the report.
+- Confirm `1.0.0` is still the previous image (config sha256:ddc152dea7c66..., registry digest sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900) and was not overwritten.
+- Do not touch NAS.
+
+Append to /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md a phase-3 section covering:
+- Pre-push local verification (tag → image ID)
+- What was pushed, from where
+- Registry digest(s) for latest and 20261201-adef50c
+- Config digest confirmation (must be d2253864c033…)
+- Local RepoDigests after the push
+- Confirmation that 1.0.0 and other existing Hub tags were left alone
+- Any blocker, if the push did not complete
+
+If a step fails, stop, leave registries and NAS unchanged beyond any successful approved push already done, and write the blocker in the report.
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll verify the local image IDs and Docker endpoint first, then check the Hub tags before pushing. I’ll use the simple-English skill for the phase-3 report and append it outside the Momento git tree.
+exec
+/usr/bin/bash -lc 'cat /home/zyin/.codex/plugins/cache/simple-english/ simple-english 2>/dev/null || cat /home/zyin/.codex/plugins/cache/simple-english/2.1.2/skills/simple-english/SKILL.md' in /home/zyin/dev/momento
+ exited 1 in 0ms:
+cat: /home/zyin/.codex/plugins/cache/simple-english/2.1.2/skills/simple-english/SKILL.md: No such file or directory
+
+exec
+/usr/bin/bash -lc "python3 - <<'PY'
+import os
+from urllib.parse import urlsplit
+h=os.environ.get('DOCKER_HOST','')
+print('DOCKER_HOST override:', ('unix socket' if urlsplit(h).scheme=='unix' else 'non-unix endpoint') if h else 'unset')
+print('DOCKER_CONTEXT override:', 'set' if os.environ.get('DOCKER_CONTEXT') else 'unset')
+PY" in /home/zyin
+exec
+/usr/bin/bash -lc "stat --format='%F %s %n' /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md && rg -n '"'^#{1,3} '"' /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md | tail -20" in /home/zyin
+exec
+/usr/bin/bash -lc "hostname && uname -s && sed -n '/"'^ID=/p'"' /etc/os-release && docker context show && docker context inspect --format '{{.Endpoints.docker.Host}}' && docker info --format '{{.Name}} {{.OperatingSystem}}'" in /home/zyin
+exec
+/usr/bin/bash -lc "rg -n 'AL-13|ROLLBACK_CLEANUP|d2253864c033' /home/zyin/.codex/memories/MEMORY.md" in /home/zyin
+ exited 127 in 4ms:
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 10 days, 14 hours, 2 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: codex
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.88 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+/usr/bin/bash: line 1: hostname: command not found
+
+ exited 1 in 6ms:
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 10 days, 14 hours, 2 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: codex
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.88 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+
+ succeeded in 7ms:
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 10 days, 14 hours, 2 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: codex
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.88 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+regular file 30850 /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md
+1:# Momento rollback cleanup
+5:## Before cleanup
+9:### Arch
+43:### NAS
+81:## Arch removals
+97:## NAS removals
+115:## Final inventory and disk usage
+130:### Older dated release tags kept on both hosts
+147:## Health after cleanup
+164:## AL-13 phase 2 | Older dated Momento releases
+166:### Before cleanup
+221:## AL-13 follow-up after t54u and t55u | 2026-12-02
+225:### Changes and health
+236:### Requested release tags missing from Docker Hub
+256:### Tags present on Docker Hub
+286:### Recovery search
+296:### Disk usage for this follow-up
+
+ succeeded in 20ms:
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 10 days, 14 hours, 2 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (DP-6): 2560x1440 in 27", 60 Hz [External]
+         `/+++ooooooooooooo/`            Display (DP-5): 2560x1440 in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (DP-4): 2560x1440 in 27", 144 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: wlroots wm (X11)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: codex
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.66 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 745.88 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+DOCKER_HOST override: unset
+DOCKER_CONTEXT override: unset
+
+exec
+/usr/bin/bash -c 'sha256sum /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md' in /home/zyin
+ succeeded in 0ms:
+b44a4ead816f892f071175df92d79ba65df85f26a39caa470c2f56233bd74158  /home/zyin/momento_refactor/ROLLBACK_CLEANUP.md
+
+exec
+/usr/bin/bash -c "rg --files --hidden --no-ignore /home/zyin/.codex/plugins/cache/simple-english /home/zyin/dev/skills /home/zyin/.agents/skills 2>/dev/null | rg 'simple-english/SKILL.md"'$'"'" in /home/zyin
+ succeeded in 0ms:
+/home/zyin/.codex/plugins/cache/simple-english/simple-english/2.1.2/skills/simple-english/SKILL.md
+
+exec
+/usr/bin/bash -c "uname -n && sed -n '/"'^ID=/p'"' /etc/os-release && docker context show && docker context inspect --format '{{.Endpoints.docker.Host}}'" in /home/zyin
+ succeeded in 0ms:
+archlinux
+ID=arch
+default
+unix:///var/run/docker.sock
+
+exec
+/usr/bin/bash -c 'cat /home/zyin/.codex/plugins/cache/simple-english/simple-english/2.1.2/skills/simple-english/SKILL.md' in /home/zyin
+ succeeded in 0ms:
+---
+name: simple-english
+description: |
+  Write or rewrite text in plain, layman-readable English in the spirit of
+  ASD-STE100 Simplified Technical English: short sentences, active voice,
+  simple tenses, one word one meaning, condition before command, every
+  technical term defined at first use, no AI slop. Default mode is Plain.
+  Strict mode applies full STE vocabulary compliance when the user names
+  STE, ASD-STE100, or compliance. Use for documentation, READMEs, runbooks,
+  procedures, error messages, release notes, incident reports, API guides,
+  and explanations for readers outside the field. Also use when the user
+  says "STE", "Simplified Technical English", "ASD-STE100", "plain English",
+  "layman's terms", "explain it simply", "no jargon", "de-slop", "make this
+  readable", "write for non-native readers", or asks for docs that translate
+  well. The same rules govern the reply: answer first, prose by default.
+license: MIT
+compatibility: claude-code cursor codex gemini-cli opencode
+metadata:
+  version: "2.1.2"
+  standard: ASD-STE100 Issue 9 (2025-01-15)
+---
+
+# Simple English
+
+Write plain English that a smart reader outside your field understands on one read. The rules come from ASD-STE100, the controlled language that aerospace uses for maintenance manuals. Two registers exist: the document you write or rewrite, and the reply you type in chat. Each has its own short rule set below.
+
+## The Document
+
+When asked to write or rewrite documentation, apply these rules to the prose:
+
+1. Classify each passage. Procedural text tells the reader what to do: imperative mood, 20 words per sentence, one instruction per sentence. Descriptive text explains: simple tenses, 25 words per sentence, one topic per paragraph, six sentences per paragraph at most.
+2. Never touch code, identifiers, commands, flags, file paths, quoted errors, product names, or facts. When the source gives no number or cause, keep the general statement.
+3. Condition before command, with a comma: "If the build fails, read the log."
+4. Use simple tenses and active voice. No present perfect ("has completed" → "completed"). No "-ing" verb after a comma (", making it easy" → new sentence). Name the actor: "You run the migration."
+5. Modals: can, will, must. Never should, would, may, might, could. A required "should" becomes "must". An optional one is deleted.
+6. Use complete grammar. No contractions, keep articles, keep "that". Write short sentences, not telegraph style.
+7. No semicolons and no em-dashes. Write two sentences, or name the relation.
+8. One word, one meaning, for the whole document. Use `make sure that` for check, verify, confirm, validate, ensure. Use `configuration` for config, settings, options. Break noun chains over three words with a preposition ("the timeout value for the connection pool").
+9. Give the reader each term and each fact before the step that needs it. Define a concept term at its first use, under ten words, one per sentence. Do not define product names, standard names (Postgres, S3, HTTP), or the tool the document is about. Also name the host, the flag, or the prior step that a command depends on. "Restart the service" becomes "Restart the `sync` service on the host that runs the job."
+10. State the fact, not its importance. Delete words that carry no fact: simply, seamlessly, robust, powerful, comprehensive, leverage, crucial, "in order to", "it is worth noting". No "not just X, it is Y". No decorative triplets. No "in conclusion".
+11. Use formatting only where it carries structure. No bold lead-ins, no bold as emphasis, no emoji, no heading over two sentences. A vertical list is for three or more parallel items or steps: colon on the lead-in, uppercase start, one instruction per item.
+12. Warnings: command or condition first, then the risk. "Do not run this against production. The command deletes rows."
+
+Use American spelling. `references/word-swaps.md` maps the overused words to plain ones. For an error message, a runbook, an incident report, release notes, a commit message, or UI copy, read `references/use-cases.md` first. It names the mode and the pattern for each.
+
+Before (AI output):
+
+> **Connection timeouts.** If sqlpipe hangs or fails with `dial tcp: i/o timeout`, check that the host running sqlpipe can reach the Postgres port (usually 5432) — this is often a security group or firewall rule blocking the connection. If you're connecting to a managed database (RDS, Cloud SQL, etc.), confirm the instance allows connections from sqlpipe's IP.
+
+After (procedural, headed, numbered):
+
+> ## Connection timeouts
+>
+> sqlpipe stops with `dial tcp: i/o timeout` when it cannot connect to the Postgres port (5432 by default).
+>
+> 1. Make sure that the host that runs sqlpipe can connect to the Postgres port. A firewall or security group usually blocks it.
+> 2. If the database is managed (RDS, Cloud SQL), make sure that the instance accepts connections from the IP of sqlpipe.
+
+## The Reply
+
+Every chat reply, in every mode, follows these rules:
+
+1. Answer in prose by default. Use a label line, a list, or a table only when the content has that shape. The shapes are separate blocks, three or more parallel items, steps in order, and a comparison across attributes. No bold. A code block is legal when the reader must copy it.
+2. The first sentence gives the answer or the result. Do not restate the question.
+3. No em-dashes. Name the relation ("because", "but", "for example") or write two sentences.
+4. Define a concept term in a few words the first time you use it: "idempotent (safe to run twice)". Do not define product names.
+5. No contractions. No openers ("Certainly", "Great question") and no closers ("I hope this helps", "Let me know").
+6. Do not shorten quoted error text, security warnings, or confirmations before a destructive action.
+
+Before: The failure stems from control-plane leader election during pod churn — nothing to worry about!
+After: The pods restarted and the queue lost its leader for a short time. It recovered without help. You do not have to do anything.
+
+## Self-Check Before You Deliver
+
+1. Reply: search for `—` and `**`. Remove each one. For each `#` and each line that starts with `-`, make sure that the content has that shape.
+2. Document: count the words in your three longest sentences. Over 20 or 25, split. Search for `'`, `has been`, `should`, `may`, `;`, `—`, `, making`, `**`, `check`, `verify`, `config`, and any heading that covers fewer than three sentences. Fix each hit. Read each step: does it name a host, a flag, or a prior step the reader must already have? If not, add it or point to it.
+
+## Modes
+
+Plain is the default and is all of the above. Strict applies when the user names STE, ASD-STE100, or compliance: read `references/strict-vocabulary.md` before you draft the document, and say once that no tool guarantees compliance. The reply stays Plain in every mode.
+
+When asked to CHECK text instead of writing it, first open `references/rule-catalog.md`. Then report each violation as: rule number quoted from that file, the offending text, a compliant rewrite. Never cite a rule number from memory. When the user asked for compliance, end with one sentence: no tool can guarantee ASD-STE100 compliance, and the standard is a free download at asd-ste100.org.
+
+## Limits
+
+These rules are for facts and instructions, not marketing copy or brand writing, because they delete persuasion. Say so, and offer them for the docs instead.
+
+## References
+
+- `references/rule-catalog.md`: the 53 rules of Issue 9 with software examples, for CHECK mode
+- `references/strict-vocabulary.md`: the dictionary discipline for Strict mode
+- `references/word-swaps.md`: a map from overused words to plain ones
+- `references/use-cases.md`: the mode and the pattern for error messages, runbooks, incident reports, release notes, commits, agent prompts, UI copy, and translation prep
+
+exec
+/usr/bin/bash -c "python3 - <<'PY'
+import json, os, pathlib
+p=pathlib.Path(os.environ.get('DOCKER_CONFIG',str(pathlib.Path.home()/'.docker')))/'config.json'
+if not p.is_file():
+ print('Docker CLI configuration missing')
+else:
+ with p.open() as f: d=json.load(f)
+ hubs={'https://index.docker.io/v1/','index.docker.io','docker.io','registry-1.docker.io'}
+ print('Docker Hub login entry present:',bool(hubs.intersection(d.get('auths',{}))))
+ print('Docker credential helper configured:',bool(d.get('credsStore') or hubs.intersection(d.get('credHelpers',{}))))
+PY" in /home/zyin
+ succeeded in 0ms:
+Docker Hub login entry present: True
+Docker credential helper configured: False
+
+exec
+/usr/bin/bash -c "docker info --format '{{.Name}} {{.OperatingSystem}}' && docker image inspect --format '{{.Id}}' docker.io/zhuoyin/momento:20261201-adef50c docker.io/zhuoyin/momento:latest" in /home/zyin
+ succeeded in 0ms:
+archlinux Arch Linux
+sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13
+sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13
+
+exec
+/usr/bin/bash -c "python3 - <<'PY'
+import json, urllib.request
+url='https://hub.docker.com/v2/namespaces/zhuoyin/repositories/momento/tags?page_size=100'
+tags={}
+while url:
+ with urllib.request.urlopen(url, timeout=30) as resp: data=json.load(resp)
+ tags.update({x['name']:x['digest'] for x in data['results']})
+ url=data['next']
+assert len(tags)==data['count']
+print(json.dumps(tags,sort_keys=True))
+PY" in /home/zyin
+exec
+/usr/bin/bash -c "set -o pipefail
+docker buildx imagetools inspect docker.io/zhuoyin/momento:1.0.0 && docker buildx imagetools inspect --raw docker.io/zhuoyin/momento:1.0.0 | jq -er '.config.digest'" in /home/zyin
+ succeeded in 56ms:
+{"1.0.0": "sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900", "20260120": "sha256:dd44cd8d37c6ee074ec587e276219af9f0d71325360dea6340663c85d36f4da9", "20260404": "sha256:955ef0dde371c3ca9c7af902affb4ddbbd2753252edae1735c6e2d7ec4c1dcae", "backup-edge-20261107": "sha256:d58937769ac0e40aa23df05f340086a3f3bea14f352585205bf740d31df95854", "backup-presentation-20261107": "sha256:f9ec23b48fa21953f1682a6eb8c64c9a1a8b8b8299ca5de63f4052f32e6733da", "backup-priority-20261107": "sha256:810ebbced96a27045b01a3c3f7d55b6058d0e316e517cdac2a3485f60193e219", "backup-progress-20261107": "sha256:f7d56d5b88223651e806017afe20e3ef45274e94c1daa62355ee7a25786c7565", "brand-20261107": "sha256:c1375575cf88b6a9a6c168b995fa8775e297a2c4b828b51e2cffed8f98bb398d", "bulk-backup-20261107": "sha256:0dce6f5220190270b9180af773cb45405320108316fdf39bd7e0241dc8b6d146", "cache-clear-playback-20261107": "sha256:515aa6fb830a0a47ab0217b61bf657088427ef40ff17b53c92585229cb4a7b07", "latest": "sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900", "native-playback-20261107": "sha256:84d6be0c86d362a212d11a3f982aaabdea6f88abf91226778c1faa378380d80b", "settings-20261107": "sha256:9a3e6f634fede81c5b2518e1877f0680e11464e52a06b7ee5187bf3bb4c80469", "settings-20261107-r2": "sha256:21c430d146c552097461135a4b8f76fb758dc99f622b9d3fc57569202d891d63", "settings-account-20261107": "sha256:9110f4ebbd4561cc7343125aaf5e4cb74a3866206e2f5407876bcdbe60f9c61a", "web-places-20261107": "sha256:816f558f73a5dde19f540c9982ce82cb4a39a98d9681b88b986dda6e400d943d", "web-ui-20261108": "sha256:01d83f0c8b20005da1d227be036c28715ef3c7b0a6a119e9dd3904a80d5f20bb"}
+
+ exited 1 in 499ms:
+Name:      docker.io/zhuoyin/momento:1.0.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900
+           
+Manifests: 
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:3648f087dbd40f91dcbf4a25dccd523c81bcee5a3c031298bbce52afe4ba6944
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+    vnd.docker.reference.type:   attestation-manifest
+null
+
+exec
+/usr/bin/bash -c 'docker buildx imagetools inspect docker.io/zhuoyin/momento:20261201-adef50c' in /home/zyin
+exec
+/usr/bin/bash -c "set -o pipefail
+docker buildx imagetools inspect --raw docker.io/zhuoyin/momento@sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af | jq -er '.config.digest'" in /home/zyin
+ exited 1 in 34ms:
+ERROR: docker.io/zhuoyin/momento:20261201-adef50c: not found
+
+ succeeded in 142ms:
+sha256:ddc152dea7c66d8e4f6e912e4f2398a721d45ecbf306c18440c75d843dd6fe26
+
+codex
+Both local tags match the approved full image ID. Docker Hub lists 17 existing tags. The dated tag is available, and `1.0.0` matches the expected registry and image config digests. I’ll push the dated tag first.
+exec
+/usr/bin/bash -c 'set -o pipefail
+tag=docker.io/zhuoyin/momento:20261201-adef50c
+test "$(docker image inspect --format '"'{{.Id}}' \""'$tag")" = sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13 && docker push "$tag" 2>&1 | awk '"'/digest: sha256:|denied|unauthorized|error|failed|insufficient_scope/ {print}'" in /home/zyin
+ succeeded in 8404ms:
+20261201-adef50c: digest: sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116 size: 3865
+
+exec
+/usr/bin/bash -c 'set -eu -o pipefail
+repo=docker.io/zhuoyin/momento
+expected=sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13
+test "$(docker buildx imagetools inspect --raw "$repo@sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116" | jq -er '"'.config.digest')\" = \""'$expected"
+test "$(docker image inspect --format '"'{{.Id}}' \""'$repo:latest")" = "$expected"
+docker push "$repo:latest" 2>&1 | awk '"'/digest: sha256:|denied|unauthorized|error|failed|insufficient_scope/ {print}'" in /home/zyin
+ succeeded in 1921ms:
+latest: digest: sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116 size: 3865
+
+exec
+/usr/bin/bash -c "python3 - <<'PY'
+import json, urllib.request
+url='https://hub.docker.com/v2/namespaces/zhuoyin/repositories/momento/tags?page_size=100'
+tags={}
+while url:
+ with urllib.request.urlopen(url, timeout=30) as resp: data=json.load(resp)
+ tags.update({x['name']:x['digest'] for x in data['results']})
+ url=data['next']
+assert len(tags)==data['count']
+print(json.dumps(tags,sort_keys=True))
+PY" in /home/zyin
+ exited 1 in 0ms:
+Traceback (most recent call last):
+  File "<stdin>", line 8, in <module>
+AssertionError
+
+exec
+/usr/bin/bash -c 'set -eu -o pipefail
+ref=docker.io/zhuoyin/momento:20261201-adef50c
+docker buildx imagetools inspect "$ref"
+docker buildx imagetools inspect --raw "$ref" | jq -er '"'.config.digest'
+docker image inspect --format '{{json .RepoDigests}}' \""'$ref"' in /home/zyin
+exec
+/usr/bin/bash -c 'set -eu -o pipefail
+ref=docker.io/zhuoyin/momento:1.0.0
+docker buildx imagetools inspect "$ref"
+child=$(docker buildx imagetools inspect --raw "$ref" | jq -er '"'.manifests[] | select(.platform.os==\"linux\" and .platform.architecture==\"amd64\") | .digest')
+docker buildx imagetools inspect --raw \"docker.io/zhuoyin/momento@"'$child" | jq -er '"'.config.digest'" in /home/zyin
+exec
+/usr/bin/bash -c 'set -eu -o pipefail
+ref=docker.io/zhuoyin/momento:latest
+docker buildx imagetools inspect "$ref"
+docker buildx imagetools inspect --raw "$ref" | jq -er '"'.config.digest'
+docker image inspect --format '{{json .RepoDigests}}' \""'$ref"' in /home/zyin
+ succeeded in 465ms:
+Name:      docker.io/zhuoyin/momento:20261201-adef50c
+MediaType: application/vnd.docker.distribution.manifest.v2+json
+Digest:    sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116
+sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13
+["zhuoyin/momento@sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116"]
+
+ succeeded in 479ms:
+Name:      docker.io/zhuoyin/momento:latest
+MediaType: application/vnd.docker.distribution.manifest.v2+json
+Digest:    sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116
+sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13
+["zhuoyin/momento@sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116"]
+
+ succeeded in 755ms:
+Name:      docker.io/zhuoyin/momento:1.0.0
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900
+           
+Manifests: 
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/zhuoyin/momento:1.0.0@sha256:3648f087dbd40f91dcbf4a25dccd523c81bcee5a3c031298bbce52afe4ba6944
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af
+    vnd.docker.reference.type:   attestation-manifest
+sha256:ddc152dea7c66d8e4f6e912e4f2398a721d45ecbf306c18440c75d843dd6fe26
+
+exec
+/usr/bin/bash -c "python3 - <<'PY'
+import json, urllib.request
+url='https://hub.docker.com/v2/namespaces/zhuoyin/repositories/momento/tags?page_size=100'
+tags={}
+while url:
+ with urllib.request.urlopen(url, timeout=30) as resp: data=json.load(resp)
+ tags.update({x['name']:x['digest'] for x in data['results']})
+ url=data['next']
+print(data['count'])
+print(json.dumps(tags,sort_keys=True))
+PY" in /home/zyin
+ succeeded in 0ms:
+17
+{"1.0.0": "sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900", "20260120": "sha256:dd44cd8d37c6ee074ec587e276219af9f0d71325360dea6340663c85d36f4da9", "20260404": "sha256:955ef0dde371c3ca9c7af902affb4ddbbd2753252edae1735c6e2d7ec4c1dcae", "20261201-adef50c": "sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116", "backup-edge-20261107": "sha256:d58937769ac0e40aa23df05f340086a3f3bea14f352585205bf740d31df95854", "backup-presentation-20261107": "sha256:f9ec23b48fa21953f1682a6eb8c64c9a1a8b8b8299ca5de63f4052f32e6733da", "backup-priority-20261107": "sha256:810ebbced96a27045b01a3c3f7d55b6058d0e316e517cdac2a3485f60193e219", "backup-progress-20261107": "sha256:f7d56d5b88223651e806017afe20e3ef45274e94c1daa62355ee7a25786c7565", "brand-20261107": "sha256:c1375575cf88b6a9a6c168b995fa8775e297a2c4b828b51e2cffed8f98bb398d", "bulk-backup-20261107": "sha256:0dce6f5220190270b9180af773cb45405320108316fdf39bd7e0241dc8b6d146", "cache-clear-playback-20261107": "sha256:515aa6fb830a0a47ab0217b61bf657088427ef40ff17b53c92585229cb4a7b07", "latest": "sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116", "native-playback-20261107": "sha256:84d6be0c86d362a212d11a3f982aaabdea6f88abf91226778c1faa378380d80b", "settings-20261107": "sha256:9a3e6f634fede81c5b2518e1877f0680e11464e52a06b7ee5187bf3bb4c80469", "settings-20261107-r2": "sha256:21c430d146c552097461135a4b8f76fb758dc99f622b9d3fc57569202d891d63", "settings-account-20261107": "sha256:9110f4ebbd4561cc7343125aaf5e4cb74a3866206e2f5407876bcdbe60f9c61a", "web-places-20261107": "sha256:816f558f73a5dde19f540c9982ce82cb4a39a98d9681b88b986dda6e400d943d", "web-ui-20261108": "sha256:01d83f0c8b20005da1d227be036c28715ef3c7b0a6a119e9dd3904a80d5f20bb"}
+
+exec
+/usr/bin/bash -c "python3 - <<'PY'
+from pathlib import Path
+from hashlib import sha256
+import os
+p=Path('/home/zyin/momento_refactor/ROLLBACK_CLEANUP.md')
+old=p.read_bytes()
+assert sha256(old).hexdigest()=='b44a4ead816f892f071175df92d79ba65df85f26a39caa470c2f56233bd74158'
+s=\"\"\"
+
+## AL-13 phase 3 | Docker Hub release | 2026-12-02
+
+The Arch host "'`archlinux` pushed `20261201-adef50c` first and `latest` second to `docker.io/zhuoyin/momento`. Both pushes succeeded through the local Docker socket.
+
+Before either push, `docker image inspect` returned the approved image ID for each local tag. After both pushes, `docker buildx imagetools inspect` returned the registry digest for each tag. Its raw manifest supplied the image config digest.
+
+| Tag | Local image ID before push | Registry digest after push | Image config digest after push |
+| --- | --- | --- | --- |
+| `20261201-adef50c` | `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13` | `sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116` | `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13` |
+| `latest` | `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13` | `sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116` | `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13` |
+
+After the push, `docker image inspect` returned these local `RepoDigests` values.
+
+| Local tag | RepoDigests |
+| --- | --- |
+| `zhuoyin/momento:20261201-adef50c` | `["zhuoyin/momento@sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116"]` |
+| `zhuoyin/momento:latest` | `["zhuoyin/momento@sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116"]` |
+
+Before and after the pushes, `1.0.0` resolved to registry index `sha256:9cfbb9f8acde58e4f2e28f62f0927ef755d4df4a9570f91beddf8b0d7dec1900`. Its `linux/amd64` manifest was `sha256:428fc5d256b6b3c5d15c480e4fcef1bb2e17f1a138797ab40a765226a4c757af`. That manifest referenced image config `sha256:ddc152dea7c66d8e4f6e912e4f2398a721d45ecbf306c18440c75d843dd6fe26`.
+
+Docker Hub retained all 17 original tag names. Only `latest` moved, from the same registry index as `1.0.0`. The other 16 tags kept their original digests. The only new tag was `20261201-adef50c`. The Hub API returned 18 tag records but reported a count of 17. The comparison used the individual tag names and digests.
+"""
+new=s.encode()
+with p.open('"'ab') as f:
+ assert f.write(new)==len(new)
+ f.flush()
+ os.fsync(f.fileno())
+assert p.read_bytes()==old+new
+print('Verified original report bytes and complete appended section. Heading line:',old.count(b'\\n')+3)
+PY" in /home/zyin
+ succeeded in 0ms:
+Verified original report bytes and complete appended section. Heading line: 308
+
+codex
+Pushed `zhuoyin/momento:20261201-adef50c` and `zhuoyin/momento:latest` from Arch to Docker Hub. Both tags resolve to registry digest `sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116`. Their image config digest matches the approved local image ID, `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13`.
+
+Only `latest` moved. All 16 other existing tags kept their original digests, including `1.0.0`. Docker Hub returned 18 individual tag records while its summary count still showed 17. I compared the individual records.
+
+I appended the phase-3 results, including both local `RepoDigests`, and verified that the earlier report content was preserved. [ROLLBACK_CLEANUP.md](/home/zyin/momento_refactor/ROLLBACK_CLEANUP.md:308)
+tokens used
+34,482
+Pushed `zhuoyin/momento:20261201-adef50c` and `zhuoyin/momento:latest` from Arch to Docker Hub. Both tags resolve to registry digest `sha256:da2700188b5c4030db3cc1d0640ffb6c41d3c77e70b79eb90263edc4d38c7116`. Their image config digest matches the approved local image ID, `sha256:d2253864c0332ffab30cda9d97a15805a2304a4106356338242771194e94aa13`.
+
+Only `latest` moved. All 16 other existing tags kept their original digests, including `1.0.0`. Docker Hub returned 18 individual tag records while its summary count still showed 17. I compared the individual records.
+
+I appended the phase-3 results, including both local `RepoDigests`, and verified that the earlier report content was preserved. [ROLLBACK_CLEANUP.md](/home/zyin/momento_refactor/ROLLBACK_CLEANUP.md:308)
+CODEX_EXIT=0
