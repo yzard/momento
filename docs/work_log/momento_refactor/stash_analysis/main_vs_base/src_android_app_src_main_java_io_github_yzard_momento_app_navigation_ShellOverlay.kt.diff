@@ -1,0 +1,95 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1mindex e0f02a2..941db42 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[36m@@ -7,7 +7,6 @@[m [mimport androidx.compose.foundation.layout.Box[m
+ import androidx.compose.foundation.layout.WindowInsets[m
+ import androidx.compose.foundation.layout.fillMaxSize[m
+ import androidx.compose.foundation.layout.fillMaxWidth[m
+[31m-import androidx.compose.foundation.layout.height[m
+ import androidx.compose.foundation.layout.imePadding[m
+ import androidx.compose.foundation.layout.padding[m
+ import androidx.compose.foundation.layout.safeDrawing[m
+[36m@@ -25,7 +24,6 @@[m [mimport androidx.compose.material.icons.filled.Menu[m
+ import androidx.compose.material.icons.filled.Search[m
+ import androidx.compose.material3.Icon[m
+ import androidx.compose.material3.MaterialTheme[m
+[31m-import androidx.compose.material3.Surface[m
+ import androidx.compose.material3.Text[m
+ import androidx.compose.runtime.Composable[m
+ import androidx.compose.runtime.LaunchedEffect[m
+[36m@@ -53,6 +51,7 @@[m [mimport androidx.compose.ui.text.input.TextFieldValue[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingButton[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingDock[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.MomentoFloatingSurface[m
+ import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors[m
+ import io.github.yzard.momento.feature.timeline.TimelinePeriod[m
+ import io.github.yzard.momento.feature.timeline.normalizedTimelineSearchQuery[m
+[36m@@ -71,7 +70,8 @@[m [minternal fun ShellOverlay([m
+         mutableStateOf(TextFieldValue(searchQuery))[m
+     }[m
+     val activeSearch = searchQuery.isNotBlank()[m
+[31m-    val timeline = destination.isTimelinePage()[m
+[32m+[m[32m    val selection = io.github.yzard.momento.app.designsystem.LocalSelectionDock.current?.content[m
+[32m+[m[32m    val timeline = destination.isTimelinePage() && selection == null[m
+     val focusManager = LocalFocusManager.current[m
+     val keyboard = LocalSoftwareKeyboardController.current[m
+     val focusRequester = remember { FocusRequester() }[m
+[36m@@ -112,10 +112,19 @@[m [minternal fun ShellOverlay([m
+         }[m
+         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {[m
+             MomentoFloatingButton([m
+[31m-                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("timeline-menu-button"),[m
+                 onClick = { dismissEditing(); openMenu() },[m
+             ) { Icon(Icons.Default.Menu, "Open navigation menu") }[m
+ [m
+[32m+[m[32m            if (selection != null) {[m
+[32m+[m[32m                androidx.compose.foundation.layout.Row([m
+[32m+[m[32m                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 80.dp, end = 12.dp, bottom = 12.dp),[m
+[32m+[m[32m                    verticalAlignment = Alignment.CenterVertically,[m
+[32m+[m[32m                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,[m
+[32m+[m[32m                ) {[m
+[32m+[m[32m                    androidx.compose.foundation.layout.Box(Modifier.testTag("shell-selection-actions")) { selection() }[m
+[32m+[m[32m                }[m
+[32m+[m[32m            }[m
+             if (timeline && !activeSearch && !editing) {[m
+                 TimelinePeriodDock([m
+                     selected = timelinePeriod,[m
+[36m@@ -124,15 +133,10 @@[m [minternal fun ShellOverlay([m
+                 )[m
+             }[m
+             if (timeline && (activeSearch || editing)) {[m
+[31m-                Surface([m
+[32m+[m[32m                MomentoFloatingSurface([m
+                     modifier = Modifier.align(Alignment.BottomCenter)[m
+                         .fillMaxWidth().padding(start = 80.dp, end = 80.dp, bottom = 12.dp)[m
+[31m-                        .height(56.dp).testTag("timeline-search-bar"),[m
+[31m-                    shape = CircleShape,[m
+[31m-                    color = floatingColors.container,[m
+[31m-                    contentColor = floatingColors.content,[m
+[31m-                    shadowElevation = 0.dp,[m
+[31m-                    tonalElevation = 0.dp,[m
+[32m+[m[32m                        .testTag("timeline-search-bar"),[m
+                 ) {[m
+                     Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {[m
+                         BasicTextField([m
+[36m@@ -148,7 +152,7 @@[m [minternal fun ShellOverlay([m
+                             keyboardActions = KeyboardActions(onSearch = { submitSearch() }),[m
+                             decorationBox = { innerTextField ->[m
+                                 Box {[m
+[31m-                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.content.copy(alpha = 0.7f))[m
+[32m+[m[32m                                    if (draft.text.isEmpty()) Text("Search photos", color = floatingColors.content.copy(alpha = 0.75f))[m
+                                     innerTextField()[m
+                                 }[m
+                             },[m
+[36m@@ -158,7 +162,7 @@[m [minternal fun ShellOverlay([m
+             }[m
+             if (timeline) {[m
+                 MomentoFloatingButton([m
+[31m-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),[m
+[32m+[m[32m                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("timeline-search-button"),[m
+                     onClick = {[m
+                         when {[m
+                             activeSearch -> clearSearch()[m

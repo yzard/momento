@@ -1,0 +1,83 @@
+[1mdiff --git a/tests/backend/app.rs b/tests/backend/app.rs[m
+[1mindex fbc6c90..573bac4 100644[m
+[1m--- a/tests/backend/app.rs[m
+[1m+++ b/tests/backend/app.rs[m
+[36m@@ -87,6 +87,28 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+         b"console.log('momento')",[m
+     )[m
+     .expect("script asset");[m
+[32m+[m[32m    let brand_assets = [[m
+[32m+[m[32m        ("brand/momento-32.png", "image/png"),[m
+[32m+[m[32m        ("brand/momento-180.png", "image/png"),[m
+[32m+[m[32m        ("brand/momento-192.png", "image/png"),[m
+[32m+[m[32m        ("brand/momento-512.png", "image/png"),[m
+[32m+[m[32m        ("site.webmanifest", "application/manifest+json"),[m
+[32m+[m[32m    ];[m
+[32m+[m[32m    std::fs::create_dir(static_directory.join("brand")).unwrap();[m
+[32m+[m[32m    for (path, _) in brand_assets {[m
+[32m+[m[32m        std::fs::write(static_directory.join(path), b"public brand asset").unwrap();[m
+[32m+[m[32m    }[m
+[32m+[m[32m    std::fs::write(static_directory.join("brand/private.png"), b"PRIVATE").unwrap();[m
+[32m+[m[32m    let association =[m
+[32m+[m[32m        include_bytes!("../../src/backend/resources/webcredentials/apple-app-site-association");[m
+[32m+[m[32m    let association_path = static_directory.join(".well-known/apple-app-site-association");[m
+[32m+[m[32m    std::fs::create_dir(static_directory.join(".well-known")).unwrap();[m
+[32m+[m[32m    std::fs::write(&association_path, association).unwrap();[m
+[32m+[m[32m    std::fs::write([m
+[32m+[m[32m        static_directory.join(".well-known/private.json"),[m
+[32m+[m[32m        b"PRIVATE",[m
+[32m+[m[32m    )[m
+[32m+[m[32m    .unwrap();[m
+ [m
+     let pool = create_pool_at(&data_directory.join("database.sqlite"), 2).expect("database pool");[m
+     init_database(&pool.get().expect("schema connection")).expect("database schema");[m
+[36m@@ -127,6 +149,38 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+     );[m
+     let server = TestServer::new(application).expect("static server");[m
+ [m
+[32m+[m[32m    for (path, content_type) in brand_assets {[m
+[32m+[m[32m        let path = format!("/{path}");[m
+[32m+[m[32m        let response = server.get(&path).await;[m
+[32m+[m[32m        response.assert_status_ok();[m
+[32m+[m[32m        response.assert_header("content-type", content_type);[m
+[32m+[m[32m        assert_eq!(response.as_bytes().as_ref(), b"public brand asset");[m
+[32m+[m[32m        let head = server.method(axum::http::Method::HEAD, &path).await;[m
+[32m+[m[32m        head.assert_status_ok();[m
+[32m+[m[32m        head.assert_header("content-type", content_type);[m
+[32m+[m[32m        assert!(head.as_bytes().is_empty());[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    let association_response = server.get("/.well-known/apple-app-site-association").await;[m
+[32m+[m[32m    association_response.assert_status_ok();[m
+[32m+[m[32m    association_response.assert_header("content-type", "application/json");[m
+[32m+[m[32m    assert_eq!(association_response.as_bytes().as_ref(), association);[m
+[32m+[m[32m    let head = server[m
+[32m+[m[32m        .method([m
+[32m+[m[32m            axum::http::Method::HEAD,[m
+[32m+[m[32m            "/.well-known/apple-app-site-association",[m
+[32m+[m[32m        )[m
+[32m+[m[32m        .await;[m
+[32m+[m[32m    head.assert_status_ok();[m
+[32m+[m[32m    head.assert_header("content-type", "application/json");[m
+[32m+[m[32m    assert!(head.as_bytes().is_empty());[m
+[32m+[m[32m    std::fs::remove_file(association_path).unwrap();[m
+[32m+[m[32m    server[m
+[32m+[m[32m        .get("/.well-known/apple-app-site-association")[m
+[32m+[m[32m        .add_header("accept", "text/html")[m
+[32m+[m[32m        .await[m
+[32m+[m[32m        .assert_status_not_found();[m
+[32m+[m
+     let script = server.get("/assets/app.js").await;[m
+     script.assert_status_ok();[m
+     script.assert_header("content-type", "text/javascript");[m
+[36m@@ -155,6 +209,10 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+         "/unknown-page",[m
+         "/assets/../.env",[m
+         "/assets/.secret.js",[m
+[32m+[m[32m        "/.well-known/private.json",[m
+[32m+[m[32m        "/.well-known/../.env",[m
+[32m+[m[32m        "/brand/private.png",[m
+[32m+[m[32m        "/brand/../.env",[m
+     ] {[m
+         let response = server.get(path).add_header("accept", "text/html").await;[m
+         response.assert_status_not_found();[m

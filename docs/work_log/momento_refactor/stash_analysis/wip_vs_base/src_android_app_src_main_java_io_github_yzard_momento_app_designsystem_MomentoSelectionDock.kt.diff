@@ -1,0 +1,110 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[1mindex 6856099..c3c8198 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt[m
+[36m@@ -1,13 +1,16 @@[m
+ package io.github.yzard.momento.app.designsystem[m
+ [m
+[32m+[m[32mimport androidx.compose.foundation.horizontalScroll[m
+[32m+[m[32mimport androidx.compose.foundation.rememberScrollState[m
+ import androidx.compose.foundation.layout.Arrangement[m
+ import androidx.compose.foundation.layout.Row[m
+ import androidx.compose.foundation.layout.Spacer[m
+ import androidx.compose.foundation.layout.padding[m
+ import androidx.compose.foundation.layout.width[m
+[32m+[m[32mimport androidx.compose.foundation.layout.size[m
+ import androidx.compose.material.icons.Icons[m
+ import androidx.compose.material.icons.filled.Close[m
+[31m-import androidx.compose.material.icons.filled.CheckCircle[m
+[32m+[m[32mimport androidx.compose.material.icons.filled.Check[m
+ import androidx.compose.material.icons.filled.RadioButtonUnchecked[m
+ import androidx.compose.material3.Icon[m
+ import androidx.compose.material3.IconButton[m
+[36m@@ -15,8 +18,12 @@[m [mimport androidx.compose.material3.Text[m
+ import androidx.compose.material3.TextButton[m
+ import androidx.compose.material3.ButtonDefaults[m
+ import androidx.compose.runtime.Composable[m
+[32m+[m[32mimport androidx.compose.runtime.getValue[m
+[32m+[m[32mimport androidx.compose.runtime.setValue[m
+ import androidx.compose.ui.Alignment[m
+ import androidx.compose.ui.Modifier[m
+[32m+[m[32mimport androidx.compose.ui.semantics.semantics[m
+[32m+[m[32mimport androidx.compose.ui.semantics.contentDescription[m
+ import androidx.compose.ui.graphics.Color[m
+ import androidx.compose.ui.graphics.vector.ImageVector[m
+ import androidx.compose.ui.unit.dp[m
+[36m@@ -27,12 +34,13 @@[m [mfun MomentoSelectionMark([m
+     contentDescription: String,[m
+     modifier: Modifier,[m
+ ) {[m
+[31m-    Icon([m
+[31m-        imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,[m
+[31m-        contentDescription = contentDescription,[m
+[31m-        tint = if (selected) Color.White else Color.White.copy(alpha = 0.82f),[m
+[31m-        modifier = modifier,[m
+[31m-    )[m
+[32m+[m[32m    androidx.compose.foundation.layout.Box(modifier.size(24.dp).semantics { this.contentDescription = contentDescription }, contentAlignment = Alignment.Center) {[m
+[32m+[m[32m        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {[m
+[32m+[m[32m            if (selected) drawCircle(Color(0xFF007AFF))[m
+[32m+[m[32m            drawCircle(Color.White, radius = (size.minDimension - 2.dp.toPx()) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))[m
+[32m+[m[32m        }[m
+[32m+[m[32m        if (selected) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))[m
+[32m+[m[32m    }[m
+ }[m
+ [m
+ data class MomentoSelectionAction([m
+[36m@@ -44,7 +52,7 @@[m [mdata class MomentoSelectionAction([m
+ )[m
+ [m
+ fun momentoSelectionCountLabel(selectedCount: Int): String {[m
+[31m-    require(selectedCount > 0) { "Selection count must be positive" }[m
+[32m+[m[32m    require(selectedCount >= 0) { "Selection count must not be negative" }[m
+     return "$selectedCount selected"[m
+ }[m
+ [m
+[36m@@ -53,11 +61,12 @@[m [mfun MomentoSelectionDock([m
+     selectedCount: Int,[m
+     actions: List<MomentoSelectionAction>,[m
+     clearSelection: () -> Unit,[m
+[32m+[m[32m    clearEnabled: Boolean,[m
+     modifier: Modifier,[m
+ ) {[m
+     MomentoFloatingDock(modifier) {[m
+         Row([m
+[31m-            modifier = Modifier.padding(start = 10.dp),[m
+[32m+[m[32m            modifier = Modifier.padding(start = 10.dp).horizontalScroll(rememberScrollState()),[m
+             horizontalArrangement = Arrangement.spacedBy(2.dp),[m
+             verticalAlignment = Alignment.CenterVertically,[m
+         ) {[m
+[36m@@ -66,7 +75,7 @@[m [mfun MomentoSelectionDock([m
+             actions.forEach { action ->[m
+                 MomentoSelectionActionButton(action, Modifier)[m
+             }[m
+[31m-            IconButton(onClick = clearSelection) {[m
+[32m+[m[32m            IconButton(onClick = clearSelection, enabled = clearEnabled) {[m
+                 Icon(Icons.Default.Close, "Clear selection")[m
+             }[m
+         }[m
+[36m@@ -89,3 +98,22 @@[m [mfun MomentoSelectionActionButton(action: MomentoSelectionAction, modifier: Modif[m
+         Text(action.label)[m
+     }[m
+ }[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass SelectionDockState {[m
+[32m+[m[32m    var content by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)[m
+[32m+[m[32m    var owner: Any? = null[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mval LocalSelectionDock = androidx.compose.runtime.staticCompositionLocalOf<SelectionDockState?> { null }[m
+[32m+[m
+[32m+[m[32m@Composable[m
+[32m+[m[32mfun PublishSelectionDock(content: @Composable () -> Unit) {[m
+[32m+[m[32m    val state = LocalSelectionDock.current[m
+[32m+[m[32m    if (state == null) { content(); return }[m
+[32m+[m[32m    val owner = androidx.compose.runtime.remember { Any() }[m
+[32m+[m[32m    androidx.compose.runtime.SideEffect { state.owner = owner; state.content = content }[m
+[32m+[m[32m    androidx.compose.runtime.DisposableEffect(state) {[m
+[32m+[m[32m        onDispose { if (state.owner === owner) { state.owner = null; state.content = null } }[m
+[32m+[m[32m    }[m
+[32m+[m[32m}[m

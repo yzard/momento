@@ -1,0 +1,33 @@
+[1mdiff --git a/docs/architecture/media-pipeline.md b/docs/architecture/media-pipeline.md[m
+[1mindex 79967e6..275c5f0 100644[m
+[1m--- a/docs/architecture/media-pipeline.md[m
+[1m+++ b/docs/architecture/media-pipeline.md[m
+[36m@@ -149,11 +149,8 @@[m [mtranscoding additionally reserves duration-based video/audio output headroom,[m
+ bounded by the executor's 32 GiB child-output ceiling. Empty input or remux failure[m
+ does not publish a partial preview. Existing completed metadata needs regeneration to gain it.[m
+ [m
+[31m-Generate Metadata queues ordinary incomplete work. A compatible original uses no generated preview.[m
+[31m-If an authorized request finds a published video preview or thumbnail missing, the API can queue[m
+[31m-one repair for that generation. The original must exist. The metadata worker regenerates both[m
+[31m-thumbnail sizes, the required playback preview, and any missing prepared video frame.[m
+[31m-The request still returns a missing-file response until the worker publishes the new generation.[m
+[32m+[m[32mGenerate Metadata queues ordinary incomplete work; a missing preview path alone does not[m
+[32m+[m[32mrequeue completed metadata. Compatible originals intentionally have no generated preview.[m
+ [m
+ `media_ai_inputs` records a Momento-owned `storage_root` (`originals` or `previews`) plus the task,[m
+ sequence, input kind, relative file path, filename, MIME type, byte size, SHA-256 content hash, and[m
+[36m@@ -168,12 +165,8 @@[m [mfalls back to a thumbnail.[m
+ `llm_job_inputs` snapshots the storage root and descriptor when the job is queued. Before each[m
+ submission, Momento resolves the path only inside the selected Momento storage root, opens it,[m
+ streams its exact byte size and SHA-256 hash, rewinds that same open handle, and sends from the[m
+[31m-verified handle. If a published video frame is missing, Momento queues metadata repair from the[m
+[31m-original. The job waits without consuming a submission attempt. Momento keeps the saved input[m
+[31m-descriptor and checks the regenerated frame against it before submission. A missing original or[m
+[31m-changed input fails the job. File recovery skips frames that an active metadata claim is publishing.[m
+[31m-The metadata worker waits for recovery to release a pending write claim before it reuses a frame.[m
+[31m-The wire manifest contains no storage root or path: llm-service receives only descriptors and raw bytes,[m
+[32m+[m[32mverified handle. Missing or changed bytes fail the Momento job and are never submitted. The wire[m
+[32m+[m[32mmanifest contains no storage root or path: llm-service receives only descriptors and raw bytes,[m
+ persists those bytes below its own data root, and can run on another server with unrelated storage.[m
+ Input and job admission allow up to 32 GiB so large streamed media is not rejected by the previous[m
+ 50 MiB cap. llm-service responds to admission with the exact input sequences it does not already[m

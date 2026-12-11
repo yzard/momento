@@ -1,0 +1,18 @@
+diff --git a/tests/android/io/github/yzard/momento/feature/viewer/ViewerScreenTest.kt b/tests/android/io/github/yzard/momento/feature/viewer/ViewerScreenTest.kt
+index 7f14cc8..e7ed54f 100644
+--- a/tests/android/io/github/yzard/momento/feature/viewer/ViewerScreenTest.kt
++++ b/tests/android/io/github/yzard/momento/feature/viewer/ViewerScreenTest.kt
+@@ -40,6 +40,13 @@ class ViewerScreenTest {
+         assertEquals("09:45 PM", timestamp.time)
+     }
+ 
++    @Test
++    fun viewerHeadingUsesTheMostSpecificNonblankPlace() {
++        assertEquals("Flushing", viewerPlace(media(1).copy(locationCity = "Flushing", locationState = "New York", locationCountry = "US")))
++        assertEquals("New York", viewerPlace(media(1).copy(locationCity = " ", locationState = "New York")))
++        assertEquals(null, viewerPlace(media(1)))
++    }
++
+     @Test
+     fun exposesAvailableMetadataWithoutPlaceholderRows() {
+         val rows = media(1).copy(

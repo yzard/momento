@@ -1,0 +1,28 @@
+warning: --mode auto is not available for this account; continuing in the default mode.
+root agent idle; waiting for 1 background task(s) to finish
+I have implemented the designsystem primitives, dialog wrappers, screen migrations, documentation updates, and unit/instrumented tests. `./build_android_client.sh verify` is currently running in Docker; I will process its results once it finishes.
+Fixed two 8-bit sRGB alpha rounding tolerances in the new unit test assertions (`0.84f` and `0.90f` quantize to `214/255` and `230/255` in Compose `Color`) and restarted `./build_android_client.sh verify`. Waiting for it to finish.
+`./build_android_client.sh verify` passed (debug assemble, 273 JVM tests, androidTest assemble, and lint). `./build_android_client.sh instrumented-test` is now running in Docker with KVM; waiting for it to finish.
+The Android glass/translucency plan in [android_glass_plan.md](file:///home/zyin/dev/momento/docs/android_glass_plan.md) has been implemented and verified.
+
+### Summary of Changes
+- **Designsystem primitives & tokens**:
+  - Rewrote [MomentoGlass.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoGlass.kt) with three render modes (`BLUR`, `TINT`, `SOLID`), `MomentoGlassState`/`LocalMomentoGlassState` (power-save `BroadcastReceiver`, Samsung `accessibility_reduce_transparency` `ContentObserver`, API 31+ `WindowManager` cross-window blur listener, no animator-scale gate), `MomentoBackdrop.contentVersion` redraw tracking, cached saturation+blur `RenderEffect` with `ceil(blurPx)` edge padding, nested plain-surface rendering, `ProvideMomentoGlassContent`, `MomentoGlassBar`, and `MomentoEdgeScrim`.
+  - Extended [MomentoTheme.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoTheme.kt) (`FloatingControlColors`, `momentoGlassFill`), [MomentoTokens.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoTokens.kt), [MomentoBrandMark.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoBrandMark.kt) (`momentoArtworkKnockoutWhite`), and [MomentoSelectionDock.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoSelectionDock.kt).
+  - Created [MomentoDialogs.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoDialogs.kt) (`MomentoAlertDialog`, `MomentoModalBottomSheet`, `MomentoDropdownMenu`, `MomentoDialogWindowBlur`).
+  - Updated [MomentoChrome.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoChrome.kt) and [MomentoPageScaffold.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoPageScaffold.kt) with `MomentoPageTitleAction`, always-on scaffold backdrop, full-bleed `MomentoGlassBar` headers, and `TINT` edge scrims.
+- **Screens & app shell**:
+  - Updated [MomentoApplication.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt) (`AuthFormLayout` thick glass card over knockout brand artwork, glass `MainNavigationDrawer` over hoisted `shellBackdrop`, `MomentoAlertDialog` for HTTP warning) and [ShellOverlay.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt).
+  - Updated [TimelineScreen.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt), [TimelinePeriodPicker.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelinePeriodPicker.kt), and [ViewerScreen.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt) (glass `ViewerFilmstrip` with `DstIn` alpha fade, video `null`-backdrop `TINT` fallback, viewer edge scrims, dialogs/sheets/menu).
+  - Migrated all remaining screens (`Albums`, `MomentoCollectionDetail`, `Settings`, `Backup`, `Trash`, `Deduplicate`, `Faces`, `Places`, `Map`, `Admin`) to the updated scaffold signature and `MomentoDialogs`.
+- **Docs**: Updated the Android-specific sections in [apple_glass_design.md](file:///home/zyin/dev/momento/docs/apple_glass_design.md) and [branding.md](file:///home/zyin/dev/momento/docs/branding.md).
+
+### Verification
+- **Grep checks**:
+  - Removed symbols (`LocalMomentoGlassEnabled|isMomentoGlassAvailable|momentoDialogContainerColor|ANIMATOR_DURATION_SCALE`): **0 matches**.
+  - Direct Material dialogs/sheets/menus (`\b(AlertDialog|ModalBottomSheet|DropdownMenu)\(` in `src/android/app/src/main`): matches **only** in `MomentoDialogs.kt`.
+- **`./build_android_client.sh verify`**: **PASSED** (debug compile, 273 JVM unit tests, androidTest compile, Android lint).
+- **`./build_android_client.sh instrumented-test`**: **PASSED** (**76/76** tests passed on API 35 emulator with KVM; elevated shadow check passed so 16 dp elevation was kept):
+  - `MOMENTO_GLASS_PERF solidMs=294 tintMs=275 blurMs=255`
+- **Manual device check (§5.4 #5)**: Not run here (requires physical Z Fold 8).
+- Full report written to [IMPLEMENTATION_ANDROID_GLASS.md](file:///home/zyin/momento_refactor/IMPLEMENTATION_ANDROID_GLASS.md). No leftover emulators, Gradle daemons, or agent processes remain, and `src/android/version.txt` was not modified.

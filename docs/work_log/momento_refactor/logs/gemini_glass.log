@@ -1,0 +1,54 @@
+bash: cannot set terminal process group (2315133): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 8 days, 10 hours, 7 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1524 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 2.67x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 4.52 GiB / 60.23 GiB (8%)
+                                         Swap: Disabled
+                                         Disk (/): 716.75 GiB / 914.83 GiB (78%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+warning: --mode auto is not available for this account; continuing in the default mode.
+Waiting for `./build_android_client.sh verify` (Phase 5) to finish lint analysis.
+root agent idle; waiting for 1 background task(s) to finish
+Waiting for the Android Phase 6 `verify` run to complete after updating `TrashScreen.kt` and `DeduplicateScreen.kt`.
+Phase 7 (iOS alignment, implemented without macOS build/test) and the `docs/branding.md` updates for Phase 8 are in place. Waiting for `./build_android_client.sh instrumented-test` to complete so I can record the Phase 6 instrumented performance-gate result and finalize `/home/zyin/momento_refactor/GLASS_PROGRESS.md` and `/home/zyin/momento_refactor/IMPLEMENTATION_GLASS.md`.
+Re-running `./build_android_client.sh instrumented-test` on the cached emulator image after fixing the `FloatingTimelineHeader` parameter names in `TimelineGlassPerformanceInstrumentedTest.kt`. Waiting for the emulator test run to finish.
+Fixed the two instrumented-test failures caught on the API 35 emulator (`letterSpacing` units converted from `.em` to `.sp` in `MomentoTokens.kt` to avoid Compose `OutlinedTextField` lerp mismatch, and badge horizontal padding restored to `9.dp` in `MemoryCardOverlay.kt` to preserve the `21.dp` right inset). Re-running `./build_android_client.sh instrumented-test` now.
+All 67/67 Android instrumented tests passed on the API 35 emulator (including the 2,000-item `TimelineGlassPerformanceInstrumentedTest` in `1.033s`, confirming the timeline header stays glass with no solid fallback required). Waiting for the final `./build_android_client.sh verify` run to finish before writing the final progress and implementation logs.
+Implemented Phases 1–8 of the Momento Apple glass redesign per [apple_glass_design.md](file:///home/zyin/dev/momento/docs/apple_glass_design.md), leaving all changes uncommitted on top of `989e8c7`.
+
+### Phase-by-phase summary
+
+1. **Phase 1 — Web tokens & shared primitives (C12, C13):** Added §3 tokens, §4 `.glass-*` / `.scrim-media` / `.hairline*` / `.press` utilities, and §8 accessibility fallbacks to [index.css](file:///home/zyin/dev/momento/src/frontend/styles/index.css) and [tailwind.config.js](file:///home/zyin/dev/momento/src/frontend/tailwind.config.js). Built [useFocusTrap.ts](file:///home/zyin/dev/momento/src/frontend/hooks/useFocusTrap.ts) and the 8 primitives under `src/frontend/components/ui/` (`GlassSurface`, `Button`, `PageState`, `Dialog`, `SearchField`, `SelectionBar`, `MediaTile` with native lazy loading, `CollectionCard`), migrated callers, split [Faces.tsx](file:///home/zyin/dev/momento/src/frontend/pages/Faces.tsx) into `pages/faces/{FaceGroupList,FaceGroupDetail}.tsx`, added primitive unit tests, and extended [palette.test.ts](file:///home/zyin/dev/momento/tests/frontend/styles/palette.test.ts) (26 tests).
+2. **Phase 2 — Web typography, radii & z-layers:** Switched to the SF-first system font stack, `tile/sm/md/lg/xl/full` radii, and named §3.8 `z-*` layers (`0` numeric `z-*` classes remain). Updated `PageHeader`, removed decorative uppercase tracking labels, and removed the radial dot pattern from [Layout.tsx](file:///home/zyin/dev/momento/src/frontend/components/layout/Layout.tsx).
+3. **Phase 3 — Web glass chrome & a11y fallbacks:** Applied `.glass-chrome`/`.glass-thick` to sticky [DateHeader.tsx](file:///home/zyin/dev/momento/src/frontend/components/timeline/DateHeader.tsx), timeline period menu & updating chip, mobile [Sidebar.tsx](file:///home/zyin/dev/momento/src/frontend/components/layout/Sidebar.tsx) drawer, [Lightbox.tsx](file:///home/zyin/dev/momento/src/frontend/components/viewer/Lightbox.tsx) chrome (with 3 s auto-hide and opaque canvas), and Leaflet controls; migrated remaining modals onto `Dialog`. `backdrop-filter` / `backdrop-blur` appears only in [index.css](file:///home/zyin/dev/momento/src/frontend/styles/index.css).
+4. **Phase 4 — Web screen restyles (§6.1):** Configured `extendTailwindMerge` in [utils.ts](file:///home/zyin/dev/momento/src/frontend/lib/utils.ts) and restyled [Login.tsx](file:///home/zyin/dev/momento/src/frontend/pages/Login.tsx), [Settings.tsx](file:///home/zyin/dev/momento/src/frontend/pages/Settings.tsx), and Admin panels while keeping all behavior tests passing unmodified.
+   - **Web verification:** `pnpm format:check`, `pnpm lint`, `pnpm test` (79 files, 298 tests), and `pnpm --filter @momento/web build` all **passed**.
+5. **Phase 5 — Android tokens & glass:** Added [MomentoTokens.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoTokens.kt) and [MomentoGlass.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoGlass.kt) (`MomentoBackdrop`, `LocalMomentoGlassEnabled`, `BlurEffect(24.dp, Clamp)` with solid fallback), updated [MomentoTheme.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoTheme.kt), [MomentoChrome.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoChrome.kt), [MomentoPageScaffold.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoPageScaffold.kt), [MomentoApplication.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt), and [ShellOverlay.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt), and updated `MomentoThemeTest`, `MomentoChromeTest`, and `AndroidVisualQaMatrixTest`.
+6. **Phase 6 — Android screens & instrumented performance gate:** Added [MomentoCollectionCard.kt](file:///home/zyin/dev/momento/src/android/app/src/main/java/io/github/yzard/momento/app/designsystem/MomentoCollectionCard.kt), updated `MemoryCardOverlay`, `MediaComponents`, `UiStates`, and all §6.1 screens (`Timeline`, `Albums`, `Places`, `Faces`, `Trash`, `Deduplicate`, `Viewer`, `NativeMap`), and added [TimelineGlassPerformanceInstrumentedTest.kt](file:///home/zyin/dev/momento/tests/android/instrumented/io/github/yzard/momento/feature/timeline/TimelineGlassPerformanceInstrumentedTest.kt).
+   - **Android verification (Docker only):** `./build_android_client.sh verify` **passed** (`BUILD SUCCESSFUL in 1m 52s`), and `./build_android_client.sh instrumented-test` **passed 67/67 tests** on API 35 KVM emulator (the 2,000-item glass vs. solid timeline scroll test finished in `1.033s`; **timeline header stays glass, no solid fallback required**).
+7. **Phase 7 — iOS alignment (§7.3):** Added [InterfaceMetrics.swift](file:///home/zyin/dev/momento/src/ios/Core/Interface/InterfaceMetrics.swift), replaced `.ultraThinMaterial` in [MediaGrid.swift](file:///home/zyin/dev/momento/src/ios/Feature/Library/MediaGrid.swift) with `InterfaceMetrics.mediaScrim`, wrapped clustered floating controls in `GlassEffectContainer` (`MainShell`, `TimelineView`, `MediaViewer`), added `accessibilityReduceMotion` checks to custom `withAnimation` calls in [MediaViewer.swift](file:///home/zyin/dev/momento/src/ios/Feature/Viewer/MediaViewer.swift), and replaced both `.system(size:)` calls (`MapClusterMarker`, `SelectionMark`) with Dynamic Type text styles. **Status: implemented, not built or tested** (Linux host; run `tests/ios/` on macOS before release).
+8. **Phase 8 — Documentation & logs:** Updated [branding.md](file:///home/zyin/dev/momento/docs/branding.md) with the two §6.0 deviations, glass/scrim contracts, and reduced-transparency fallbacks, and wrote [GLASS_PROGRESS.md](file:///home/zyin/momento_refactor/GLASS_PROGRESS.md) and [IMPLEMENTATION_GLASS.md](file:///home/zyin/momento_refactor/IMPLEMENTATION_GLASS.md).

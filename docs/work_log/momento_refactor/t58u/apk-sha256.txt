@@ -1,0 +1,1 @@
+400d664dcad3c7f747be0249765367b73cbad184c9f17b13856cca4dcaf0c08e  dist/android/momento-client-android-1.0.24.apk

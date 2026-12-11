@@ -1,0 +1,7 @@
+GET / 200 text/html
+GET /login 200 text/html
+Unauthenticated POST /api/v1/album/list 401 application/json with nonempty detail
+Unauthenticated POST /api/v1/trash/list 401 application/json with nonempty detail
+GET /momento-android.apk 200 16923280 bytes SHA-256 cf14a3c4e86030ea7745db54994a978f8f556767bed99d607e32aed820257ae2
+Public APK is byte-identical to aapt-verified io.github.yzard.momento 1.0.27 (1000027)
+Public sidebar preference found in /assets/index-7uxFyMGD.js

@@ -1,0 +1,2 @@
+OK
+Permanent navigation matches the content background on Android and web, all required checks passed, and both commits remain local to main.

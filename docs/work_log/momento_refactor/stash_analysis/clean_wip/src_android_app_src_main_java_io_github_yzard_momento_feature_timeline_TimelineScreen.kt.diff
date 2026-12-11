@@ -1,0 +1,49 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt
+index 3317344..90dc88c 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/timeline/TimelineScreen.kt
+@@ -433,6 +433,7 @@ private fun ContinuousTimelineGrid(
+                     trashed = false,
+                     tiny = false,
+                     selected = timelineItem.media.id in selectedIds,
++                    selecting = selecting,
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .aspectRatio(1f)
+@@ -472,28 +473,31 @@ private fun ContinuousTimelineGrid(
+             cancelSelecting = cancelSelecting,
+             modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),
+         )
+-        if (selectedIds.isNotEmpty()) {
+-            MomentoSelectionDock(
++        if (selecting) {
++            io.github.yzard.momento.app.designsystem.PublishSelectionDock {
++MomentoSelectionDock(
+                 selectedCount = selectedIds.size,
+                 actions = listOf(
+                     MomentoSelectionAction(
+                         label = "Add to album",
+                         icon = Icons.Default.AddPhotoAlternate,
+-                        enabled = true,
++                        enabled = selectedIds.isNotEmpty(),
+                         destructive = false,
+                         perform = requestAddToAlbum,
+                     ),
+                     MomentoSelectionAction(
+                         label = "Move to Trash",
+                         icon = Icons.Default.Delete,
+-                        enabled = true,
++                        enabled = selectedIds.isNotEmpty(),
+                         destructive = true,
+                         perform = requestTrash,
+                     ),
+                 ),
+                 clearSelection = cancelSelecting,
+-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
++                clearEnabled = true,
++                modifier = Modifier,
+             )
++            }
+         }
+     }
+ }

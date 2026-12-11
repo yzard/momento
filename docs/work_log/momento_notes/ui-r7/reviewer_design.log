@@ -1,0 +1,66 @@
+bash: cannot set terminal process group (428702): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 14 hours, 6 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.60 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 752.50 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I've written `~/momento_notes/ui-r7/design.md` and set `design_status.txt` to OK. I didn't edit any source, commit, or take screenshots. The brief asked for a screenshot plan, and that is in the doc.
+
+1. **Missing arrows on the collapsed rail:** Albums, Map, Places, Faces and Trash have no arrow in the 80 dp rail; only Timeline, Utility and Admin do. The arrow is dropped twice. `DrawerDestinationItem` only adds it when the pane is expanded (`MomentoApplication.kt:1025`), and the collapsed branch of `DrawerItem` (line 1044) draws an icon with no place for an arrow anyway. The fix is one shared rail-row composable with three variants:
+   - Items with a submenu keep their separate down/right chevron that toggles.
+   - Items without a submenu always show a right arrow, and tapping the arrow navigates.
+   - Settings and the collapse toggle show no arrow, same as in the pane.
+
+2. **Map title:** the `FLOATING` header style is renamed to `BARE_TITLE` and draws the title text only, with no capsule. It sits at x = 20 dp like every other page title, in the same type style. Legibility comes from a text shadow:
+   - **Light:** black text with a white halo at 0.90 alpha, no offset, 6 dp blur.
+   - **Dark:** white text with a black shadow at 0.70 alpha, 1 dp down, 6 dp blur.
+
+   Map tiles are not darkened in dark mode, so the dark shadow does most of the work. All other pages keep the current header (`BACKDROP`).
+
+3. **Unfolded portrait sidebar:** `androidx.window` isn't a dependency, and fold posture would answer the wrong question. The new rule is simply `permanentNavigation(widthDp) = widthDp >= 600`, with the height argument removed. Adding a `smallestScreenWidthDp >= 600` term would reduce to the same thing. In dp:
+
+   | Window | Size | Result |
+   |---|---|---|
+   | Fold7 inner, portrait / landscape | 750×832 / 832×750 | sidebar (portrait is new) |
+   | Cover screen | 411×960 or 344×882 | drawer |
+   | Typical phone | 411×914 | drawer |
+   | Inner screen in 50/50 split-screen | ≈371×832 or 412×750 | drawer |
+
+   The Fold dp values are calculated from the panel pixels at the default display density, not measured on your device. The Fold7 figures match the 750×832 window the earlier test used, so that's probably your phone. The full truth table is in the doc. The R6 test that asserted portrait shows the drawer is flipped, and it now also checks the map stays mounted.
+
+4. **Cover drawer matches the pane:** the glass drawer container is removed. The drawer and the pane are now one composable with the same 280 dp width and plain background colour, so they can't drift apart. Arrows already matched because the drawer is never collapsed. The drawer keeps the scrim, tap-outside to close, Back, and edge swipe.
+
+   The expanded pane currently snaps open with no animation. I made it animate its width on the same 256 ms curve as Material's drawer (one shared timing value). That 256 ms is from memory of the library source, so implementation step 0 is to confirm it inside the Docker shell. A new test samples both animations at the same moment and fails if they drift apart.
+
+The doc also covers every test that changes, the BEFORE/AFTER screenshot plan with ImageMagick composite commands, and the exact file list for Codex. The version bump commit only needs `version.txt`, because 1000032 is derived from it. No shared, iOS or web change is needed.
+
+Questions for you:
+- In dark mode the cover drawer has no edge line, to match the pane exactly. Over empty black content it blends into the scrim. Should it get a 1 dp line instead? I went with no line.
+- The 600 dp rule also gives Android tablets in portrait and wide split windows the permanent sidebar, which is standard Material behaviour. Is that what you want?
+- Phones in landscape already get the permanent rail today, and this change keeps that. Is that still intended?

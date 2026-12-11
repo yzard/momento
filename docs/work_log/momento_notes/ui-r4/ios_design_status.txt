@@ -1,0 +1,1 @@
+OK: iOS design written — permanent iPad rail/pane swaps glassEffect for Color(uiColor: .systemBackground) at MainShell.swift:114-117 (removes dark rim hairline), compact drawer glass+scrim unchanged, no test edits, no build.

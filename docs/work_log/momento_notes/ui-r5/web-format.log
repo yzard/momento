@@ -1,0 +1,6 @@
+
+> @momento/web@0.1.0 format:check /home/zyin/dev/momento/src/frontend
+> prettier --config package.json --check "{api,components,context,hooks,lib,pages,styles,utils}/**/*.{ts,tsx,css}" "*.{ts,js,html,json}" "../../tests/frontend/**/*.{ts,tsx}"
+
+Checking formatting...
+All matched files use Prettier code style!

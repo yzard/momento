@@ -1,0 +1,33 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FacesScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FacesScreen.kt[m
+[1mindex 48b7aeb..45be0a0 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FacesScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/faces/FacesScreen.kt[m
+[36m@@ -231,6 +231,7 @@[m [mfun FacesScreen([m
+                 FaceSelectionPanel([m
+                     selectedIds = selectedIds.toList(),[m
+                     working = working,[m
+[32m+[m[32m                    modifier = Modifier,[m
+                     actions = listOf([m
+                         MomentoSelectionAction("Not a face", Icons.Default.Face, !working, true, { confirmReject = true }),[m
+                         MomentoSelectionAction([m
+[36m@@ -241,12 +242,7 @@[m [mfun FacesScreen([m
+                             perform = { confirmMerge = true },[m
+                         ),[m
+                     ),[m
+[31m-                    removeSelection = { id -> selectedIds = selectedIds - id },[m
+                     clearSelection = { selectedIds = emptySet() },[m
+[31m-                    thumbnail = { id, modifier -> SmallFaceThumbnail(repository, id, true, modifier) },[m
+[31m-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()[m
+[31m-                        .padding(horizontal = 16.dp)[m
+[31m-                        .padding(bottom = if (maxWidth < 600.dp) 84.dp else 12.dp),[m
+                 )[m
+             }[m
+         }[m
+[36m@@ -338,6 +334,7 @@[m [minternal fun FaceGroupDetailScreen([m
+         repository = repository,[m
+         pageState = pageState,[m
+         selectedMediaIds = selectedMedia,[m
+[32m+[m[32m        selecting = selecting,[m
+         reserveBottomControls = isAdmin,[m
+         bottomContent = if (!isAdmin) null else { {[m
+             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(12.dp)) {[m

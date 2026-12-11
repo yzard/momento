@@ -1,0 +1,1 @@
+6005594dac03877f318f004ce8681b42a10c8ceca6c1ce71160768ffad8c8a94  /home/zyin/momento_notes/ui-r6/artifacts/momento-client-android-1.0.30.apk

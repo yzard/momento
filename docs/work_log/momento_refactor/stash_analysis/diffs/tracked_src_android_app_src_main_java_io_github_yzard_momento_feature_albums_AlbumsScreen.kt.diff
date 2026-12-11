@@ -1,0 +1,66 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[1mindex 53a878f..3c70eb3 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[36m@@ -63,12 +63,9 @@[m [mimport androidx.compose.ui.semantics.contentDescription[m
+ import androidx.compose.ui.semantics.semantics[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.app.designsystem.MomentoActionChip[m
+[31m-import io.github.yzard.momento.app.designsystem.MomentoCollectionCard[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingDock[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoDialogContainerColor[m
+ import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoMediaScrim[m
+ import io.github.yzard.momento.app.navigation.LibraryChange[m
+ import io.github.yzard.momento.core.data.MomentoRepository[m
+ import io.github.yzard.momento.core.model.Album[m
+[36m@@ -601,19 +598,24 @@[m [mprivate fun AlbumTile([m
+     select: () -> Unit,[m
+     delete: () -> Unit,[m
+ ) {[m
+[31m-    MomentoCollectionCard([m
+[31m-        aspectRatio = 1f,[m
+[31m-        accessibilityLabel = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}",[m
+[31m-        enabled = enabled,[m
+[31m-        selected = false,[m
+[31m-        onClick = select,[m
+[32m+[m[32m    val shape = RoundedCornerShape(16.dp)[m
+[32m+[m[32m    Box([m
+[32m+[m[32m        modifier = Modifier[m
+[32m+[m[32m            .fillMaxWidth()[m
+[32m+[m[32m            .aspectRatio(1f)[m
+[32m+[m[32m            .clip(shape)[m
+[32m+[m[32m            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)[m
+[32m+[m[32m            .background(MaterialTheme.colorScheme.surfaceVariant)[m
+[32m+[m[32m            .semantics {[m
+[32m+[m[32m                contentDescription = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}"[m
+[32m+[m[32m            }[m
+[32m+[m[32m            .clickable(enabled = enabled, onClick = select),[m
+     ) {[m
+         AlbumThumbnailCollage(album, repository)[m
+         MemoryCardOverlay([m
+             title = album.name,[m
+             subtitle = null,[m
+             badge = albumMemoryCountLabel(album.mediaCount),[m
+[31m-            subtitleMaxLines = 1,[m
+         )[m
+         IconButton([m
+             onClick = delete,[m
+[36m@@ -623,7 +625,7 @@[m [mprivate fun AlbumTile([m
+                 .padding(8.dp)[m
+                 .size(40.dp)[m
+                 .clip(CircleShape)[m
+[31m-                .background(momentoMediaScrim),[m
+[32m+[m[32m                .background(Color.Black.copy(alpha = 0.55f)),[m
+         ) {[m
+             Icon([m
+                 imageVector = Icons.Default.Delete,[m
+[36m@@ -715,7 +717,6 @@[m [mprivate fun AlbumEditorDialog([m
+     var description by remember { mutableStateOf(initialDescription) }[m
+     AlertDialog([m
+         onDismissRequest = { if (!working) dismiss() },[m
+[31m-        containerColor = momentoDialogContainerColor(),[m
+         title = { Text(if (initialName.isEmpty()) "New album" else "Edit album") },[m
+         text = {[m
+             Column {[m

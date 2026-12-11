@@ -1,0 +1,20 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MomentoCollectionDetail.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MomentoCollectionDetail.kt
+index 68048d1..422119a 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MomentoCollectionDetail.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MomentoCollectionDetail.kt
+@@ -22,6 +22,7 @@ fun MomentoCollectionDetail(
+     repository: AuthenticatedMediaRepository,
+     pageState: PageState<List<Media>>,
+     selectedMediaIds: Set<Long>,
++    selecting: Boolean,
+     reserveBottomControls: Boolean,
+     bottomContent: (@Composable BoxScope.() -> Unit)?,
+     footerContent: (@Composable () -> Unit)?,
+@@ -56,6 +57,7 @@ fun MomentoCollectionDetail(
+                         media = media,
+                         repository = repository,
+                         selectedMediaIds = selectedMediaIds,
++                        selecting = selecting,
+                         contentPadding = contentPadding,
+                         headerContent = null,
+                         footerContent = footerContent,

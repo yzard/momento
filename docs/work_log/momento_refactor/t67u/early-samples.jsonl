@@ -1,0 +1,7 @@
+{"time": "2026-12-03T21:39:54-05:00", "kind": "sample", "media_id": 64, "mime": "image/jpeg", "original_bytes": 9535488, "preview_bytes": 5141944, "original": "JPEG 6000 4000", "preview": "JPEG 6000 4000"}
+{"time": "2026-12-03T21:39:54-05:00", "kind": "sample", "media_id": 31, "mime": "image/jpeg", "original_bytes": 9142272, "preview_bytes": 4974170, "original": "JPEG 6000 4000", "preview": "JPEG 6000 4000"}
+{"time": "2026-12-03T21:39:55-05:00", "kind": "sample", "media_id": 34, "mime": "image/jpeg", "original_bytes": 9109504, "preview_bytes": 4958829, "original": "JPEG 6000 4000", "preview": "JPEG 6000 4000"}
+{"time": "2026-12-03T21:39:55-05:00", "kind": "sample", "media_id": 165, "mime": "image/png", "original_bytes": 6099165, "preview_bytes": 196415, "original": "PNG 828 1792", "preview": "JPEG 828 1792"}
+{"time": "2026-12-03T21:39:55-05:00", "kind": "sample", "media_id": 111, "mime": "image/png", "original_bytes": 4043757, "preview_bytes": 132503, "original": "PNG 828 1792", "preview": "JPEG 828 1792"}
+{"time": "2026-12-03T21:39:56-05:00", "kind": "sample", "media_id": 72, "mime": "image/gif", "original_bytes": 2263892, "preview_bytes": 19236, "original": "GIF 230 230", "preview": "JPEG 230 230"}
+{"time": "2026-12-03T21:39:56-05:00", "kind": "sample", "media_id": 185, "mime": "image/gif", "original_bytes": 1862088, "preview_bytes": 13837, "original": "GIF 160 287", "preview": "JPEG 160 287"}

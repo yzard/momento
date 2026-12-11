@@ -1,0 +1,30 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1mindex e0f02a2..ab12dbd 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/navigation/ShellOverlay.kt[m
+[36m@@ -71,7 +71,8 @@[m [minternal fun ShellOverlay([m
+         mutableStateOf(TextFieldValue(searchQuery))[m
+     }[m
+     val activeSearch = searchQuery.isNotBlank()[m
+[31m-    val timeline = destination.isTimelinePage()[m
+[32m+[m[32m    val selection = io.github.yzard.momento.app.designsystem.LocalSelectionDock.current?.content[m
+[32m+[m[32m    val timeline = destination.isTimelinePage() && selection == null[m
+     val focusManager = LocalFocusManager.current[m
+     val keyboard = LocalSoftwareKeyboardController.current[m
+     val focusRequester = remember { FocusRequester() }[m
+[36m@@ -116,6 +117,15 @@[m [minternal fun ShellOverlay([m
+                 onClick = { dismissEditing(); openMenu() },[m
+             ) { Icon(Icons.Default.Menu, "Open navigation menu") }[m
+ [m
+[32m+[m[32m            if (selection != null) {[m
+[32m+[m[32m                androidx.compose.foundation.layout.Row([m
+[32m+[m[32m                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 80.dp, end = 12.dp, bottom = 12.dp),[m
+[32m+[m[32m                    verticalAlignment = Alignment.CenterVertically,[m
+[32m+[m[32m                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,[m
+[32m+[m[32m                ) {[m
+[32m+[m[32m                    androidx.compose.foundation.layout.Box(Modifier.testTag("shell-selection-actions")) { selection() }[m
+[32m+[m[32m                }[m
+[32m+[m[32m            }[m
+             if (timeline && !activeSearch && !editing) {[m
+                 TimelinePeriodDock([m
+                     selected = timelinePeriod,[m

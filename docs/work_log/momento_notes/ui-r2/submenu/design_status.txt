@@ -1,0 +1,1 @@
+OK: Wrote submenu design.md from the web Sidebar spec (Timeline/Utility/Admin child icons in the collapsed rail; rail tap navigates without expanding) with Android/iOS file:line changes and the instrumented test plan; no source edited.

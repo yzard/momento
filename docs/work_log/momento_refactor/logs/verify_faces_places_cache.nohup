@@ -1,0 +1,1727 @@
+=== 2026-12-01T01:02:00-05:00 backend fmt/clippy/test ===
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+    --> executor/cpu.rs:1290:18
+     |
+1290 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+     |                  ^^^^^^^^^^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+     |
+1290 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+1290 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+     |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> runtime/memory.rs:59:18
+   |
+59 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+59 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+59 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> io/file.rs:177:14
+    |
+177 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+177 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+177 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> runtime/control/mod.rs:790:14
+    |
+790 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+790 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+790 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> runtime/scheduler.rs:221:14
+    |
+221 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+221 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+221 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+    |
+
+warning: this function has too many arguments (8/7)
+   --> executor/process.rs:128:1
+    |
+128 | / pub(crate) async fn run_storage_media_tool(
+129 | |     cpu: &CpuExecutorHandle,
+130 | |     file_io: &FileIoExecutorHandle,
+131 | |     tool: MediaTool,
+...   |
+136 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+137 | | ) -> Result<ExternalProcessOutput, ExternalProcessError> {
+    | |________________________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+    = note: `#[warn(clippy::too_many_arguments)]` on by default
+
+warning: this function has too many arguments (8/7)
+   --> executor/process.rs:154:1
+    |
+154 | / pub(crate) async fn run_storage_media_tool_with_stdout(
+155 | |     cpu: &CpuExecutorHandle,
+156 | |     file_io: &FileIoExecutorHandle,
+157 | |     tool: MediaTool,
+...   |
+162 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+163 | | ) -> Result<ExternalProcessOutput, ExternalProcessError> {
+    | |________________________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this `map_or` can be simplified
+    --> processor/face_detection/mod.rs:1800:27
+     |
+1800 |               let replace = best.as_ref().map_or(true, |current| {
+     |  ___________________________^
+1801 | |                 representative_order(candidate, current, config).is_gt()
+1802 | |             });
+     | |______________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unnecessary_map_or
+     = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_none_or` instead
+     |
+1800 -             let replace = best.as_ref().map_or(true, |current| {
+1800 +             let replace = best.as_ref().is_none_or(|current| {
+     |
+
+warning: this function has too many arguments (8/7)
+   --> processor/metadata/generation.rs:351:1
+    |
+351 | / async fn generate_metadata_artifact_batch(
+352 | |     executors: &ExecutorHandles,
+353 | |     batch: &crate::processor::artifact::PreparedMetadataArtifactBatch,
+354 | |     original: &StorageMediaFile,
+...   |
+359 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+360 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/metadata/generation.rs:429:1
+    |
+429 | / async fn generate_prepared_thumbnail(
+430 | |     executors: &ExecutorHandles,
+431 | |     media_type: &str,
+432 | |     original: &StorageMediaFile,
+...   |
+437 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+438 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/metadata/generation.rs:514:1
+    |
+514 | / async fn prepare_ai_inputs(
+515 | |     executors: &ExecutorHandles,
+516 | |     media_id: i64,
+517 | |     original: OriginalAiInput<'_>,
+...   |
+522 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+523 | | ) -> Result<Vec<MetadataAiInputWrite>, String> {
+    | |______________________________________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+  --> processor/thumbnails.rs:63:1
+   |
+63 | / pub async fn generate_image_thumbnail(
+64 | |     executors: &ExecutorHandles,
+65 | |     source: &StorageMediaFile,
+66 | |     output: &StorageMediaFile,
+...  |
+71 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+72 | | ) -> Result<(), String> {
+   | |_______________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/thumbnails.rs:94:1
+    |
+ 94 | / pub async fn generate_image_preview(
+ 95 | |     executors: &ExecutorHandles,
+ 96 | |     source: &StorageMediaFile,
+ 97 | |     output: &StorageMediaFile,
+...   |
+102 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+103 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/thumbnails.rs:125:1
+    |
+125 | / pub(crate) async fn generate_image_thumbnail_prepared(
+126 | |     executors: &ExecutorHandles,
+127 | |     source: &StorageMediaFile,
+128 | |     output: &StorageMediaFile,
+...   |
+133 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+134 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/thumbnails.rs:152:1
+    |
+152 | / pub async fn generate_video_thumbnail_prepared(
+153 | |     executors: &ExecutorHandles,
+154 | |     source: &StorageMediaFile,
+155 | |     output: &StorageMediaFile,
+...   |
+160 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+161 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/thumbnails.rs:494:1
+    |
+494 | / async fn run_generated_tool_to_prepared_output(
+495 | |     executors: &ExecutorHandles,
+496 | |     source: &StorageMediaFile,
+497 | |     output: &StorageMediaFile,
+...   |
+502 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+503 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: this function has too many arguments (8/7)
+   --> processor/thumbnails.rs:562:1
+    |
+562 | / async fn run_generated_tool(
+563 | |     executors: &ExecutorHandles,
+564 | |     source: &StorageMediaFile,
+565 | |     publication: PreparedArtifactPublication,
+...   |
+570 | |     cancellation: Option<&crate::runtime::DemandCancellation>,
+571 | | ) -> Result<(), String> {
+    | |_______________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#too_many_arguments
+
+warning: `momento-api` (lib) generated 17 warnings (run `cargo clippy --fix --lib -p momento-api -- ` to apply 6 suggestions)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> processor/../../../tests/backend/processor/metadata_worker.rs:29:18
+   |
+29 |                 .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+29 -                 .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+29 +                 .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+   |
+
+warning: unused import: `Config`
+ --> ../../tests/backend/app.rs:3:54
+  |
+3 | use momento_api::config::{load_config_with_identity, Config, ConfigManager, ThreadPoolConfig};
+  |                                                      ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/auth/jwt.rs:7:5
+  |
+7 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/cronjob.rs:2:5
+  |
+2 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/processor/import/mod.rs:7:5
+  |
+7 |     config::Config,
+  |     ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/admin/file_operations.rs:4:5
+  |
+4 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `Config`
+ --> ../../tests/backend/routes/ai.rs:9:27
+  |
+9 | use momento_api::config::{Config, ConfigManager};
+  |                           ^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/albums.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/backup/mod.rs:8:46
+  |
+8 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/duplicates.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/faces/mod.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/import.rs:3:46
+  |
+3 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+  --> ../../tests/backend/routes/media/mod.rs:14:5
+   |
+14 | use momento_api::config::Config;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/metadata.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/places/mod.rs:4:5
+  |
+4 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+  --> ../../tests/backend/routes/share.rs:10:5
+   |
+10 | use momento_api::config::Config;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/trash/mod.rs:8:5
+  |
+8 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/users/mod.rs:3:46
+  |
+3 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: `momento-api` (lib test) generated 18 warnings (17 duplicates) (run `cargo clippy --fix --lib -p momento-api --tests -- ` to apply 1 suggestion)
+warning: `momento-api` (test "integration") generated 17 warnings (run `cargo clippy --fix --test "integration" -p momento-api -- ` to apply 17 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.09s
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+    --> executor/cpu.rs:1290:18
+     |
+1290 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+     |                  ^^^^^^^^^^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+     |
+1290 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+1290 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+     |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+  --> runtime/memory.rs:59:18
+   |
+59 |                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+59 -                 .fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+59 +                 .try_update(Ordering::AcqRel, Ordering::Acquire, |used| {
+   |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> io/file.rs:177:14
+    |
+177 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+177 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+177 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> runtime/control/mod.rs:790:14
+    |
+790 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+790 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+790 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |active| {
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+   --> runtime/scheduler.rs:221:14
+    |
+221 |             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+    |              ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+221 -             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+221 +             .try_update(Ordering::AcqRel, Ordering::Acquire, |pending| {
+    |
+
+warning: `momento-api` (lib) generated 5 warnings (run `cargo fix --lib -p momento-api` to apply 5 suggestions)
+warning: use of deprecated method `std::sync::atomic::Atomic::<usize>::fetch_update`: renamed to `try_update` for consistency
+  --> processor/../../../tests/backend/processor/metadata_worker.rs:29:18
+   |
+29 |                 .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+   |                  ^^^^^^^^^^^^
+   |
+help: replace the use of the deprecated method
+   |
+29 -                 .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+29 +                 .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+   |
+
+warning: unused import: `Config`
+ --> ../../tests/backend/app.rs:3:54
+  |
+3 | use momento_api::config::{load_config_with_identity, Config, ConfigManager, ThreadPoolConfig};
+  |                                                      ^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/auth/jwt.rs:7:5
+  |
+7 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/cronjob.rs:2:5
+  |
+2 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/processor/import/mod.rs:7:5
+  |
+7 |     config::Config,
+  |     ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/admin/file_operations.rs:4:5
+  |
+4 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `Config`
+ --> ../../tests/backend/routes/ai.rs:9:27
+  |
+9 | use momento_api::config::{Config, ConfigManager};
+  |                           ^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/albums.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/backup/mod.rs:8:46
+  |
+8 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/duplicates.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/faces/mod.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/import.rs:3:46
+  |
+3 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+  --> ../../tests/backend/routes/media/mod.rs:14:5
+   |
+14 | use momento_api::config::Config;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/metadata.rs:5:5
+  |
+5 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/places/mod.rs:4:5
+  |
+4 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+  --> ../../tests/backend/routes/share.rs:10:5
+   |
+10 | use momento_api::config::Config;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `momento_api::config::Config`
+ --> ../../tests/backend/routes/trash/mod.rs:8:5
+  |
+8 | use momento_api::config::Config;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `config::Config`
+ --> ../../tests/backend/routes/users/mod.rs:3:46
+  |
+3 | use momento_api::{auth::create_access_token, config::Config};
+  |                                              ^^^^^^^^^^^^^^
+
+warning: `momento-api` (lib test) generated 6 warnings (5 duplicates) (run `cargo fix --lib -p momento-api --tests` to apply 1 suggestion)
+warning: `momento-api` (test "integration") generated 17 warnings (run `cargo fix --test "integration" -p momento-api` to apply 17 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running unittests lib.rs (../../build/backend/target/release/build/momento-api/3d9b42e6784be0ec/out/momento_api-3d9b42e6784be0ec)
+
+running 69 tests
+test database::map::tests::cluster_selection_rejects_wildcards_and_noncanonical_partial_cells ... ok
+test database::map::tests::versioned_precision_table ... ok
+test error::tests::static_error_fallback_matches_the_original_status_class ... ok
+test executor::cpu::tests::child_process_admission_leaves_one_worker_for_short_cpu_work ... ok
+test executor::cpu::tests::dropping_queued_child_releases_its_quota_and_skips_dispatch ... ok
+test executor::io::tests::shared_storage_workers_alternate_backlogs_and_use_the_nonempty_lane ... ok
+test executor::io::tests::storage_classification_keeps_mutations_off_the_reader ... ok
+test executor::io::tests::storage_workers_reserve_one_reader_one_writer_and_share_the_rest ... ok
+test executor::process::tests::exec_handshake_closes_only_after_successful_exec ... ok
+test database::map::tests::panning_keeps_whole_cell_centers_counts_and_representatives_and_reuses_index ... ok
+test executor::process::tests::exec_handshake_returns_the_child_exec_error ... ok
+test executor::sqlite::write_batch::tests::batching_is_bounded_and_does_not_wait_for_more_work ... ok
+test executor::sqlite::write_batch::tests::batching_stops_at_fifo_barrier_without_skipping_it ... ok
+test database::map::tests::viewport_query_handles_antimeridian_and_does_not_return_global_index ... ok
+test executor::sqlite::write_batch::tests::detached_result_payloads_are_bounded_without_relaxing_runtime_memory ... ok
+test database::map::tests::wider_zoom_cells_reduce_markers_without_losing_members_or_panning_stability ... ok
+test executor::sqlite::write_batch::tests::large_staging_pages_end_the_batch_at_the_byte_bound ... ok
+test database::map::tests::indexes_are_isolated_by_user_and_precision ... ok
+test database::map::tests::map_version_tracks_only_visible_cluster_inputs ... ok
+test executor::sqlite::write_batch::tests::same_owner_and_unclaimed_results_are_not_coalesced ... ok
+test database::map::tests::same_connection_writes_invalidate_access_locations_and_representatives ... ok
+test database::map::tests::intermediate_levels_split_cells_into_at_most_four_children ... ok
+test database::map::tests::index_cache_evicts_least_recently_used_user_without_leaking_results ... ok
+test io::space_budget::tests::later_publication_remeasures_instead_of_overwriting_with_a_stale_baseline ... ok
+test io::space_budget::tests::real_growth_overrun_reports_operation_and_all_budget_numbers ... ok
+test io::space_budget::tests::runtime_observation_accepts_total_capacity_changes ... ok
+test io::space_budget::tests::runtime_observation_rejects_filesystem_or_allocation_unit_changes ... ok
+test executor::process::tests::exec_handshake_has_a_bounded_start_deadline ... ok
+test processor::ai::result::tests::empty_result_queue_is_checked_once_without_starting_lanes ... ok
+test processor::ai::result::tests::result_consumer_drains_claimed_work_before_returning_an_error ... ok
+test processor::ai::result::tests::result_consumer_refills_on_arrival_and_completion_while_first_result_is_slow ... ok
+test processor::ai::result::tests::staging_detaches_only_bounded_non_face_results ... ok
+test processor::ai::submission_tests::empty_window_propagates_refill_failure ... ok
+test processor::ai::submission_tests::refill_keeps_polling_the_submission_it_is_waiting_for ... ok
+test processor::ai::submission_tests::refill_preserves_submission_failure_and_finishes_the_claim ... ok
+test processor::metadata::video_preview::tests::content_probe_selects_only_the_streams_that_need_transcoding ... ok
+test processor::metadata::video_preview::tests::preview_reservation_tracks_encoded_source_size_with_muxing_headroom ... ok
+test io::space_budget::tests::sqlite_logical_extents_are_charged_before_physical_blocks_materialize ... ok
+test processor::metadata_worker::tests::rollback_wait_logs_transitions_not_every_recovery_wakeup ... ok
+test executor::cpu::tests::child_process_admission_releases_capacity_when_a_process_finishes ... ok
+test processor::metadata_worker::tests::window_drains_active_work_before_returning_an_error ... ok
+test runtime::control::media_demand::tests::fair_claims_and_hot_limits_do_not_preempt ... ok
+test runtime::control::media_demand::tests::idle_expiry_releases_leases_and_a_delayed_repair_cannot_revive_an_ended_generation ... ok
+test runtime::control::media_demand::tests::reordered_generations_bounds_and_slot_reuse ... ok
+test runtime::memory::tests::quota_logs_distinguish_impossible_requests_from_waiting_and_resumption ... ok
+test runtime::memory::tests::releasing_a_running_reservation_wakes_waiting_work ... ok
+test runtime::memory::tests::shared_budget_is_bounded_fifo_and_cancellation_safe ... ok
+test runtime::scheduler::tests::closing_ingress_wakes_capacity_waiters ... ok
+test io::log::tests::drain_batch_retains_one_event_at_the_byte_boundary ... ok
+test processor::metadata_worker::tests::work_notification_refills_idle_lanes_before_slow_job_finishes ... ok
+test runtime::scheduler::tests::request_ingress_waits_without_exceeding_bound_and_cancels_cleanly ... ok
+test temporary::tests::exit_child ... ok
+test temporary::tests::fixtures_live_below_build_tmp_and_cleanup_on_drop ... ok
+test temporary::tests::process_exit_cleans_retained_fixtures_after_success_and_failure ... ok
+test runtime::scheduler::tests::full_cpu_fifo_keeps_request_pending_until_capacity_returns ... ok
+test runtime::scheduler::tests::sqlite_dispatch_uses_operation_semantics_not_load_names ... ok
+test database::pool::tests::retiring_the_last_pool_connection_does_not_run_an_unbudgeted_checkpoint ... ok
+test database::pool::tests::replacement_connection_creation_checks_out_and_publishes_sqlite_capacity ... ok
+test executor::sqlite::write_batch::tests::failed_batch_commit_returns_no_success_and_keeps_jobs_retryable ... ok
+test executor::sqlite::write_batch::tests::sqlite_busy_preserves_every_result_for_a_later_batch ... ok
+test executor::sqlite::write_batch::tests::ready_writes_share_one_commit_and_bad_record_rolls_back_only_itself ... ok
+test executor::sqlite::write_batch::tests::cleanup_batch_commit_failure_leaves_receipts_retryable ... ok
+test executor::sqlite::write_batch::tests::ready_cleanup_commands_share_a_commit_and_preserve_finished_jobs ... ok
+test database::pool::tests::existing_database_read_only_probe_does_not_mutate_main_wal_or_shm ... ok
+test database::map::tests::commits_on_other_connections_invalidate_cached_access ... ok
+test database::map::tests::small_viewport_can_query_an_index_larger_than_the_response_limit ... ok
+test io::log::tests::drain_batch_stops_at_the_event_count_boundary ... ok
+test executor::cpu::tests::cancelling_dispatched_magick_leaves_its_child_and_memory_with_the_executor ... ok
+test processor::metadata_worker::tests::demand_claim_waiting_on_magick_releases_its_slot_and_rolls_back_artifacts ... ok
+
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running unittests main.rs (../../build/backend/target/release/build/momento-api/785c2396ae6e7452/out/momento_api-785c2396ae6e7452)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running ../../tests/backend/main.rs (../../build/backend/target/release/build/momento-api/e018e8b39d75031a/out/integration-e018e8b39d75031a)
+
+running 641 tests
+test auth::cookies::authentication_cookie_values_are_read_from_multiple_headers ... ok
+test auth::cookies::authentication_cookies_are_secure_http_only_and_path_scoped ... ok
+test auth::cookies::cleared_authentication_cookies_retain_security_attributes ... ok
+test auth::jwt::access_tokens_always_use_hs256 ... ok
+test auth::jwt::scoped_tokens_are_domain_separated_and_bound_to_their_resource ... ok
+test auth::jwt::expired_scoped_tokens_are_rejected ... ok
+test config::config_bootstrap_enforces_the_exact_file_size_boundary ... ok
+test config::config_bootstrap_rejects_a_symlinked_config_file ... ok
+test config::config_bootstrap_rejects_unsafe_path_components_and_long_filename ... ok
+test config::config_environment_defaults_missing_or_empty_admin_reset_to_false ... ok
+test config::config_environment_leaves_literal_server_addresses_unchanged ... ok
+test config::config_environment_overrides_recovery_and_shared_secrets ... ok
+test config::config_environment_rejects_invalid_recovery_and_empty_secrets ... ok
+test config::config_environment_requires_a_non_empty_llm_service_address ... ok
+test config::config_environment_resolves_boolean_and_escaped_secret_placeholders ... ok
+test config::config_environment_resolves_the_llm_service_address ... ok
+test auth::password::password_input_bound_is_enforced_at_1024_bytes ... ok
+test auth::password::password_hashing_uses_only_the_source_owned_argon2id_parameters ... ok
+test config::defaults::all_generated_defaults_match_runtime_and_omitted_sections ... ok
+test config::defaults::rendered_template_and_runtime_share_face_group_threshold ... ok
+test config::defaults::thumbnail_defaults_match_for_template_runtime_and_omitted_fields ... ok
+test config::generated_config_requires_an_explicit_signing_secret ... ok
+test config::generation_limits_validate_override_ids_and_the_startup_default ... ok
+test config::magick_memory_quota_belongs_only_to_media_process ... ok
+test config::media_process_limits_must_be_positive ... ok
+test config::removed_available_workers_key_is_rejected ... ok
+test config::removed_combined_io_workers_key_is_rejected ... ok
+test config::removed_media_process_runtime_settings_are_rejected ... ok
+test config::removed_worker_concurrency_settings_are_rejected ... ok
+test config::security_password_and_cleanup_limits_must_be_positive ... ok
+test config::security_scoped_credential_expirations_must_be_within_one_week ... ok
+test config::signing_secret_must_be_explicit_and_not_a_known_default ... ok
+test config::test_backup_batch_default_and_zero_limit_validation ... ok
+test app::static_assets_use_root_relative_file_sessions_and_safe_spa_fallback ... ok
+test auth::admin::ensure_default_admin_creates_one_for_an_empty_database ... ok
+test config::test_llm_section_owns_ai_schedules_and_defaults ... ok
+test config::test_load_config_malformed_toml_is_an_error ... ok
+test config::test_load_config_missing_file_is_an_error ... ok
+test config::test_load_config_omitted_sections_use_defaults ... ok
+test config::test_load_config_reads_and_validates_server_api_body_limit ... ok
+test config::test_load_config_reads_backup_settings_and_rejects_invalid_limits ... ok
+test config::test_load_config_reads_flat_webdav_settings ... ok
+test config::test_load_config_reads_server_paths ... ok
+test config::test_load_config_reads_thread_pool ... ok
+test config::test_load_config_reads_thumbnail_metadata_settings ... ok
+test config::test_load_config_rejects_configurable_llm_inference_endpoint ... ok
+test config::test_load_config_rejects_configurable_log_file_path ... ok
+test config::test_load_config_rejects_configurable_security_algorithm ... ok
+test config::test_load_config_rejects_each_invalid_ai_schedule ... ok
+test config::test_load_config_rejects_invalid_face_group_similarity_threshold ... ok
+test config::test_load_config_rejects_invalid_face_representative_weights ... ok
+test config::test_load_config_rejects_invalid_webdav_runtime_settings ... ok
+test config::test_load_config_rejects_nested_webdav_settings ... ok
+test config::test_load_config_rejects_removed_admin_section ... ok
+test config::test_load_config_rejects_removed_ai_feature_enablement_fields ... ok
+test config::test_load_config_rejects_removed_cronjob_section ... ok
+test config::test_load_config_rejects_removed_deduplicate_section ... ok
+test config::test_load_config_rejects_removed_llm_result_worker_batch_size ... ok
+test config::test_load_config_rejects_removed_llm_result_worker_poll_interval ... ok
+test config::test_load_config_rejects_removed_llm_service_url ... ok
+test config::test_load_config_rejects_removed_llm_submission_batch_size ... ok
+test config::test_load_config_rejects_removed_metadata_batch_size ... ok
+test config::test_load_config_rejects_removed_reverse_geocoding_settings ... ok
+test config::test_load_config_rejects_removed_storage_section ... ok
+test config::test_load_config_rejects_removed_video_frame_quality ... ok
+test config::test_load_config_rejects_removed_webdav_enabled_setting ... ok
+test config::test_load_config_rejects_renamed_llm_result_cpu_processing_concurrency ... ok
+test config::test_load_config_rejects_renamed_llm_submission_max_in_flight ... ok
+test config::test_load_config_rejects_replaced_metadata_sections ... ok
+test config::test_load_config_rejects_unprefixed_metadata_settings ... ok
+test config::test_load_config_requires_host_and_port_only_for_llm_server_address ... ok
+test config::test_load_config_requires_llm_server_address ... ok
+test config::test_load_config_requires_websocket_client_identity_and_key ... ok
+test config::test_load_config_uses_disabled_global_llm_default_when_section_is_missing ... ok
+test config::test_save_default_config_does_not_replace_existing_config ... ok
+test config::test_save_default_config_round_trips ... ok
+test config::test_server_path_defaults_match_container_layout ... ok
+test config::thread_pool_worker_bounds_are_validated ... ok
+test constants::camera_raw_preview_selection_excludes_regular_images ... ok
+test constants::jpeg_preview_is_required_only_for_browser_unsupported_formats ... ok
+test constants::release_version_matches_the_backend_package ... ok
+test constants::supported_media_extensions_have_canonical_mime_types ... ok
+test auth::refresh_tokens::cleanup_deletes_expired_and_revoked_refresh_tokens_only ... ok
+test config::concurrency_override_preserves_other_configuration_and_failed_updates_leave_it_live ... ok
+test auth::protection::successful_password_clears_the_identity_limit ... ok
+test auth::protection::missing_account_hash_still_performs_a_password_verification ... ok
+test config::test_consume_admin_password_reset_does_not_rewrite_false_config ... ok
+test cronjob::schedule_uses_the_explicit_immutable_timezone_snapshot ... ok
+test auth::admin::prepare_admin_password_reset_preserves_account_and_deletes_refresh_tokens ... ok
+test auth::protection::forwarded_addresses_are_used_only_for_trusted_peers ... ok
+test database::operations::deleting_cluster_member_marks_remaining_member_dirty ... ok
+test config::config_manager_updates_ai_cron_and_preserves_config ... ok
+test database::operations::deleting_one_users_access_preserves_shared_media_and_creates_no_cleanup ... ok
+test config::config_manager_rejects_external_edits_without_changing_live_state ... ok
+test database::operations::face_representatives_are_recomputed_in_bounded_pages ... ok
+test database::operations::permanent_delete_requires_trashed_access ... ok
+test database::operations::prepared_input_loader_matches_the_shared_1024_input_manifest_bound ... ok
+test database::operations::metadata_replacement_atomically_transfers_old_publication_claims_to_cleanup ... ok
+test database::operations::repeated_queue_capacity_deferrals_do_not_consume_submission_attempts ... ok
+test database::operations::thumbnail_reference_lookup_work_does_not_grow_with_llm_history ... ok
+test config::test_consume_admin_password_reset_persists_false_and_preserves_comments ... ok
+test database::pool::bootstrap_rejects_a_schema_shaped_file_without_momento_identity ... ok
+test database::pool::file_pool_enables_wal_and_busy_timeout ... ok
+test database::operations::trash_page_delete_reserves_bulk_sqlite_capacity ... ok
+test cronjob::classification_schedules_queue_their_exact_durable_tasks ... ok
+test database::pool::fresh_bootstrap_preserves_untrusted_or_nonempty_temporaries_for_inspection ... ok
+test database::pool::fresh_schema_bootstrap_footprint_bounds_the_published_database ... ok
+test database::pool::wal_reader_is_not_blocked_by_uncommitted_writer ... ok
+test database::queries::ai::jobs::ai_status_uses_latest_job_and_hides_superseded_failures ... ok
+test database::pool::fresh_bootstrap_recovers_only_a_valid_empty_source_owned_temporary ... ok
+test database::queries::ai::jobs::clustering_admission_materializes_existing_run_media_once ... ok
+test database::queries::ai::jobs::clustering_admission_preserves_all_status_exclusions_and_other_run_eligibility ... ok
+test database::queries::ai::jobs::submitted_reconciliation_guards_receipts_terminal_states_and_attempts ... ok
+test database::queries::ai::jobs::latest_ai_status_and_failures_use_history_index_and_preserve_latest_semantics ... ok
+test auth::protection::password_attempts_are_limited_by_identity_and_source ... ok
+test database::queries::import_recovery_preserves_active_owners_and_terminal_media ... ok
+test database::queries::file_operations::sidecar_recovery_waits_for_live_import_but_startup_recovers_stale_claims ... ok
+test database::queries::replayable_receipt_retirement_requires_complete_cleanup_and_active_job ... ok
+test database::queries::linked_released_reservation_uses_point_lookups_and_only_returns_its_owner ... ok
+test database::queries::result_cleanup_preserves_state_guards_and_fifo_limit ... ok
+test database::queries::result_cleanup_plan_starts_from_active_reservations_not_terminal_receipts ... ok
+test database::queries::media_versions::listings_report_the_same_version_after_regeneration_or_a_missing_hash ... ok
+test database::result_footprint::persistence_footprints_are_page_aligned_and_task_derived ... ok
+test database::result_footprint::result_footprint_registry_is_exhaustive_and_page_aligned ... ok
+test database::result_footprint::result_footprint_rejects_unknown_or_invalid_inputs ... ok
+test database::result_footprint::result_footprints_are_monotonic_and_face_includes_artifact_plans ... ok
+test database::queries::thumbnail_query_distinguishes_missing_media_from_missing_metadata ... ok
+test database::queries::visible_cluster_page_canonicalizes_user_specific_media_sets ... ok
+test database::schema::ai_input_tables_record_the_momento_storage_root ... ok
+test database::operations::permanent_delete_commits_database_and_cleanup_journal_atomically ... ok
+test database::schema::backup_schema_enforces_device_ownership_and_statuses ... ok
+test database::schema::classifier_tables_enforce_boolean_and_confidence_ranges ... ok
+test database::schema::creates_active_media_access_index ... ok
+test cronjob::disabled_global_llm_does_not_queue_classification_schedules ... ok
+test database::schema::creates_bounded_generic_file_operation_journal_schema ... ok
+test database::schema::creates_bounded_token_fenced_llm_result_receipt_schema ... ok
+test database::schema::creates_current_schema_without_removed_tables ... ok
+test database::schema::creates_durable_metadata_and_ai_job_tables ... ok
+test database::schema::creates_lossless_backup_manifest_table ... ok
+test database::schema::creates_raw_metadata_source_table ... ok
+test database::schema::face_schema_stores_independent_bounded_quality_scores ... ok
+test database::queries::ai::jobs::shared_ai_admission_materializes_active_jobs_and_preserves_retry_eligibility ... ok
+test database::schema::fresh_schema_records_the_source_owned_database_identity ... ok
+test database::schema::journal_fifo_keeps_progress_at_head_and_explicit_retry_moves_to_tail ... ok
+test error::authentication_rate_limits_return_retry_after_without_internal_details ... ok
+test database::schema::journal_queue_and_sequence_use_ordered_indexes ... ok
+test database::schema::llm_job_state_transitions_advance_the_fencing_version ... ok
+test error::sqlite_busy_errors_return_retryable_service_unavailable ... ok
+test database::schema::metadata_clean_schema_rejects_regeneration_phases ... ok
+test error::thumbnail_not_ready_has_a_stable_response_without_an_executor ... ok
+test error::unavailable_responses_hide_the_cause_without_cpu_serialization ... ok
+test database::schema::metadata_job_schema_enforces_claims_for_active_states_only ... ok
+test cronjob::disabled_global_llm_prevents_every_scheduled_task ... ok
+test executor::backup_cancellation_commits_product_state_and_journal_cleanup_atomically ... ok
+test auth::protection::password_attempt_limits_survive_protection_reconstruction_without_raw_keys ... ok
+test cronjob::one_scheduled_feature_does_not_wait_for_another_feature_result ... ok
+test executor::cpu_hashing_is_bounded_and_returns_the_expected_digest ... ok
+test executor::durable_cancellations_release_mutation_fences_before_rollback_finishes ... ok
+test app::responses_include_browser_security_headers ... ok
+test executor::file_executor_enumerates_large_directories_with_resumable_sessions ... ok
+test app::protocol_guard_rejects_encoded_bodies_and_overlong_uris_before_consumption ... ok
+test app::unknown_api_routes_do_not_fall_through_to_webdav ... ok
+test executor::file_executor_streams_storage_chunks_through_root_relative_operations ... ok
+test database::operations::thumbnail_reconciliation_rejects_other_roots_and_unbounded_batches ... ok
+test executor::journal_move_rejects_a_replaced_source_generation ... ok
+test executor::generic_journal_recovery_finishes_a_rename_not_checkpointed_before_restart ... ok
+test error::password_change_errors_have_a_stable_machine_readable_code ... ok
+test executor::operations_run_on_their_named_execution_domains ... ok
+test executor::process::ffmpeg_and_ffprobe_arguments_limit_internal_threads ... ok
+test error::sqlite_execution_timeout_is_not_reported_as_capacity_contention ... ok
+test executor::process::image_geometry_is_checked_before_decode_allocation ... ok
+test executor::process::image_magick_arguments_omit_the_time_limit ... ok
+test executor::process::image_magick_parses_the_area_as_pixels_instead_of_zero ... ok
+test executor::process::magick_mapping_is_bounded_and_included_in_the_shared_address_space_budget ... ok
+test executor::process::magick_uses_file_backed_mapping_under_the_child_address_space_limit ... ok
+test executor::process::magick_workspace_scales_for_panorama_and_hundred_megapixel_sources ... ok
+test executor::file_executor_requires_an_exclusive_generation_checked_journal_lease ... ok
+test executor::prepared_journal_cancellation_rolls_back_temporaries_and_keeps_original_sources ... ok
+test executor::cpu_json_validation_rejects_structural_amplification_and_duplicate_fields ... ok
+test cronjob::run_cronjobs_purges_expired_trash_periodically_even_when_llm_is_disabled ... ok
+test executor::ffprobe_audio_selection_uses_first_aac_or_first_audio ... ok
+test executor::sqlite::one_writer_drains_its_queue_while_readers_remain_available ... ok
+test executor::sqlite_executor_atomically_prepares_journal_and_rejects_path_conflicts ... ok
+test executor::metadata_json_parsers_return_typed_bounded_values_and_exclude_unrequested_exif_fields ... ok
+test io::file::canonical_keys_are_component_delimited_and_preserve_ancestors ... ok
+test io::file::path_claim_conflicts_are_component_scoped_and_read_sharing_is_allowed ... ok
+test io::file::storage_paths_reject_absolute_traversal_empty_and_overbounded_components ... ok
+test io::file::storage_root_registry_opens_fixed_directories_and_rejects_symlinks ... ok
+test io::file::storage_roots_are_closed_unique_and_counted ... ok
+test executor::permanent_finalization_failure_stops_until_an_administrator_retry ... ok
+test io::journal::journal_plan_rejects_every_unclaimed_mutation_path ... ok
+test io::journal::journal_plan_rejects_internally_conflicting_claims ... ok
+test io::journal::journal_plan_requires_bounded_action_specific_paths_and_space ... ok
+test executor::process::image_dimension_validation_enforces_the_total_pixel_limit ... ok
+test executor::process::storage_image_validation_hands_a_pinned_descriptor_to_the_cpu_child ... ok
+test executor::sqlite::media_read_does_not_retry_invalid_queries ... ok
+test executor::sqlite::metadata_queue_preserves_completed_videos_without_previews ... ok
+test executor::sqlite::result_cleanup_with_no_remaining_receipt_is_idempotent ... ok
+test executor::startup_rolls_back_prepared_file_operations_before_listener_publication ... ok
+test io::log::log_inventory_rejects_symlink_entries ... ok
+test cronjob::schedules_dispatch_through_the_correct_run_abstractions ... ok
+test io::journal::directory_copy_cursor_checkpoints_survive_independent_sqlite_operations ... ok
+test io::log::log_cleanup_uses_bounded_oldest_batches_and_preserves_unowned_files ... ok
+test io::journal::metadata_claim_fences_journal_publication_after_ownership_changes ... ok
+test io::journal::restart_recovery_detaches_an_unfinalized_import_product ... ok
+test io::journal::restart_recovery_detaches_an_unpublished_metadata_generation ... ok
+test io::journal::restart_recovery_detaches_interrupted_llm_result_products ... ok
+test executor::control_json::typed_control_parse_distinguishes_json_syntax_from_dto_data_errors ... ok
+test executor::control_json::control_response_serialization_runs_on_the_cpu_executor ... ok
+test executor::control_json::typed_control_parse_returns_the_dto_and_redacted_log_from_one_cpu_operation ... ok
+test io::recovery::independent_cleanup_uses_a_bounded_rolling_window ... ok
+test io::journal::terminal_journal_compaction_is_bounded_and_batched ... ok
+test io::recovery::rollback_fifo_is_independent_of_cleanup_backlog_and_respects_retry_time ... ok
+test io::recovery::background_recovery_discards_a_video_frame_after_its_owner_claim_expires ... ok
+test io::recovery::background_recovery_serves_rollback_before_draining_older_cleanup ... ok
+test io::recovery::completed_result_cleanup_does_not_block_startup ... ok
+test io::recovery::busy_journal_head_is_deferred_without_blocking_following_cleanup ... ok
+test io::space_budget::durable_checkout_drop_keeps_obligation_and_allows_one_reacquisition ... ok
+test io::space_budget::durable_reservations_survive_a_filesystem_identity_change_across_restart ... ok
+test io::space_budget::provisional_drop_restores_capacity_and_hard_limit_is_distinct ... ok
+test io::space_budget::reconstructed_sqlite_work_competes_with_journal_work_for_shared_capacity ... ok
+test io::space_budget::reconstruction_requires_recovery_space_but_accepts_large_existing_sqlite_files ... ok
+test io::space_budget::reconstruction_restores_only_the_unconsumed_sqlite_parent_capacity ... ok
+test io::space_budget::recovery_log_cleanup_only_decreases_allocation_and_restores_health ... ok
+test io::space_budget::shared_data_capacity_preserves_recovery_and_log_space ... ok
+test io::space_budget::sqlite_recovery_footprint_is_derived_from_real_wal_frames ... ok
+test io::space_budget::sqlite_recovery_footprint_rejects_a_truncated_wal_header ... ok
+test executor::sqlite::media_read_waits_through_connection_contention_then_returns_its_result ... ok
+test logging::does_not_capture_non_post_requests ... ok
+test error::all_internal_error_categories_return_the_same_generic_response ... ok
+test io::recovery::recovery_verifies_only_the_entry_it_will_apply ... ok
+test logging::redacts_binary_and_sensitive_request_values_recursively ... ok
+test io::recovery::failed_discard_keeps_metadata_queued_until_cleanup_can_retry ... ok
+test logging::share_capabilities_are_redacted_from_log_paths ... ok
+test io::recovery::source_cleanup_permission_failure_is_logged_without_losing_the_source ... ok
+test models::admin::file_operations::list_validation_requires_explicit_known_states_and_a_bounded_limit ... ok
+test models::admin::file_operations::retry_hash_input_is_length_delimited_and_versioned ... ok
+test models::admin::file_operations::retry_validation_rejects_invalid_identifiers_and_versions ... ok
+test models::ai::action_response_uses_exact_feature_and_camel_case_job_count ... ok
+test models::deduplicate::groups_response_uses_frontend_contract_field_names ... ok
+test models::media::shared_media_row_mapping_handles_queries_with_and_without_content_hash ... ok
+test io::recovery::background_recovery_leaves_video_frame_publication_to_the_live_metadata_claim ... ok
+test io::recovery::thumbnail_reconciliation_cleans_history_without_touching_live_or_active_files ... ok
+test io::recovery::unknown_stale_owner_does_not_spin_or_delete_originals ... ok
+test processor::ai::input::parses_only_owned_ai_input_storage_roots ... ok
+test io::recovery::discarded_metadata_is_requeued_only_after_cleanup_and_preserves_successful_generation ... ok
+test logging::captures_and_restores_a_json_payload_for_the_handler ... ok
+test logging::omits_binary_payload_without_reading_it ... ok
+test logging::omits_multipart_payload_without_reading_it ... ok
+test logging::request_failure_logs_include_the_response_cause_and_request_path ... ok
+test logging::truncates_logging_without_truncating_the_handler_body ... ok
+test processor::ai::cancelling_a_submitting_job_preserves_its_in_flight_attempt ... ok
+test processor::ai::classifier_queueing_allows_overlap_and_skips_completed_results ... ok
+test io::recovery::thumbnail_rollback_preserves_the_metadata_workers_failure ... ok
+test processor::ai::classifier_queueing_is_image_only_and_snapshots_inputs ... ok
+test processor::ai::operation::a_scheduled_feature_starts_while_another_feature_is_submitted ... ok
+test error::public_errors_do_not_expose_arbitrary_internal_causes ... ok
+test processor::ai::missing_video_frame_is_rebuilt_once_for_multiple_queued_jobs ... ok
+test processor::ai::operation::an_active_deduplicate_run_does_not_block_other_features ... ok
+test processor::ai::operation::every_ai_failure_identifies_the_job_and_original_media ... ok
+test processor::ai::operation::invalid_scheduled_start_is_rejected_before_sqlite_dispatch ... ok
+test processor::ai::operation::large_ocr_restart_reserves_job_and_input_growth_before_commit ... ok
+test processor::ai::operation::one_start_failure_does_not_prevent_or_hide_other_queued_features ... ok
+test cronjob::scheduled_occurrences_queue_a_new_attempt_after_failure_for_every_ai_feature ... ok
+test processor::ai::prepared_input_verification_streams_size_and_hash_validation ... ok
+test processor::ai::queued_replacements_wait_for_task_cancellation_acknowledgement ... ok
+test processor::ai::submission_retry_deadline_excludes_cancelled_scopes ... ok
+test processor::ai::submission_worker_deadline_includes_a_live_stale_claim_timer ... ok
+test processor::ai::transport::cancellation_outbox_is_retained_until_websocket_acknowledgement ... ok
+test processor::ai::transport::receipt_admission_deferral_is_logged_at_info ... ok
+test processor::ai::operation::deduplicate_manual_and_scheduled_starts_share_the_operation ... ok
+test io::recovery::interrupted_import_rolls_back_only_owned_partial_files ... ok
+test processor::ai::transport::cancellation_version_wins_over_a_late_invalid_result_frame ... ok
+test processor::ai::transport::commit_llm_result_receipt_returns_changed_when_mark_submitted_crosses_prepare_and_commit ... ok
+test processor::ai::transport::concurrent_submissions_complete_without_blocking_each_other ... ok
+test processor::ai::transport::connection_sends_authentication_headers_and_requires_selected_subprotocol ... ok
+test processor::ai::transport::submission_and_cancellation_wakes_are_independent ... ok
+test processor::ai::transport::discarded_result_receipt_is_retired_on_redelivery_without_restart ... ok
+test processor::ai::operation::single_and_global_cancellation_wake_finalization_without_an_inference_result ... ok
+test processor::ai::transport::interrupted_result_receive_restarts_with_a_new_journal_group ... ok
+test processor::ai::transport::invalid_streamed_result_is_failed_before_permanent_rejection ... ok
+test processor::backup::backup_processing_error_classification_only_fails_terminal_errors ... ok
+test processor::ai::transport::journal_cleanup_may_finish_before_result_staging_cleanup ... ok
+test processor::ai::transport::queue_capacity_deferral_returns_without_streaming_input_bytes ... ok
+test processor::ai::transport::reconciliation_requeues_only_missing_submitted_jobs_with_the_same_attempt ... ok
+test processor::ai::transport::result_start_waiting_for_sqlite_does_not_block_socket_heartbeats ... ok
+test processor::ai::transport::result_worker_stages_and_cleans_more_than_one_record_page ... ok
+test processor::ai::transport::saturated_scheduler_waits_for_receipt_capacity_without_freezing_the_socket ... ok
+test processor::ai::transport::streamed_face_result_switches_one_versioned_artifact_group ... ok
+test processor::ai::transport::streamed_typed_results_persist_without_the_legacy_json_inbox ... ok
+test processor::ai::transport::submission_skips_inputs_already_cached_by_the_llm_service ... ok
+test processor::ai::transport::submission_streams_prepared_input_in_bounded_binary_chunks ... ok
+test processor::ai::operation::zero_inference_starts_wake_finalization_for_every_start_source ... ok
+test processor::deduplicator::clustering_run_replaces_indexes_from_the_previous_model_without_hiding_the_visible_generation ... ok
+test processor::ai::transport::websocket_results_are_acknowledged_after_durable_receipt_before_processing ... ok
+test processor::ai::verified_input_handle_survives_source_path_removal ... ok
+test processor::backup::cancelled_queued_backup_is_never_claimed_for_finalization ... ok
+test processor::backup::maintain_backup_sessions_resets_only_stale_writing_rows ... ok
+test processor::deduplicator::run_progress_updates_all_page_counters_atomically ... ok
+test io::recovery::interrupted_products_discard_corrupt_partial_files_without_the_expired_owner ... ok
+test processor::deduplicator::stored_decode_failure_is_skipped_until_indexes_are_cleaned ... ok
+test processor::deduplicator::stored_index_is_skipped_regardless_of_provenance ... ok
+test processor::backup::recovery_fails_missing_nonzero_staging_file_without_resuming ... ok
+test processor::backup::recovery_truncates_writing_file_to_durable_offset ... ok
+test processor::backup::worker_finalizes_queued_backup_and_records_media ... ok
+test processor::backup::worker_rejects_whole_file_hash_mismatch_before_import ... ok
+test processor::deduplicator::building_generation_is_invisible_and_resumes_from_durable_state ... ok
+test processor::deduplicator::cancelled_generation_keeps_the_previous_complete_clusters ... ok
+test processor::deduplicator::cancelled_run_cancels_queued_jobs_without_finalizing_clusters ... ok
+test processor::deduplicator::clustering_jobs_snapshot_inputs_and_repair_missing_input_failures ... ok
+test processor::face_detection::face_start_associates_jobs_and_snapshots_self_contained_inputs ... ok
+test processor::deduplicator::distinct_media_sets_remain_separate_after_canonicalization ... ok
+test processor::deduplicator::failed_clustering_jobs_still_generate_groups_from_successful_indexes ... ok
+test processor::face_detection::portrait_crop_includes_head_and_shoulders_within_image_bounds ... ok
+test processor::deduplicator::grouping_pages_more_than_sixty_four_media_without_one_large_transaction ... ok
+test processor::deduplicator::identical_near_duplicate_and_burst_sets_are_persisted_once ... ok
+test processor::deduplicator::scan_claim_is_persistent_and_exclusive ... ok
+test processor::backup::recovery_completes_backup_after_import_commits_before_asset_completion ... ok
+test processor::face_detection::automatic_regrouping_attaches_new_faces_to_any_matching_manual_anchor ... ok
+test processor::face_detection::face_callback_records_success_when_no_faces_are_detected ... ok
+test processor::face_detection::face_callback_rejects_invalid_embedding_before_persistence ... ok
+test processor::face_detection::face_group_representative_recomputes_from_configured_visibility_and_clarity_weights ... ok
+test processor::face_detection::face_group_representative_weights_frontality_over_center_proximity ... ok
+test processor::face_detection::face_grouping_pages_more_than_sixty_four_faces_and_cleans_staging ... ok
+test processor::face_detection::failed_face_jobs_still_group_successful_results ... ok
+test processor::face_detection::restart_recovery_resumes_running_face_jobs_and_finishes_cancellation ... ok
+test processor::import::committed_import_reuses_pending_cleanup_without_republishing_sidecar ... ok
+test processor::import::duplicate_import_waits_for_the_existing_content_hash_owner_before_replacing_sidecar ... ok
+test processor::face_detection::building_face_generation_is_invisible_and_resumes_from_durable_cursors ... ok
+test processor::import::recovery_marks_explicit_unsupported_media_failure ... ok
+test processor::media_processor::duplicate_content_hashes_are_rejected_for_fresh_imports ... ok
+test processor::face_detection::face_group_similarity_threshold_controls_matching_tolerance ... ok
+test processor::face_detection::manual_merge_during_build_restarts_and_preserves_the_target_group_identity ... ok
+test processor::import::qoi_import_uses_the_canonical_image_mime_type ... ok
+test processor::media_processor::complete_metadata_leaves_reverse_geocoding_to_the_cpu_executor ... ok
+test processor::media_processor::original_filename_preserves_stem_and_extension ... ok
+test processor::media_processor::test_calculate_geohash_london ... ok
+test processor::media_processor::test_calculate_geohash_new_york ... ok
+test processor::media_processor::test_calculate_geohash_tokyo ... ok
+test processor::media_processor::test_new_media_populates_geohash_and_rtree ... ok
+test processor::media_processor::test_rtree_delete ... ok
+test processor::media_processor::test_rtree_insert_and_query ... ok
+test processor::media_processor::duplicate_import_reuses_media_and_absorbs_earlier_time_and_sidecar ... ok
+test processor::media_processor::test_rtree_multiple_entries ... ok
+test processor::media_processor::test_rtree_query_excludes_outside_bbox ... ok
+test processor::media_processor::import_status_is_durable_source_specific_and_prevents_concurrent_jobs ... ok
+test processor::media_processor::import_flattens_originals_and_moves_supplemental_metadata ... ok
+test processor::media_processor::interrupted_import_recovery_rejects_an_unjournaled_original ... ok
+test processor::metadata::a_new_rerun_request_after_cancellation_is_not_lost ... ok
+test processor::import::duplicate_import_retries_cleanup_path_conflicts_without_failing_or_committing_access ... ok
+test processor::metadata::does_not_find_sidecar_outside_media_directory ... ok
+test processor::metadata::finds_numbered_supplemental_metadata_sidecar ... ok
+test processor::metadata::finds_takeout_truncated_numbered_sidecar ... ok
+test processor::metadata::clean::clearing_metadata_also_clears_llm_text_models ... ok
+test processor::metadata::loads_google_photos_supplemental_metadata ... ok
+test processor::metadata::clean::metadata_clean_retires_result_journals_before_removing_receipts ... ok
+test processor::metadata::clean::metadata_clean_pages_large_tables_and_resumes_the_existing_operation ... ok
+test io::recovery::interrupted_video_frame_cleanup_preserves_current_and_snapshotted_inputs ... ok
+test processor::metadata::metadata_claims_are_exclusive_without_live_time_based_reclaim ... ok
+test processor::metadata::metadata_quota_failure_uses_runtime_limit_and_stops_automatic_retry ... ok
+test processor::import::restart_recopies_persisted_source_and_reuses_media_id ... ok
+test processor::metadata::metadata_claims_drain_the_entire_eligible_queue ... ok
+test processor::metadata::metadata_references_the_canonical_original_for_every_photo_ai_task ... ok
+test processor::metadata::metadata_rejects_an_original_without_an_image_mime_type ... ok
+test processor::metadata::reverse_geocoding::embedded_geonames_snapshot_matches_manifest ... ok
+test processor::metadata::reverse_geocoding::local_reverse_geocoder_finds_city_state_and_country ... ok
+test processor::metadata::reverse_geocoding::local_reverse_geocoder_handles_global_coordinates ... ok
+test processor::metadata::reverse_geocoding::local_reverse_geocoder_rejects_invalid_coordinates ... ok
+test processor::metadata::metadata_rerun_requested_during_processing_runs_after_current_attempt ... ok
+test processor::import::staged_import_retries_a_busy_database_without_failing_the_media ... ok
+test processor::metadata::qoi_original_is_preserved_for_every_photo_inference_task ... ok
+test processor::metadata::supplemental_metadata_ignores_zero_coordinate_components ... ok
+test processor::metadata::supplemental_metadata_overrides_present_embedded_values ... ok
+test processor::metadata::supplemental_metadata_replaces_zero_embedded_coordinates ... ok
+test processor::metadata::supplemental_metadata_uses_geo_data_when_exif_coordinates_are_zero ... ok
+test processor::metadata::stale_metadata_claim_cannot_finish_a_new_owner ... ok
+test processor::metadata::transient_conversion_failures_remain_retryable ... ok
+test processor::metadata::startup_recovery_preserves_reruns_requested_after_cancellation ... ok
+test processor::metadata::numbered_and_unnumbered_media_load_their_own_sidecars ... ok
+test processor::import::test_concurrent_matching_hash_imports_create_one_media_row ... ok
+test processor::metadata::startup_recovery_settles_a_cancelling_metadata_claim_without_requeueing_it ... ok
+test processor::metadata::transient_metadata_failures_retry_without_attempt_limit ... ok
+test processor::metadata::zero_gps_coordinates_are_normalized_to_missing ... ok
+test processor::metadata::unnumbered_media_does_not_claim_a_numbered_sidecar ... ok
+test processor::metadata::unsupported_decoder_fails_without_retry_but_explicit_generate_can_retry ... ok
+test processor::metadata::video_preview_skips_unknown_first_audio_and_copies_default_aac ... ok
+test processor::metadata::video_preview_transcodes_incompatible_content_without_changing_original ... ok
+test processor::thumbnails::image_preview_aborts_when_the_generated_file_exceeds_its_bound ... ok
+test processor::thumbnails::jpeg_decode_hint_keeps_twice_the_thumbnail_resolution_without_overflow ... ok
+test processor::metadata::hevc_preview_copies_encoded_video_and_only_transcodes_pcm_audio ... ok
+test processor::thumbnails::image_preview_decodes_avif_without_changing_the_original ... ok
+test processor::metadata::tiny_thumbnail_reuses_the_normal_thumbnail_pixels ... ok
+test processor::thumbnails::image_preview_decodes_qoi_without_changing_the_original ... ok
+test processor::metadata::permanent_metadata_failure_preserves_cancellation_and_rerun ... ok
+test processor::thumbnails::image_preview_preserves_aspect_ratio_within_the_size_bound ... ok
+test processor::import::test_local_import_absorbs_duplicates_and_removes_duplicate_sources ... ok
+test processor::thumbnails::invalid_image_preview_reports_the_tool_input_and_cause ... ok
+test processor::thumbnails::video_thumbnail_waits_for_ffmpeg_and_generates_square_output ... ok
+test processor::thumbnails::thumbnail_decode_hint_preserves_crop_chain_and_full_resolution_preview ... ok
+test routes::admin::file_operations::detail_returns_only_storage_roots_and_normalized_relative_paths ... ok
+test processor::metadata::full_range_video_preview_preserves_packets_and_color_range ... ok
+test routes::admin::file_operations::list_filters_states_and_paginates_by_operation_cursor ... ok
+test routes::admin::file_operations::retry_is_compare_and_set_and_idempotent ... ok
+test routes::admin::file_operations::retry_receipt_limit_returns_too_many_requests ... ok
+test processor::import::test_local_import_uses_canonical_staged_file_import ... ok
+test routes::admin::file_operations::retry_requires_an_administrator ... ok
+test routes::ai::administrator_updates_a_live_ai_schedule_and_persists_config ... ok
+test routes::ai::aggregate_status_reports_exact_independent_job_states_without_a_body ... ok
+test routes::admin::file_operations::maintenance_compacts_terminal_detail_prunes_old_groups_and_expires_receipts ... ok
+test processor::metadata::metadata_reuses_one_unscaled_full_resolution_video_frame_for_ai ... ok
+test routes::ai::aggregate_status_reports_only_each_media_tasks_latest_job ... ok
+test routes::ai::aggregate_status_requires_an_administrator ... ok
+test routes::ai::cancel_cancels_all_active_ai_jobs ... ok
+test routes::ai::cancelling_an_idle_feature_does_not_create_an_empty_scope ... ok
+test routes::ai::classifier_admin_controls_queue_report_cancel_and_clean_results ... ok
+test processor::import::test_webdav_duplicate_reuses_existing_media ... ok
+test routes::ai::clean_ocr_removes_ocr_results_and_jobs ... ok
+test routes::ai::clean_rejects_an_active_feature ... ok
+test routes::ai::different_ai_features_start_independently ... ok
+test routes::ai::face_cancel_reports_an_active_downstream_grouping_run ... ok
+test routes::ai::image_aesthetics_admin_controls_queue_report_and_clean_results ... ok
+test routes::ai::deduplicate_control_uses_the_complete_pipeline_and_shared_contract ... ok
+test routes::ai::face_admin_start_cancel_and_clean_use_a_durable_grouping_run ... ok
+test routes::ai::ocr_model_upgrade_requeues_old_results_without_deleting_them ... ok
+test routes::ai::removed_image_aesthetics_reset_returns_not_found ... ok
+test processor::import::test_webdav_import_handles_nested_ready_source ... ok
+test routes::ai::removed_trigger_and_image_clustering_routes_return_not_found ... ok
+test routes::ai::start_succeeds_when_deduplicate_is_already_running ... ok
+test routes::albums::album_add_media_batches_access_checks_and_preserves_accessible_request_order ... ok
+test routes::albums::album_create_atomically_associates_accessible_media ... ok
+test routes::albums::album_list_and_get_filter_by_viewer_media_access_and_allow_level_one_reads ... ok
+test routes::albums::album_list_selects_four_highest_aesthetic_thumbnails_and_treats_missing_as_zero ... ok
+test routes::albums::album_reorder_requires_and_atomically_applies_a_complete_permutation ... ok
+test routes::albums::rejected_album_create_does_not_leave_a_partial_album ... ok
+test routes::auth::browser_authentication_uses_http_only_cookies_without_returning_tokens ... ok
+test routes::auth::browser_refresh_rotates_cookie_and_logout_clears_both_cookies ... ok
+test routes::auth::buffered_json_routes_enforce_the_configured_body_limit ... ok
+test processor::import::test_webdav_import_rechecks_readiness_after_waiting_for_uploads ... ok
+test routes::auth::refresh_rejects_expired_tokens_and_rotates_a_token_once ... ok
+test routes::auth::token_and_browser_password_logins_share_the_same_rate_limit ... ok
+test routes::backup::backup_create_validates_registered_device_and_metadata ... ok
+test routes::auth::new_database_admin_uses_initial_credentials_without_reset_configuration ... ok
+test routes::backup::backup_rejects_changed_chunks_and_queues_whole_file_verification ... ok
+test routes::auth::temporary_admin_password_can_be_replaced_without_the_stored_password ... ok
+test routes::backup::batch::batch_is_user_scoped_and_preserves_good_files_when_another_hash_is_wrong ... ok
+test routes::backup::batch::batch_limits_allow_one_oversized_media_but_reject_an_oversized_group ... ok
+test routes::backup::batch::batch_rejects_duplicate_keys_and_truncated_payload_without_marking_completion ... ok
+test routes::backup::batch::batch_upload_preserves_per_file_hashes_and_replay_identity ... ok
+test processor::import::test_webdav_import_waits_for_active_uploads_before_claiming ... ok
+test routes::backup::batch::fifty_megabyte_batch_streams_beyond_the_json_body_limit ... ok
+test routes::auth::password_change_and_logout_all_revoke_access_refresh_and_media_tickets ... ok
+test routes::faces::crop_version_tracks_detection_identity_and_source ... ok
+test routes::backup::batch::interrupted_batch_retains_confirmed_files_and_can_retry_the_rest ... ok
+test routes::backup::dropped_chunk_upload_releases_writing_claim_via_drop_guard ... ok
+test routes::backup::matching_legacy_upload_is_upgraded_to_the_lossless_manifest ... ok
+test routes::backup::batch::fragmented_batch_coalesces_disk_work_and_preserves_file_boundaries ... ok
+test routes::backup::replacement_waits_for_active_chunk_without_changing_old_job ... ok
+test routes::backup::resumable_backup_upload_is_device_scoped_and_idempotent ... ok
+test routes::backup::writing_upload_rejects_cancellation_until_chunk_finalization ... ok
+test routes::client::capabilities_exposes_version_extensions_features_and_backup_limits ... ok
+test routes::duplicates::list_canonicalizes_identical_sets_before_cursor_pagination ... ok
+test routes::duplicates::list_only_returns_groups_with_two_visible_items ... ok
+test routes::map::test_cluster_precision_bits_for_zoom ... ok
+test routes::faces::face_groups_are_filtered_to_media_access_and_admin_can_merge ... ok
+test routes::backup::progressing_backup_renews_idle_deadline_and_active_write_survives_expiry ... ok
+test routes::faces::face_groups_are_paginated_by_descending_media_count ... ok
+test routes::faces::inaccessible_representative_uses_weighted_visible_face_score ... ok
+test routes::map::selected_cluster_includes_accessible_members_outside_viewport ... ok
+test routes::map::test_map_bounds_still_reject_non_finite_coordinates ... ok
+test routes::map::test_map_clusters_accepts_leaflet_repeated_world_bounds ... ok
+test routes::auth::temporary_admin_credentials_apply_only_to_the_reset_process ... ok
+test routes::faces::rejection_does_not_accept_hidden_faces_or_widen_a_changed_selection ... ok
+test routes::map::test_map_clusters_all_media_in_single_cluster ... ok
+test routes::import::local_import_status_reports_distinct_imported_media_separately_from_source_files ... ok
+test routes::map::authenticated_map_reads_publish_the_same_version ... ok
+test routes::map::test_map_clusters_antimeridian_bounds ... ok
+test routes::faces::rejecting_a_detection_is_admin_only_global_precise_and_survives_redetection ... ok
+test routes::map::test_map_clusters_empty_bounds_returns_empty ... ok
+test routes::map::test_map_clusters_empty_database ... ok
+test routes::map::test_map_clusters_excludes_each_zero_coordinate ... ok
+test routes::map::test_rtree_query_performance ... ok
+test routes::map::test_map_clusters_excludes_zero_coordinates ... ok
+test routes::map::test_map_clusters_access_control ... ok
+test routes::map::test_map_clusters_media_outside_bounds_excluded ... ok
+test routes::file_stream::public_share_media_uses_the_shared_bounded_range_stream ... ok
+test routes::file_stream::saturated_media_streams_wait_and_complete_when_a_slot_is_released ... ok
+test routes::map::test_map_clusters_representative_is_most_recent ... ok
+test routes::map::test_map_clusters_performance_with_large_dataset ... ok
+test routes::backup::new_operation_replaces_same_device_asset_and_preserves_old_retry ... ok
+test routes::map::test_map_clusters_updates_within_300ms ... ok
+test routes::map::test_map_media_wraps_repeated_antimeridian_bounds ... ok
+test routes::map::test_map_clusters_performance_with_10k_media_under_2s ... ok
+test routes::media::demanded_claim_obeys_job_guards_and_stale_release_cannot_undo_admin_cancel ... ok
+test routes::media::test_media_text_is_removed_when_media_is_deleted ... ok
+test routes::map::test_map_clusters_single_media ... ok
+test routes::map::test_map_clusters_zoom_affects_granularity ... ok
+test routes::media::converted_preview_uses_the_atomically_persisted_generation_path ... ok
+test routes::media::image_preview_prefers_published_preview_regardless_of_original_format ... ok
+test routes::media::individual_media_endpoints_reject_traversal_in_stored_paths ... ok
+test routes::media::individual_media_endpoints_require_access_and_honor_original_cache_and_ranges ... ok
+test routes::media::manual_gps_update_recomputes_or_clears_place_fields ... ok
+test routes::media::media_delete_accepts_media_ids_batch ... ok
+test routes::media::media_update_requires_owner_access_and_validates_date_taken ... ok
+test routes::ai::failed_jobs_can_be_cleaned_and_restarted_for_every_ai_feature ... ok
+test routes::media::missing_image_requeues_once_and_trash_only_serves_published_preview ... ok
+test routes::media::preview_tickets_hide_conversion_and_cannot_authorize_original_downloads ... ok
+test routes::media::removed_media_asset_batch_endpoints_are_not_routable ... ok
+test routes::media::test_timeline_jump_can_page_newer_media ... ok
+test routes::ai::manual_start_queues_a_new_attempt_after_failure_for_every_ai_feature ... ok
+test routes::media::test_timeline_marker_anchor_fills_page_across_periods ... ok
+test routes::media::test_timeline_markers_respect_media_type ... ok
+test routes::media::test_timeline_media_type_filter ... ok
+test routes::media::missing_media_artifacts_queue_one_repair_and_are_rebuilt_from_the_original ... ok
+test routes::media::test_timeline_page_contains_the_complete_group_period ... ok
+test routes::media::test_timeline_reverse_pagination_does_not_repeat_media ... ok
+test routes::media::test_timeline_search_filters_before_grouping_and_pagination ... ok
+test routes::media::thumbnail_endpoints_require_a_persisted_thumbnail_reference ... ok
+test routes::media::thumbnail_readiness_preserves_access_checks_and_recovers_after_publication ... ok
+test routes::media::timeline_classification_filters_allow_overlap_and_enforce_access ... ok
+test routes::media::timeline_list_handles_non_ascii_date_taken_without_panicking ... ok
+test routes::media::timeline_requires_a_bounded_nonzero_limit ... ok
+test routes::media::video_preview_uses_persisted_path_not_extension_and_preserves_original_access ... ok
+test routes::media_load::hinted_get_supersedes_work_and_only_its_owner_can_end_it ... ok
+test routes::metadata::metadata_clean_removes_generated_data_without_regenerating_it ... ok
+test routes::metadata::image_aesthetics_queueing_uses_its_result_table_and_explicit_eligibility ... ok
+test routes::metadata::metadata_generate_requires_administrator ... ok
+test routes::metadata::metadata_status_returns_complete_failure_diagnostics ... ok
+test routes::metadata::metadata_cancel_stops_queued_and_processing_jobs_without_allowing_a_late_completion ... ok
+test routes::places::invalid_place_identifiers_and_limits_are_rejected ... ok
+test routes::places::place_cover_uses_hybrid_score_and_detail_paginates ... ok
+test routes::metadata::metadata_clean_clears_durable_ai_input_records ... ok
+test routes::places::places_are_access_filtered_and_preserve_nullable_state_identity ... ok
+test routes::places::thumbnail_requires_a_persisted_thumbnail_reference ... ok
+test routes::users::database_rejects_direct_reserved_admin_deactivation_and_deletion ... ok
+test routes::public::public_share_enforces_trash_state_sharer_active_and_album_media_access ... ok
+test routes::metadata::metadata_clean_commits_derived_tree_cleanup_to_the_generic_journal ... ok
+test runtime::bootstrap::compose_llm_address_resolves_to_a_declared_service ... ok
+test routes::metadata::metadata_clean_removes_ai_jobs_results_and_similarity_index ... ok
+test runtime::bootstrap::http_startup_and_journal_coordinator_do_not_wait_for_outer_durable_admission ... ok
+test routes::public::shared_thumbnail_distinguishes_readiness_from_access_and_missing_files ... ok
+test runtime::bootstrap::momento_container_places_runtime_temporary_files_on_the_data_volume ... ok
+test runtime::bootstrap::file_bootstrap_removes_only_the_reserved_config_update_temporary ... ok
+test runtime::bootstrap::runtime_builder_does_not_create_a_missing_data_directory ... ok
+test runtime::bootstrap::journal_mutation_registry_covers_every_active_mutation_owner ... ok
+test runtime::bootstrap::runtime_builder_creates_every_writable_storage_root_before_publication ... ok
+test runtime::bootstrap::runtime_builder_rejects_a_config_changed_after_initial_read ... ok
+test runtime::bootstrap::runtime_builder_holds_an_exclusive_lifetime_lock_on_the_data_directory ... ok
+test runtime::bootstrap::runtime_builder_rejects_orphan_and_truncated_sqlite_bootstrap_files ... ok
+test runtime::bootstrap::runtime_builder_rejects_an_existing_schema_that_needs_migration ... ok
+test routes::share::album_sharing_requires_owner_access_and_updates_recipient_access ... ok
+test runtime::bootstrap::runtime_builder_rejects_static_storage_that_overlaps_private_data ... ok
+test runtime::bootstrap::runtime_builder_publishes_named_executor_and_network_workers ... ok
+test runtime::bootstrap::runtime_log_events_are_written_only_by_file_workers_and_count_oversize_drops ... ok
+test routes::metadata::start_all_queues_only_features_with_prepared_work ... ok
+test routes::share::direct_media_sharing_validates_and_upserts_recipient_access ... ok
+test runtime::control::ai_finalization_retains_changes_before_either_worker_begins_waiting ... ok
+test runtime::control::business_modules_do_not_create_independent_rust_tasks_or_threads ... ok
+test runtime::control::ai_finalization_wake_notifies_deduplicate_and_face_workers ... ok
+test routes::share::password_protected_public_shares_use_a_path_scoped_secure_session_cookie ... ok
+test runtime::control::backup_priority_wakes_a_background_caller_already_waiting_for_capacity ... ok
+test routes::share::password_verification_rejects_expired_links ... ok
+test routes::share::public_link_creation_requires_owner_access_and_valid_options ... ok
+test runtime::control::backup_throttles_background_without_blocking_imports_receipts_or_cleanup ... ok
+test routes::share::public_share_password_verification_is_rate_limited ... ok
+test runtime::control::durable_workers_claim_and_finish_work_in_rolling_lanes ... ok
+test routes::trash::trash_empty_skips_conflicting_row_via_savepoint_and_deletes_other_rows ... ok
+test routes::trash::trash_list_and_restore_use_bounded_owned_database_results ... ok
+test routes::users::concurrency_override_is_admin_only_and_can_be_cleared ... ok
+test routes::trash::trash_thumbnail_requires_matching_deleted_media_access ... ok
+test routes::users::reserved_admin_cannot_be_deactivated_or_deleted_by_another_administrator ... ok
+test routes::users::user_update_requires_the_target_user_id_in_the_json_body ... ok
+test runtime::control::scheduler_registries_have_the_exact_source_owned_members ... ok
+test runtime::control::backup_verification_leaves_capacity_for_incoming_writes_and_background_progress ... ok
+test runtime::control::cancelled_durable_waiters_release_the_turn_and_shutdown_wakes_the_queue ... ok
+test runtime::control::connection_admission_is_non_waiting_and_uses_the_derived_limit ... ok
+test runtime::control::control_wakeups_are_versioned_and_level_triggered ... ok
+test runtime::control::durable_admission_is_bounded_and_released_without_a_queue_command ... ok
+test runtime::control::durable_admission_is_fifo_even_when_new_work_polls_before_the_woken_waiter ... ok
+test runtime::control::durable_claim_registry_accounts_for_detached_outbound_and_result_claims ... ok
+test runtime::control::durable_claim_tokens_are_unique_and_unregister_on_drop ... ok
+test runtime::sizing::default_runtime_passes_pre_spawn_allocation_and_descriptor_checks ... ok
+test runtime::sizing::documented_default_configuration_fits_runtime_budget ... ok
+test runtime::sizing::executor_queue_and_registry_capacities_are_derived ... ok
+test runtime::sizing::magick_quota_is_validated_and_carried_to_runtime ... ok
+test runtime::sizing::network_and_storage_counts_are_independent_and_budget_all_thread_stacks ... ok
+test runtime::sizing::over_budget_error_reports_one_field_at_a_time_feasible_worker_counts ... ok
+test runtime::sizing::worker_count_boundaries_are_enforced_before_derivation ... ok
+test temporary::tests::exit_child ... ok
+test temporary::tests::fixtures_live_below_build_tmp_and_cleanup_on_drop ... ok
+test temporary::tests::process_exit_cleans_retained_fixtures_after_success_and_failure ... ok
+test runtime::control::graceful_shutdown_waits_for_active_admissions_before_stopping ... ok
+test test_utils::test_create_test_db ... ok
+test test_utils::test_create_test_db_on_a_mounted_filesystem_under_two_seconds ... ok
+test test_utils::test_create_test_media ... ok
+test runtime::control::http_capacity_waits_release_resources_on_cancellation_and_shutdown ... ok
+test test_utils::test_create_test_media_with_gps ... ok
+test test_utils::test_create_test_user ... ok
+test test_utils::test_multiple_media_with_gps ... ok
+test utils::embedding::cosine_similarity_rejects_invalid_vectors ... ok
+test utils::embedding::float32_embedding_blob_round_trips ... ok
+test test_utils::test_sequential_id_generation ... ok
+test runtime::control::outbound_stream_admission_is_bounded_separately_from_durable_work ... ok
+test runtime::control::request_admission_converts_once_to_a_separately_bounded_stream_session ... ok
+test runtime::control::request_admission_is_non_waiting_and_uses_the_derived_limit ... ok
+test runtime::control::scheduler_quiescing_rejects_new_admission_and_wakes_waiters ... ok
+test runtime::control::shutdown_deadline_reports_exact_registered_durable_claims ... ok
+test runtime::control::shutdown_state_transitions_are_strictly_ordered ... ok
+test runtime::control::shutdown_states_reject_only_new_claims_until_stopped ... ok
+test runtime::control::stream_capacity_wait_is_interrupted_by_shutdown ... ok
+test runtime::control::backup_priority_survives_overlapping_requests_and_expires_after_idle ... ok
+test runtime::control::throttled_background_sources_keep_fifo_order ... ok
+test webdav::auth_cache::expired_entry_misses ... ok
+test webdav::auth_cache::invalidate_user_removes_only_that_users_entry ... ok
+test webdav::auth_cache::lookup_after_insert_hits ... ok
+test webdav::auth_cache::lookup_with_different_digest_misses_and_keeps_entry ... ok
+test runtime::http_server::owned_http1_server_aborts_a_stuck_request_at_the_shutdown_deadline ... ok
+test runtime::http_server::owned_http1_server_enforces_header_count_and_graceful_connection_shutdown ... ok
+test runtime::http_server::owned_http1_server_times_out_socket_idle_phases_but_pauses_for_handler_work ... ok
+test webdav::handler::test_completed_upload_paths_require_a_complete_mutation ... ok
+test webdav::handler::test_internal_processing_path_is_reserved_after_percent_decoding ... ok
+test webdav::handler::test_only_staging_mutations_block_import_claims ... ok
+test webdav::auth_cache::compute_digest_rejects_oversized_input_as_invalid_input ... ok
+test webdav::handler::test_response_body_owns_request_permit_until_dropped ... ok
+test webdav::handler::test_upload_size_validation_accepts_undeclared_put_and_bounds_declared_sizes ... ok
+test webdav::auth_cache::separate_caches_produce_different_digests_for_same_input ... ok
+test webdav::handler::propfind_streams_depth_zero_one_and_infinity_across_entry_batches ... ok
+test webdav::handler::startup_resumes_a_prepared_directory_copy_before_generic_rollback ... ok
+test test_utils::test_create_test_app ... ok
+test webdav::handler::test_photosync_upload_sequence_preserves_webdav_mount_path ... ok
+test webdav::handler::webdav_collections_empty_files_and_large_frames_use_executor_journals ... ok
+test webdav::auth::webdav_auth_version_bump_via_logout_all_and_direct_sql_forces_miss ... ok
+test webdav::auth::webdav_cache_ttl_expiry_forces_reverification_and_rate_limit_check ... ok
+test webdav::auth::webdav_concurrent_cold_burst_succeeds_with_identity_limit_one ... ok
+test webdav::auth::webdav_deactivation_via_api_and_direct_sql_rejects_within_ttl ... ok
+test webdav::auth::webdav_must_change_password_flag_rejects_cached_user_within_ttl ... ok
+test webdav::auth::webdav_password_authentication_is_rate_limited ... ok
+test webdav::auth::webdav_password_change_invalidates_cached_credentials_within_ttl ... ok
+test webdav::auth::webdav_rejects_users_with_pending_password_change_or_admin_reset ... ok
+test webdav::auth::webdav_sequential_valid_requests_succeed_with_identity_limit_one ... ok
+test webdav::auth::webdav_wrong_password_after_cache_fill_is_counted_and_rate_limited ... ok
+test webdav::integration::test_authenticated_non_default_mount_enforces_limit_and_stages_upload ... ok
+
+test result: ok. 641 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 143.02s
+
+=== 2026-12-01T01:04:25-05:00 web lint/tsc/test/build ===
+
+> @momento/web@0.1.0 lint /home/zyin/dev/momento/src/frontend
+> eslint .
+
+
+/home/zyin/dev/momento/src/frontend/components/ui/GlassSurface.tsx
+  7:14  warning  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+✖ 1 problem (0 errors, 1 warning)
+
+
+> @momento/web@0.1.0 test /home/zyin/dev/momento/src/frontend
+> vitest run
+
+
+ RUN  v3.2.7 /home/zyin/dev/momento/src/frontend
+
+(node:2970494) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970500) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970495) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970497) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970496) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970513) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970525) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970498) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970526) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/auth/PasswordChangeForm.test.tsx (5 tests) 200ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > shows a refresh action when an open Admin tab loses deployed page assets
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/hooks/useTimeline.test.tsx (4 tests) 310ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > renders the timeline filters for /timeline/documents
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects an administrator from the Admin root to Import
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/pages/Timeline.test.tsx (11 tests) 245ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/pages/Trash.test.tsx (2 tests) 215ms
+ ✓ ../../tests/frontend/components/layout/Sidebar.test.tsx (5 tests) 298ms
+stdout | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.refreshUsage (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:104:31)
+    at subscribe (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:88:15)
+    at subscribeToStore (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:16139:10)
+    at commitHookEffectListMount (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+
+ ✓ ../../tests/frontend/App.test.tsx (9 tests) 314ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/mediaCache.test.ts (8 tests) 551ms
+   ✓ accounts for face crops in evictions and namespace clears  505ms
+ ✓ ../../tests/frontend/components/admin/UserManagement.test.tsx (7 tests) 382ms
+ ✓ ../../tests/frontend/hooks/useMapClusters.test.tsx (4 tests) 505ms
+ ✓ ../../tests/frontend/components/viewer/Lightbox.test.tsx (16 tests) 527ms
+ ✓ ../../tests/frontend/hooks/useProgressiveImage.test.tsx (3 tests) 744ms
+   ✓ keeps the thumbnail visible during preview decode or failure (true)  320ms
+   ✓ keeps the thumbnail visible during preview decode or failure (false)  308ms
+(node:2970840) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2970861) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Places.test.tsx (6 tests) 695ms
+ ✓ ../../tests/frontend/pages/Settings.test.tsx (6 tests) 892ms
+   ✓ shows live cache usage, changes from another tab, and an immediate clear  558ms
+(node:2970926) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Deduplicate.test.tsx (5 tests) 251ms
+ ✓ ../../tests/frontend/components/albums/AlbumView.test.tsx (5 tests) 200ms
+ ✓ ../../tests/frontend/pages/Faces.test.tsx (11 tests) 980ms
+   ✓ Faces page > rejects one group without reloading surviving or deleted thumbnails  318ms
+(node:2971031) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Login.test.tsx (2 tests) 202ms
+ ✓ ../../tests/frontend/components/albums/AddToAlbumModal.test.tsx (2 tests) 239ms
+ ✓ ../../tests/frontend/components/admin/MetadataPanel.test.tsx (6 tests) 223ms
+ ✓ ../../tests/frontend/components/viewer/MediaDetails.test.tsx (5 tests) 146ms
+ ✓ ../../tests/frontend/components/layout/Layout.test.tsx (2 tests) 153ms
+ ✓ ../../tests/frontend/components/albums/AlbumList.test.tsx (2 tests) 229ms
+ ✓ ../../tests/frontend/components/viewer/ThumbnailStrip.test.tsx (2 tests) 191ms
+ ✓ ../../tests/frontend/components/map/MapView.test.tsx (6 tests) 196ms
+ ✓ ../../tests/frontend/components/admin/ImportPanel.test.tsx (3 tests) 142ms
+ ✓ ../../tests/frontend/components/common/PageErrorBoundary.test.tsx (6 tests) 144ms
+(node:2971094) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2971135) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | ../../tests/frontend/context/AuthContext.test.tsx > AuthProvider > clears the session and redirects to login after a 403 response
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.resize (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:374:16)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/mediaCache.ts:13:48
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+(node:2971168) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useMediaStreamURL.test.tsx (2 tests) 125ms
+stdout | ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts > falls back to memory when IndexedDB cannot open
+Media cache unavailable Error: unavailable
+    at FDBFactory.<anonymous> (/home/zyin/dev/momento/tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts:111:11)
+    at FDBFactory.mockCall (file:///home/zyin/dev/momento/node_modules/.pnpm/@vitest+spy@3.2.7/node_modules/@vitest/spy/dist/index.js:96:15)
+    at FDBFactory.open (file:///home/zyin/dev/momento/node_modules/.pnpm/tinyspy@4.0.4/node_modules/tinyspy/dist/index.js:47:80)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:33
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.read (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:234:31)
+    at loadMediaAsset (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:31:33)
+    at /home/zyin/dev/momento/tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts:125:11
+
+(node:2971169) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts (8 tests) 105ms
+ ✓ ../../tests/frontend/context/AuthContext.test.tsx (5 tests) 127ms
+ ✓ ../../tests/frontend/hooks/usePollingStatus.test.tsx (1 test) 121ms
+(node:2971129) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2971303) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/CollectionCard.test.tsx (3 tests) 112ms
+ ✓ ../../tests/frontend/context/ThemeContext.test.tsx (3 tests) 94ms
+ ✓ ../../tests/frontend/components/ui/MediaTile.test.tsx (4 tests) 135ms
+ ✓ ../../tests/frontend/pages/admin/AdminLayout.test.tsx (4 tests) 118ms
+ ✓ ../../tests/frontend/components/timeline/TimelineView.test.tsx (3 tests) 118ms
+ ✓ ../../tests/frontend/components/ui/SelectionBar.test.tsx (2 tests) 107ms
+ ✓ ../../tests/frontend/components/ui/SearchField.test.tsx (2 tests) 109ms
+ ✓ ../../tests/frontend/components/timeline/PhotoGrid.test.tsx (2 tests) 101ms
+ ✓ ../../tests/frontend/components/ui/Dialog.test.tsx (2 tests) 114ms
+ ✓ ../../tests/frontend/components/timeline/TimelineScrubber.test.tsx (1 test) 91ms
+ ✓ ../../tests/frontend/components/layout/PageLayout.test.tsx (2 tests) 86ms
+ ✓ ../../tests/frontend/components/ui/PageState.test.tsx (3 tests) 90ms
+ ✓ ../../tests/frontend/pages/Map.test.tsx (1 test) 86ms
+ ✓ ../../tests/frontend/components/ui/Button.test.tsx (3 tests) 83ms
+ ✓ ../../tests/frontend/components/admin/AiPanel.test.tsx (10 tests) 2370ms
+   ✓ AiPanel > renders one status-table row per feature with the five requested job states  353ms
+   ✓ AiPanel > requires confirmation before cleaning a feature  312ms
+   ✓ AiPanel > surfaces status errors, clean errors, and non-success per-feature outcomes  390ms
+ ✓ ../../tests/frontend/api/client.test.ts (7 tests) 69ms
+ ✓ ../../tests/frontend/lib/map/mapTileCache.test.ts (4 tests) 70ms
+ ✓ ../../tests/frontend/components/layout/AndroidAppDownloadLink.test.tsx (2 tests) 74ms
+ ✓ ../../tests/frontend/components/layout/Header.test.tsx (1 test) 64ms
+ ✓ ../../tests/frontend/components/admin/AdminComponents.test.tsx (2 tests) 65ms
+ ✓ ../../tests/frontend/components/ui/GlassSurface.test.tsx (2 tests) 60ms
+ ✓ ../../tests/frontend/components/common/ConfirmationDialog.test.tsx (1 test) 75ms
+(node:2971606) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/map/MapClusterMarkers.test.tsx (1 test) 58ms
+ ✓ ../../tests/frontend/hooks/useTimelineNavigation.test.tsx (10 tests) 41ms
+ ✓ ../../tests/frontend/hooks/useInfiniteScroll.test.tsx (2 tests) 30ms
+ ✓ ../../tests/frontend/components/map/clusterIcon.test.ts (2 tests) 16ms
+ ✓ ../../tests/frontend/components/viewer/ManagedLightbox.test.tsx (1 test) 20ms
+ ✓ ../../tests/frontend/hooks/useCurrentLocation.test.ts (4 tests) 25ms
+ ✓ ../../tests/frontend/hooks/useLightbox.test.tsx (2 tests) 13ms
+ ✓ ../../tests/frontend/lib/theme.test.ts (4 tests) 15ms
+(node:2971819) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useMediaSelection.test.tsx (2 tests) 14ms
+ ✓ ../../tests/frontend/styles/palette.test.ts (26 tests) 7ms
+ ✓ ../../tests/frontend/components/media/MediaSelectionOverlay.test.tsx (2 tests) 17ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadScheduler.test.ts (2 tests) 11ms
+ ✓ ../../tests/frontend/api/faces/index.test.ts (3 tests) 5ms
+ ✓ ../../tests/frontend/hooks/useTheme.test.tsx (1 test) 10ms
+ ✓ ../../tests/frontend/api/media/index.test.ts (6 tests) 6ms
+ ✓ ../../tests/frontend/api/map.test.ts (7 tests) 6ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadSession.test.ts (1 test) 6ms
+ ✓ ../../tests/frontend/api/ai.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/api/places/index.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/api/admin.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/objectUrlCache.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/lib/map/tileGrid.test.ts (1 test) 5ms
+ ✓ ../../tests/frontend/lib/timelinePresentation.test.ts (5 tests) 4ms
+ ✓ ../../tests/frontend/api/duplicates.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/api/albums.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/usageFormat.test.ts (6 tests) 3ms
+ ✓ ../../tests/frontend/components/admin/cron.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/api/auth.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/lib/queryKeys.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/lib/mediaFormat.test.ts (9 tests) 2ms
+ ✓ ../../tests/frontend/lib/mediaLoading/viewerLoadPlan.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/api/metadata.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/context/theme.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/api/trash/index.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/lib/version.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/hooks/useAlbums.test.ts (1 test) 1ms
+
+ Test Files  88 passed (88)
+      Tests  345 passed (345)
+   Start at  01:04:29
+   Duration  4.47s (transform 1.70s, setup 0ms, collect 11.33s, tests 14.30s, environment 24.29s, prepare 4.49s)
+
+
+> @momento/web@0.1.0 build /home/zyin/dev/momento/src/frontend
+> bash tooling/build.sh
+
+Scope: all 2 workspace projects
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +364
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 364, reused 0, downloaded 364, added 364, done
+.../esbuild@0.25.12/node_modules/esbuild postinstall$ node install.js
+.../esbuild@0.25.12/node_modules/esbuild postinstall: Done
+
+devDependencies:
++ turbo 2.7.5
+
+Done in 1.2s
+vite v6.4.1 building for production...
+
+(!) outDir /home/zyin/dev/momento/build/frontend/run.PohSoh/export is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+✓ 1974 modules transformed.
+rendering chunks...
+computing gzip size...
+../../../export/index.html                                      0.70 kB │ gzip:   0.37 kB
+../../../export/assets/Map-Dgihpmma.css                        15.04 kB │ gzip:   6.38 kB
+../../../export/assets/index-Bjh9ge3l.css                      43.73 kB │ gzip:   8.64 kB
+../../../export/assets/useQuery-tyde9OWf.js                     0.10 kB │ gzip:   0.11 kB
+../../../export/assets/x-BYbiur41.js                            0.33 kB │ gzip:   0.26 kB
+../../../export/assets/ConfirmationDialog-B9DJo2If.js           0.51 kB │ gzip:   0.34 kB
+../../../export/assets/PhotoGrid-DZRrdalr.js                    0.54 kB │ gzip:   0.36 kB
+../../../export/assets/play-BfL36Jz4.js                         0.74 kB │ gzip:   0.38 kB
+../../../export/assets/PageLayout-BoeJPNXD.js                   0.90 kB │ gzip:   0.46 kB
+../../../export/assets/useInfiniteScroll-ClIDDJhV.js            1.59 kB │ gzip:   0.72 kB
+../../../export/assets/SelectionBar-k9X1Bi2-.js                 1.87 kB │ gzip:   0.98 kB
+../../../export/assets/PasswordChangeForm-e3sZ98oh.js           2.48 kB │ gzip:   1.13 kB
+../../../export/assets/useCollectionScrollAnchor-mAMFMtyP.js    2.64 kB │ gzip:   1.27 kB
+../../../export/assets/Dialog-ChuxPZIg.js                       2.90 kB │ gzip:   1.34 kB
+../../../export/assets/useMediaSelection-BvqQ1rMG.js            3.01 kB │ gzip:   1.08 kB
+../../../export/assets/useMutation-CDurGzw5.js                  3.10 kB │ gzip:   1.27 kB
+../../../export/assets/useMediaStreamURL-1jcCNsxT.js            3.93 kB │ gzip:   1.73 kB
+../../../export/assets/Login-C4CINiIo.js                        4.16 kB │ gzip:   1.69 kB
+../../../export/assets/CollectionCard-DFi8H7jJ.js               4.36 kB │ gzip:   1.81 kB
+../../../export/assets/Trash-CVgiseoy.js                        4.36 kB │ gzip:   2.03 kB
+../../../export/assets/Places-DskvkoMB.js                       5.87 kB │ gzip:   2.25 kB
+../../../export/assets/Deduplicate-iK5KYR8r.js                  6.31 kB │ gzip:   2.71 kB
+../../../export/assets/Settings-CR897lkA.js                     7.61 kB │ gzip:   2.69 kB
+../../../export/assets/MediaTile-Dqv_F-DJ.js                    9.23 kB │ gzip:   3.32 kB
+../../../export/assets/Albums-Co5D9ui2.js                      10.38 kB │ gzip:   4.03 kB
+../../../export/assets/queryKeys-DJUOnnAX.js                   11.43 kB │ gzip:   4.02 kB
+../../../export/assets/Faces-DEFNoF4G.js                       12.65 kB │ gzip:   4.68 kB
+../../../export/assets/useLightbox-COseR31G.js                 19.15 kB │ gzip:   6.86 kB
+../../../export/assets/Timeline-lafrQ-iD.js                    26.17 kB │ gzip:   8.95 kB
+../../../export/assets/AdminLayout-DVl8NsOj.js                 33.00 kB │ gzip:   9.66 kB
+../../../export/assets/Map-BkKsy9qh.js                        169.21 kB │ gzip:  50.94 kB
+../../../export/assets/index-CiAGTvTN.js                      351.05 kB │ gzip: 115.62 kB
+✓ built in 1.56s
+=== 2026-12-01T01:04:39-05:00 android verify ===
+Reusing Android toolchain image momento-android-toolchain:android-builder-1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+Downloading https://downloads.gradle.org/distributions/gradle-8.11.1-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:kspDebugKotlin
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeLibDexDebug
+> Task :app:mergeExtDexDebug
+> Task :app:mergeDebugNativeLibs
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libdatastore_shared_counter.so. Run with --info option to learn more.
+
+> Task :app:processDebugAndroidTestManifest
+> Task :app:generateDebugAndroidTestBuildConfig
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:generateDebugAndroidTestResources
+> Task :app:javaPreCompileDebugAndroidTest
+> Task :app:mergeDebugAndroidTestShaders
+> Task :app:compileDebugAndroidTestShaders NO-SOURCE
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:desugarDebugAndroidTestFileDependencies
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:processDebugAndroidTestResources
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:extractProguardFiles
+> Task :app:mergeExtDexDebugAndroidTest
+
+> Task :app:compileDebugKotlin
+w: file:///build/workspace/src/android/app/src/main/java/io/github/yzard/momento/core/cache/MediaCacheInterceptor.kt:36:31 Condition is always 'true'.
+w: file:///build/workspace/src/android/app/src/main/java/io/github/yzard/momento/feature/map/CurrentLocation.kt:20:8 'class CancellationSignal : Any' is deprecated. Deprecated in Java.
+w: file:///build/workspace/src/android/app/src/main/java/io/github/yzard/momento/feature/map/CurrentLocation.kt:49:28 'constructor(): CancellationSignal' is deprecated. Deprecated in Java.
+w: file:///build/workspace/src/android/app/src/main/java/io/github/yzard/momento/feature/map/CurrentLocation.kt:52:43 'static fun getCurrentLocation(p0: LocationManager, p1: String, p2: CancellationSignal?, p3: Executor, p4: Consumer<Location!>): Unit' is deprecated. Deprecated in Java.
+w: file:///build/workspace/src/android/app/src/main/java/io/github/yzard/momento/feature/map/CurrentLocation.kt:107:41 Condition is always 'true'.
+
+> Task :app:compileDebugJavaWithJavac
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+
+
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugLintReportModel
+> Task :app:kspDebugAndroidTestKotlin
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:kspDebugUnitTestKotlin
+> Task :app:compileDebugAndroidTestKotlin
+> Task :app:compileDebugAndroidTestJavaWithJavac
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeDebugAndroidTestGlobalSynthetics
+> Task :app:processDebugAndroidTestJavaRes
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:assembleDebugAndroidTest
+
+> Task :app:compileDebugUnitTestKotlin
+w: file:///build/workspace/tests/android/io/github/yzard/momento/feature/backup/BackupChunkTransferTest.kt:69:51 'fun create(contentType: MediaType?, content: String): ResponseBody' is deprecated. Moved to extension function. Put the 'content' argument first to fix Java.
+
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+MomentoApiContractTest > collectionThumbnailsUseBinaryGetRoutes FAILED
+    java.lang.NoSuchMethodException at MomentoApiContractTest.kt:77
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
+
+292 tests completed, 1 failed
+
+> Task :app:testDebugUnitTest FAILED
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+81 actionable tasks: 81 executed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///build/workspace/src/android/app/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 1m 54s
+Build did not complete cleanly. Diagnostics retained in /home/zyin/dev/momento/build/android/run.R6re8X

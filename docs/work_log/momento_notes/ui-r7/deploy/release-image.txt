@@ -1,0 +1,5 @@
+zhuoyin/momento:20261206-a8a7f22 sha256:e21e26f0d651b37fd824ffce2c521089a274c169a6306b609bdbdf8bd1a409ad
+zhuoyin/momento:latest sha256:e21e26f0d651b37fd824ffce2c521089a274c169a6306b609bdbdf8bd1a409ad
+dist/android/momento-client-android-1.0.32.apk 16939664 bytes
+b7d53b539add3d0c2cad3bdc52270e66eccf29220d26d62f515ebf5a60399cbc  dist/android/momento-client-android-1.0.32.apk
+aapt: io.github.yzard.momento versionName=1.0.32 versionCode=1000032

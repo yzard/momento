@@ -1,0 +1,2 @@
+zhuoyin/momento:20261206-06a4d1b sha256:b3d9e5ea35e64cd22caaf0a431fa41c46af90155ae31bcd40a03291c23ee9f9e
+zhuoyin/momento:latest sha256:b3d9e5ea35e64cd22caaf0a431fa41c46af90155ae31bcd40a03291c23ee9f9e

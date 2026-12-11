@@ -1,0 +1,75 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1mindex 3f63bd3..4fb865e 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[36m@@ -42,7 +42,6 @@[m [mimport androidx.compose.ui.layout.ContentScale[m
+ import androidx.compose.ui.unit.dp[m
+ import androidx.compose.ui.semantics.contentDescription[m
+ import androidx.compose.ui.semantics.semantics[m
+[31m-import io.github.yzard.momento.app.designsystem.MomentoCollectionCard[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+ import io.github.yzard.momento.app.navigation.LibraryChange[m
+ import io.github.yzard.momento.core.data.MomentoRepository[m
+[36m@@ -77,11 +76,6 @@[m [mfun placeGridColumns(widthDp: Int): Int = when {[m
+ [m
+ fun placeRegion(place: Place): String = listOfNotNull(place.state, place.country).joinToString(", ")[m
+ [m
+[31m-fun placeCardRegion(place: Place): String = listOfNotNull([m
+[31m-    place.state?.takeIf { it.isNotBlank() },[m
+[31m-    place.country.takeIf { it.isNotBlank() }?.replace(' ', '\u00a0'),[m
+[31m-).joinToString(", ")[m
+[31m-[m
+ fun placeDetailSubtitle(place: Place): String =[m
+     listOf(placeRegion(place), "${place.mediaCount} media").filter { it.isNotEmpty() }.joinToString(" · ")[m
+ [m
+[36m@@ -208,12 +202,18 @@[m [mprivate fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->[m
+             is RequestResult.Failure -> null[m
+         }[m
+     }[m
+[31m-    MomentoCollectionCard([m
+[31m-        aspectRatio = 3f / 2f,[m
+[31m-        accessibilityLabel = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media",[m
+[31m-        enabled = true,[m
+[31m-        selected = false,[m
+[31m-        onClick = select,[m
+[32m+[m[32m    val shape = RoundedCornerShape(16.dp)[m
+[32m+[m[32m    Box([m
+[32m+[m[32m        modifier = Modifier[m
+[32m+[m[32m            .fillMaxWidth()[m
+[32m+[m[32m            .aspectRatio(3f / 2f)[m
+[32m+[m[32m            .clip(shape)[m
+[32m+[m[32m            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)[m
+[32m+[m[32m            .background(MaterialTheme.colorScheme.surfaceVariant)[m
+[32m+[m[32m            .semantics {[m
+[32m+[m[32m                contentDescription = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media"[m
+[32m+[m[32m            }[m
+[32m+[m[32m            .clickable(onClick = select),[m
+     ) {[m
+         if (thumbnail != null) {[m
+             MomentoAsyncImage([m
+[36m@@ -231,20 +231,14 @@[m [mprivate fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->[m
+                 modifier = Modifier.align(Alignment.Center),[m
+             )[m
+         }[m
+[31m-        PlaceCardOverlay(place)[m
+[32m+[m[32m        MemoryCardOverlay([m
+[32m+[m[32m            title = place.city,[m
+[32m+[m[32m            subtitle = placeRegion(place),[m
+[32m+[m[32m            badge = "${place.mediaCount} media",[m
+[32m+[m[32m        )[m
+     }[m
+ }[m
+ [m
+[31m-@Composable[m
+[31m-internal fun PlaceCardOverlay(place: Place) {[m
+[31m-    MemoryCardOverlay([m
+[31m-        title = place.city,[m
+[31m-        subtitle = placeCardRegion(place),[m
+[31m-        badge = place.mediaCount.toString(),[m
+[31m-        subtitleMaxLines = 2,[m
+[31m-    )[m
+[31m-}[m
+[31m-[m
+ @Composable[m
+ internal fun PlaceDetailScreen([m
+     repository: MomentoRepository,[m

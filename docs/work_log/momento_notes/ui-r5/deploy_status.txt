@@ -1,0 +1,1 @@
+OK. Production runs 06a4d1b with signed Android 1.0.30, all release checks passed, and both Docker Hub tags match.

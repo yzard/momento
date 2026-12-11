@@ -1,0 +1,4 @@
+16923276 bytes dist/android/momento-client-android-1.0.28.apk
+0544381579e4494612dbed26f90bd90bee65ff9f7ff8747ac357135193e36928  dist/android/momento-client-android-1.0.28.apk
+SIGNATURE_OK
+package: name='io.github.yzard.momento' versionCode='1000028' versionName='1.0.28'

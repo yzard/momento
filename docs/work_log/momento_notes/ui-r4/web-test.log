@@ -1,0 +1,252 @@
+
+> @momento/web@0.1.0 test /home/zyin/dev/momento/src/frontend
+> vitest run
+
+
+ RUN  v3.2.7 /home/zyin/dev/momento/src/frontend
+
+(node:340148) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340146) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340166) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340143) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340147) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340145) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340205) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340193) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340144) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useTimeline.test.tsx (4 tests) 325ms
+ ✓ ../../tests/frontend/components/viewer/ThumbnailStrip.test.tsx (5 tests) 312ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/mediaCache.test.ts (8 tests) 554ms
+   ✓ accounts for face crops in evictions and namespace clears  507ms
+ ✓ ../../tests/frontend/components/admin/MetadataPanel.test.tsx (6 tests) 298ms
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > renders the timeline filters for /timeline/documents
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects an administrator from the Admin root to Import
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stderr | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stdout | ../../tests/frontend/App.test.tsx > App timeline routes > redirects a regular user away from a direct Admin URL
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.refreshUsage (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:104:31)
+    at subscribe (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:88:15)
+    at subscribeToStore (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:16139:10)
+    at commitHookEffectListMount (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/home/zyin/dev/momento/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+
+stderr | ../../tests/frontend/App.test.tsx > App theme routes > applies a stored dark theme to the login route
+Error: AggregateError
+    at Object.dispatchError (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:526:24)
+    at ClientRequest.<anonymous> (/home/zyin/dev/momento/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:514:20)
+    at emitErrorEvent (node:_http_client:115:11)
+    at Socket.socketErrorListener (node:_http_client:794:5)
+    at Socket.emit (node:events:514:20)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ ../../tests/frontend/App.test.tsx (9 tests) 418ms
+ ✓ ../../tests/frontend/hooks/useMapClusters.test.tsx (4 tests) 522ms
+ ✓ ../../tests/frontend/components/admin/UserManagement.test.tsx (7 tests) 522ms
+ ✓ ../../tests/frontend/hooks/useProgressiveImage.test.tsx (3 tests) 760ms
+   ✓ keeps the thumbnail visible during preview decode or failure (true)  325ms
+   ✓ keeps the thumbnail visible during preview decode or failure (false)  314ms
+ ✓ ../../tests/frontend/components/layout/Sidebar.test.tsx (11 tests) 724ms
+(node:340574) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/pages/Places.test.tsx (6 tests) 722ms
+(node:340536) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340739) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340733) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340747) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/hooks/useScheduledAsset.test.tsx (3 tests) 291ms
+ ✓ ../../tests/frontend/pages/Login.test.tsx (2 tests) 234ms
+ ✓ ../../tests/frontend/components/auth/PasswordChangeForm.test.tsx (5 tests) 284ms
+ ✓ ../../tests/frontend/pages/Settings.test.tsx (8 tests) 1118ms
+   ✓ shows live cache usage, changes from another tab, and an immediate clear  572ms
+ ✓ ../../tests/frontend/pages/Deduplicate.test.tsx (5 tests) 328ms
+ ✓ ../../tests/frontend/components/ui/MediaTile.test.tsx (5 tests) 1261ms
+   ✓ MediaTile > only requests a hover preview for video  1142ms
+ ✓ ../../tests/frontend/pages/Trash.test.tsx (2 tests) 255ms
+ ✓ ../../tests/frontend/pages/Faces.test.tsx (11 tests) 1267ms
+   ✓ Faces page > rejects one group without reloading surviving or deleted thumbnails  365ms
+ ✓ ../../tests/frontend/components/albums/AlbumView.test.tsx (5 tests) 314ms
+ ✓ ../../tests/frontend/pages/Timeline.test.tsx (11 tests) 330ms
+ ✓ ../../tests/frontend/components/layout/Layout.test.tsx (4 tests) 243ms
+ ✓ ../../tests/frontend/components/albums/AddToAlbumModal.test.tsx (2 tests) 279ms
+(node:340881) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340874) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:340936) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts > falls back to memory when IndexedDB cannot open
+Media cache unavailable Error: unavailable
+    at FDBFactory.<anonymous> (/home/zyin/dev/momento/tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts:136:11)
+    at FDBFactory.mockCall (file:///home/zyin/dev/momento/node_modules/.pnpm/@vitest+spy@3.2.7/node_modules/@vitest/spy/dist/index.js:96:15)
+    at FDBFactory.open (file:///home/zyin/dev/momento/node_modules/.pnpm/tinyspy@4.0.4/node_modules/tinyspy/dist/index.js:47:80)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:33
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.read (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:234:31)
+    at local (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:59:38)
+    at resolveMediaAsset (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/loadMediaAsset.ts:73:10)
+
+ ✓ ../../tests/frontend/components/map/MapView.test.tsx (6 tests) 258ms
+stdout | ../../tests/frontend/context/AuthContext.test.tsx > AuthProvider > clears the session and redirects to login after a 403 response
+Media cache unavailable ReferenceError: indexedDB is not defined
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:129:23
+    at new Promise (<anonymous>)
+    at IdbUnitStore.open (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:128:31)
+    at IdbUnitStore.transaction (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:170:30)
+    at IdbUnitStore.resize (/home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/idbUnitStore.ts:374:16)
+    at /home/zyin/dev/momento/src/frontend/lib/mediaLoading/cache/mediaCache.ts:13:48
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/loadMediaAsset.test.ts (10 tests) 148ms
+ ✓ ../../tests/frontend/components/viewer/Lightbox.test.tsx (21 tests) 1982ms
+   ✓ Lightbox > shows the loader on a preview miss, then the contained preview, without requesting the thumbnail  1067ms
+ ✓ ../../tests/frontend/components/admin/ImportPanel.test.tsx (3 tests) 144ms
+ ✓ ../../tests/frontend/components/albums/AlbumList.test.tsx (2 tests) 249ms
+ ✓ ../../tests/frontend/context/AuthContext.test.tsx (5 tests) 195ms
+(node:340948) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/SelectionBar.test.tsx (2 tests) 114ms
+ ✓ ../../tests/frontend/hooks/usePollingStatus.test.tsx (1 test) 125ms
+ ✓ ../../tests/frontend/components/common/PageErrorBoundary.test.tsx (6 tests) 138ms
+ ✓ ../../tests/frontend/hooks/useMediaStreamURL.test.tsx (2 tests) 123ms
+(node:341051) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/timeline/TimelineView.test.tsx (3 tests) 135ms
+ ✓ ../../tests/frontend/components/viewer/MediaDetails.test.tsx (5 tests) 179ms
+ ✓ ../../tests/frontend/components/ui/CollectionCard.test.tsx (3 tests) 131ms
+ ✓ ../../tests/frontend/pages/admin/AdminLayout.test.tsx (4 tests) 143ms
+ ✓ ../../tests/frontend/context/ThemeContext.test.tsx (3 tests) 102ms
+ ✓ ../../tests/frontend/components/timeline/TimelineScrubber.test.tsx (1 test) 85ms
+(node:341207) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/ui/FloatingGlass.test.tsx (4 tests) 114ms
+ ✓ ../../tests/frontend/components/ui/Dialog.test.tsx (2 tests) 107ms
+ ✓ ../../tests/frontend/components/admin/AiPanel.test.tsx (10 tests) 2814ms
+   ✓ AiPanel > renders one status-table row per feature with the five requested job states  510ms
+   ✓ AiPanel > cancels each independently active task  313ms
+   ✓ AiPanel > requires confirmation before cleaning a feature  344ms
+   ✓ AiPanel > allows a global cleanup confirmation to be cancelled without deleting data  325ms
+   ✓ AiPanel > edits and saves each feature cron schedule  320ms
+   ✓ AiPanel > surfaces status errors, clean errors, and non-success per-feature outcomes  409ms
+ ✓ ../../tests/frontend/pages/Map.test.tsx (1 test) 89ms
+ ✓ ../../tests/frontend/components/timeline/DateHeader.test.tsx (1 test) 117ms
+ ✓ ../../tests/frontend/components/timeline/PhotoGrid.test.tsx (2 tests) 87ms
+ ✓ ../../tests/frontend/components/ui/PageState.test.tsx (3 tests) 98ms
+ ✓ ../../tests/frontend/components/ui/SearchField.test.tsx (2 tests) 94ms
+ ✓ ../../tests/frontend/components/common/ConfirmationDialog.test.tsx (1 test) 81ms
+ ✓ ../../tests/frontend/components/layout/PageLayout.test.tsx (2 tests) 87ms
+ ✓ ../../tests/frontend/components/admin/AdminComponents.test.tsx (2 tests) 79ms
+ ✓ ../../tests/frontend/lib/map/mapTileCache.test.ts (4 tests) 78ms
+ ✓ ../../tests/frontend/components/ui/Button.test.tsx (3 tests) 87ms
+ ✓ ../../tests/frontend/api/client.test.ts (7 tests) 71ms
+ ✓ ../../tests/frontend/components/layout/AndroidAppDownloadLink.test.tsx (2 tests) 67ms
+ ✓ ../../tests/frontend/hooks/useTimelineNavigation.test.tsx (11 tests) 46ms
+ ✓ ../../tests/frontend/components/ui/GlassSurface.test.tsx (2 tests) 83ms
+ ✓ ../../tests/frontend/components/layout/Header.test.tsx (1 test) 73ms
+(node:341594) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:341511) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ ../../tests/frontend/components/timeline/TimelineDateCapsule.test.tsx (2 tests) 41ms
+ ✓ ../../tests/frontend/hooks/useInfiniteScroll.test.tsx (2 tests) 30ms
+ ✓ ../../tests/frontend/components/viewer/ManagedLightbox.test.tsx (1 test) 19ms
+ ✓ ../../tests/frontend/hooks/useCurrentLocation.test.ts (4 tests) 23ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadScheduler.test.ts (5 tests) 21ms
+ ✓ ../../tests/frontend/components/map/MapClusterMarkers.test.tsx (1 test) 55ms
+ ✓ ../../tests/frontend/lib/timelineDate.test.ts (5 tests) 15ms
+ ✓ ../../tests/frontend/components/media/MediaSelectionOverlay.test.tsx (2 tests) 17ms
+ ✓ ../../tests/frontend/lib/theme.test.ts (4 tests) 18ms
+ ✓ ../../tests/frontend/components/map/clusterIcon.test.ts (2 tests) 13ms
+ ✓ ../../tests/frontend/hooks/useMediaQuery.test.ts (1 test) 15ms
+ ✓ ../../tests/frontend/hooks/useMediaSelection.test.tsx (2 tests) 11ms
+ ✓ ../../tests/frontend/styles/palette.test.ts (28 tests) 8ms
+ ✓ ../../tests/frontend/hooks/useLightbox.test.tsx (2 tests) 12ms
+ ✓ ../../tests/frontend/hooks/useTheme.test.tsx (1 test) 9ms
+ ✓ ../../tests/frontend/api/media/index.test.ts (6 tests) 6ms
+ ✓ ../../tests/frontend/lib/mediaLoading/loadSession.test.ts (1 test) 6ms
+ ✓ ../../tests/frontend/api/faces/index.test.ts (3 tests) 5ms
+ ✓ ../../tests/frontend/api/map.test.ts (7 tests) 7ms
+ ✓ ../../tests/frontend/api/albums.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/viewerLoadPlan.test.ts (2 tests) 7ms
+ ✓ ../../tests/frontend/api/admin.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/lib/mediaLoading/objectUrlCache.test.ts (1 test) 6ms
+ ✓ ../../tests/frontend/api/duplicates.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/api/ai.test.ts (3 tests) 5ms
+ ✓ ../../tests/frontend/lib/map/tileGrid.test.ts (1 test) 4ms
+ ✓ ../../tests/frontend/api/auth.test.ts (2 tests) 4ms
+ ✓ ../../tests/frontend/lib/timelinePresentation.test.ts (5 tests) 3ms
+ ✓ ../../tests/frontend/api/places/index.test.ts (3 tests) 4ms
+ ✓ ../../tests/frontend/lib/queryKeys.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/lib/mediaFormat.test.ts (9 tests) 3ms
+ ✓ ../../tests/frontend/api/metadata.test.ts (1 test) 3ms
+ ✓ ../../tests/frontend/components/admin/cron.test.ts (2 tests) 3ms
+ ✓ ../../tests/frontend/api/trash/index.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/lib/mediaLoading/cache/usageFormat.test.ts (6 tests) 2ms
+ ✓ ../../tests/frontend/lib/version.test.ts (1 test) 2ms
+ ✓ ../../tests/frontend/hooks/useAlbums.test.ts (1 test) 1ms
+ ✓ ../../tests/frontend/context/theme.test.ts (1 test) 1ms
+
+ Test Files  94 passed (94)
+      Tests  389 passed (389)
+   Start at  02:40:04
+   Duration  5.59s (transform 2.21s, setup 0ms, collect 14.69s, tests 20.28s, environment 28.05s, prepare 5.55s)
+

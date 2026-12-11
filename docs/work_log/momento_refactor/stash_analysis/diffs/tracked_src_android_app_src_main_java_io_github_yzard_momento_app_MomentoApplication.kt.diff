@@ -1,0 +1,160 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt b/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt[m
+[1mindex 9c2b561..f8c9d4e 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/app/MomentoApplication.kt[m
+[36m@@ -1,6 +1,5 @@[m
+ package io.github.yzard.momento.app[m
+ [m
+[31m-import io.github.yzard.momento.app.designsystem.MomentoBrandMark[m
+ import android.view.autofill.AutofillManager[m
+ import androidx.activity.compose.BackHandler[m
+ import androidx.compose.foundation.background[m
+[36m@@ -96,10 +95,7 @@[m [mimport androidx.compose.ui.text.input.PasswordVisualTransformation[m
+ import androidx.compose.ui.unit.Dp[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.BuildConfig[m
+[31m-import io.github.yzard.momento.app.designsystem.LocalMomentoBackdrop[m
+ import io.github.yzard.momento.app.designsystem.MomentoTheme[m
+[31m-import io.github.yzard.momento.app.designsystem.momentoBackdropSource[m
+[31m-import io.github.yzard.momento.app.designsystem.rememberMomentoBackdrop[m
+ import io.github.yzard.momento.app.navigation.Destination[m
+ import io.github.yzard.momento.app.navigation.CapabilityState[m
+ import io.github.yzard.momento.app.navigation.ShellOverlay[m
+[36m@@ -361,7 +357,6 @@[m [mprivate fun LoginScreen([m
+         contentColor = MaterialTheme.colorScheme.onBackground,[m
+     ) {[m
+         AuthFormLayout {[m
+[31m-            MomentoBrandMark(72.dp, Modifier.padding(bottom = 20.dp))[m
+             Text("Sign in", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)[m
+             OutlinedTextField([m
+                 value = username,[m
+[36m@@ -512,16 +507,7 @@[m [mprivate fun MainShell([m
+     var capabilityState by remember { mutableStateOf<CapabilityState>(CapabilityState.Loading) }[m
+     var capabilityReload by remember { mutableIntStateOf(0) }[m
+     val scope = rememberCoroutineScope()[m
+[31m-    val context = LocalContext.current[m
+     val drawerState = rememberDrawerState(DrawerValue.Closed)[m
+[31m-    val performLogout: () -> Unit = {[m
+[31m-        scope.launch {[m
+[31m-            drawerState.close()[m
+[31m-            repository.logout {[m
+[31m-                io.github.yzard.momento.feature.backup.clearBackupStateForLogout(context, settingsStore)[m
+[31m-            }[m
+[31m-        }[m
+[31m-    }[m
+ [m
+     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }[m
+     BackHandler([m
+[36m@@ -585,55 +571,48 @@[m [mprivate fun MainShell([m
+                             shellState.navigate(selectedDestination)[m
+                         }[m
+                     },[m
+[31m-                    logout = performLogout,[m
+[32m+[m[32m                    logout = {[m
+[32m+[m[32m                        scope.launch {[m
+[32m+[m[32m                            drawerState.close()[m
+[32m+[m[32m                            repository.logout()[m
+[32m+[m[32m                        }[m
+[32m+[m[32m                    },[m
+                 )[m
+             },[m
+         ) {[m
+             val selectionDock = remember { io.github.yzard.momento.app.designsystem.SelectionDockState() }[m
+[31m-            val shellBackdrop = rememberMomentoBackdrop()[m
+[31m-            val showShellOverlay = shellState.contentRoute is MainRoute.Collection[m
+             androidx.compose.runtime.CompositionLocalProvider(io.github.yzard.momento.app.designsystem.LocalSelectionDock provides selectionDock) {[m
+             Box(Modifier.fillMaxSize()) {[m
+[31m-                Box([m
+[31m-                    Modifier[m
+[31m-                        .fillMaxSize()[m
+[31m-                        .momentoBackdropSource(if (showShellOverlay) shellBackdrop else null),[m
+[31m-                ) {[m
+[31m-                    ShellDestination([m
+[31m-                        route = shellState.contentRoute,[m
+[32m+[m[32m                ShellDestination([m
+[32m+[m[32m                    route = shellState.contentRoute,[m
+[32m+[m[32m                    timelinePeriod = shellState.timelinePeriod,[m
+[32m+[m[32m                    timelineSearchQuery = shellState.timelineSearchQuery,[m
+[32m+[m[32m                    repository = repository,[m
+[32m+[m[32m                    settingsStore = settingsStore,[m
+[32m+[m[32m                    user = user,[m
+[32m+[m[32m                    capabilityState = capabilityState,[m
+[32m+[m[32m                    libraryChange = shellState.libraryChange,[m
+[32m+[m[32m                    openAlbum = shellState::openAlbum,[m
+[32m+[m[32m                    openPlace = shellState::openPlace,[m
+[32m+[m[32m                    openFace = shellState::openFace,[m
+[32m+[m[32m                    closeDetail = shellState::closeDetail,[m
+[32m+[m[32m                    openMedia = { media, index ->[m
+[32m+[m[32m                        shellState.openViewer(media, index)[m
+[32m+[m[32m                    },[m
+[32m+[m[32m                    logout = { scope.launch { repository.logout() } },[m
+[32m+[m[32m                )[m
+[32m+[m[32m                if (shellState.contentRoute is MainRoute.Collection) {[m
+[32m+[m[32m                    ShellOverlay([m
+[32m+[m[32m                        destination = shellState.destination,[m
+                         timelinePeriod = shellState.timelinePeriod,[m
+[31m-                        timelineSearchQuery = shellState.timelineSearchQuery,[m
+[31m-                        repository = repository,[m
+[31m-                        settingsStore = settingsStore,[m
+[31m-                        user = user,[m
+[31m-                        capabilityState = capabilityState,[m
+[31m-                        libraryChange = shellState.libraryChange,[m
+[31m-                        openAlbum = shellState::openAlbum,[m
+[31m-                        openPlace = shellState::openPlace,[m
+[31m-                        openFace = shellState::openFace,[m
+[31m-                        closeDetail = shellState::closeDetail,[m
+[31m-                        openMedia = { media, index ->[m
+[31m-                            shellState.openViewer(media, index)[m
+[32m+[m[32m                        searchQuery = shellState.timelineSearchQuery,[m
+[32m+[m[32m                        selectTimelinePeriod = shellState::selectTimelinePeriod,[m
+[32m+[m[32m                        openMenu = { scope.launch { drawerState.open() } },[m
+[32m+[m[32m                        search = { query ->[m
+[32m+[m[32m                            shellState.updateTimelineSearchQuery(query)[m
+                         },[m
+[31m-                        logout = performLogout,[m
+                     )[m
+                 }[m
+[31m-                if (showShellOverlay) {[m
+[31m-                    androidx.compose.runtime.CompositionLocalProvider([m
+[31m-                        LocalMomentoBackdrop provides shellBackdrop,[m
+[31m-                    ) {[m
+[31m-                        ShellOverlay([m
+[31m-                            destination = shellState.destination,[m
+[31m-                            timelinePeriod = shellState.timelinePeriod,[m
+[31m-                            searchQuery = shellState.timelineSearchQuery,[m
+[31m-                            selectTimelinePeriod = shellState::selectTimelinePeriod,[m
+[31m-                            openMenu = { scope.launch { drawerState.open() } },[m
+[31m-                            search = { query ->[m
+[31m-                                shellState.updateTimelineSearchQuery(query)[m
+[31m-                            },[m
+[31m-                        )[m
+[31m-                    }[m
+[31m-                }[m
+             }[m
+             }[m
+         }[m
+[36m@@ -706,10 +685,12 @@[m [mprivate fun MainNavigationDrawer([m
+         drawerContentColor = MaterialTheme.colorScheme.onBackground,[m
+     ) {[m
+         Column(Modifier.fillMaxSize()) {[m
+[31m-            Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {[m
+[31m-                MomentoBrandMark(36.dp, Modifier)[m
+[31m-                Text("Momento", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)[m
+[31m-            }[m
+[32m+[m[32m            Text([m
+[32m+[m[32m                "Momento",[m
+[32m+[m[32m                style = MaterialTheme.typography.headlineMedium,[m
+[32m+[m[32m                fontWeight = FontWeight.Bold,[m
+[32m+[m[32m                modifier = Modifier.padding(24.dp),[m
+[32m+[m[32m            )[m
+             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp)) {[m
+                 item {[m
+                     NavigationDrawerItem([m
+[36m@@ -920,7 +901,6 @@[m [mprivate fun ShellDestination([m
+             repository = repository,[m
+             settingsStore = settingsStore,[m
+             user = user,[m
+[31m-            serverVersion = (capabilityState as? CapabilityState.Available)?.capabilities?.appVersion,[m
+             backupAvailable = capabilityState.backupAvailable(),[m
+             logout = logout,[m
+         )[m

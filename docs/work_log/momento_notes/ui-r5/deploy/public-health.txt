@@ -1,0 +1,7 @@
+GET / 200 text/html
+GET /login 200 text/html
+POST /api/v1/user/get 401 application/json
+POST /api/v1/ai/status 401 application/json
+GET /momento-android.apk 200 16923276 6005594dac03877f318f004ce8681b42a10c8ceca6c1ce71160768ffad8c8a94 identical to signed local 1.0.30 (1000030)
+CSS https://photos.zhuoyin.info/assets/index-C22Jf3of.css dark background is black. Header tint uses --background: ['hsl(var(--background) / var(--glass-fill-alpha))', 'hsl(var(--background) / var(--glass-solid-alpha))']
+JS https://photos.zhuoyin.info/assets/index-_Md-lORg.js desktop aside uses bg-background without hairline-r

@@ -1,0 +1,58 @@
+bash: cannot set terminal process group (348468): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 9 hours, 57 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.73 GiB / 60.23 GiB (10%)
+                                         Swap: Disabled
+                                         Disk (/): 752.30 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I've written the design to `~/momento_notes/ui-r4/ios_design.md` and the status line (`OK: …`) to `ios_design_status.txt`. I didn't edit, build or commit anything. Nothing here has been checked on a device: the colors come from the Mac measurements in the brief.
+
+**What's causing it:** the iPad rail and pane get their only background from `src/ios/App/MainShell.swift:114-117`, `Color.clear.glassEffect(.regular, in: .rect)`. That one line explains both effects:
+- **Separate column:** the glass gives the slightly off-white / grey fill.
+- **Dark-mode 2px line:** this is almost certainly the edge highlight that glass draws around its shape. Of its four edges, only the right one is on screen, at the boundary with the content. I found no other divider, border or overlay there. The divider in `NavigationDrawer.swift:62` is the horizontal one above Settings, and it stays.
+
+**Content background:** the app defines no color of its own for the content area. The pages use the system default, `systemBackground` (white in light mode, black in dark), which matches the measurements. The design uses that same system color for the sidebar rather than a hardcoded RGB.
+
+**How permanent is decided:** `MainShell.swift:72`, `sizeClass == .regular && width >= 600`. The iPhone drawer and its dimming scrim (`:82-92`) go through the same background code with `permanent == false`, so the change keeps glass for that case exactly as it is.
+
+**The change for Codex:** in `MainShell.swift` only, replace the background with an `if permanent { Color(uiColor: .systemBackground) } else { glass }`, keeping the existing safe-area handling. Removing the glass also removes the dark-mode line, and nothing replaces it. Widths, the toggle and its saved state, the `toggleRail` hoist, the selected highlight, identifiers and gestures are unchanged. The spec also tells Codex:
+- one local commit on main;
+- no push, deploy or Android version bump;
+- no docs changes;
+- no iOS build or test on Arch;
+- no contact with the Mac.
+
+**Tests:** no existing iOS test checks the drawer's background or glass, so none need editing. I recommend not adding a test in this commit. The only meaningful check is comparing screenshot pixels on an iPad, which needs Xcode. Codex couldn't compile it on Arch, so blind test code could break the UI test target. I wrote up a pixel check for the next Mac run instead.
+
+**Things to expect when it's checked on the Mac:**
+- **Settings and Admin in light mode will still show an edge.** Those pages use a light-grey grouped background, while the sidebar will be white. Dark mode is unaffected. I've flagged this as a possible follow-up, not part of this change.
+- **The selected item is a bit fainter in dark mode** (contrast about 1.43:1 before, 1.27:1 after). This is the same direction as the Android change.
+
+**Skills:**
+- **Doesn't apply:** client-navigation, because this is a restyle only. Code-formatting only covers Python.
+- **Opened:** the doc lists all seven skill files.

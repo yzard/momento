@@ -1,0 +1,53 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/trash/TrashScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/trash/TrashScreen.kt[m
+[1mindex 2e29cd2..a0aa2b1 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/trash/TrashScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/trash/TrashScreen.kt[m
+[36m@@ -193,7 +193,8 @@[m [mfun TrashScreen(repository: MomentoRepository) {[m
+                                 trashed = true,[m
+                                 tiny = false,[m
+                                 selected = media.id in selectedIds,[m
+[31m-                                modifier = Modifier[m
+[32m+[m[32m                                selecting = selecting,[m
+[32m+[m[32m                    modifier = Modifier[m
+                                     .fillMaxWidth()[m
+                                     .aspectRatio(1f)[m
+                                     .padding(0.5.dp)[m
+[36m@@ -233,21 +234,22 @@[m [mfun TrashScreen(repository: MomentoRepository) {[m
+                     },[m
+                     modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp),[m
+                 )[m
+[31m-                if (selecting && selectedIds.isNotEmpty()) {[m
+[31m-                    MomentoSelectionDock([m
+[32m+[m[32m                if (selecting) {[m
+[32m+[m[32m                    io.github.yzard.momento.app.designsystem.PublishSelectionDock {[m
+[32m+[m[32mMomentoSelectionDock([m
+                         selectedCount = selectedIds.size,[m
+                         actions = listOf([m
+                             MomentoSelectionAction([m
+                                 label = "Restore",[m
+                                 icon = Icons.Default.RestoreFromTrash,[m
+[31m-                                enabled = !working,[m
+[32m+[m[32m                                enabled = !working && selectedIds.isNotEmpty(),[m
+                                 destructive = false,[m
+                                 perform = { scope.launch { restoreSelected() } },[m
+                             ),[m
+                             MomentoSelectionAction([m
+                                 label = "Delete forever",[m
+                                 icon = Icons.Default.DeleteForever,[m
+[31m-                                enabled = !working,[m
+[32m+[m[32m                                enabled = !working && selectedIds.isNotEmpty(),[m
+                                 destructive = true,[m
+                                 perform = { confirmAction = TrashAction.DELETE_SELECTED },[m
+                             ),[m
+[36m@@ -256,8 +258,10 @@[m [mfun TrashScreen(repository: MomentoRepository) {[m
+                             selecting = false[m
+                             selectedIds = emptySet()[m
+                         },[m
+[31m-                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),[m
+[32m+[m[32m                        clearEnabled = !working,[m
+[32m+[m[32m                modifier = Modifier,[m
+                     )[m
+[32m+[m[32m            }[m
+                 } else if (!selecting) {[m
+                     MomentoFloatingButton([m
+                         modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),[m

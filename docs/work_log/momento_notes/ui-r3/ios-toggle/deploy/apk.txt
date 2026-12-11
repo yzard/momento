@@ -1,0 +1,6 @@
+./build_android_client.sh shell
+aapt package io.github.yzard.momento
+versionName 1.0.29
+versionCode 1000029
+application-debuggable absent
+apksigner verify passed

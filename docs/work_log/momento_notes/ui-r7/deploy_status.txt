@@ -1,0 +1,1 @@
+OK — Momento 1.0.32 is live on the NAS, the public APK matches the signed release, and both Docker Hub tags resolve to the verified digest.

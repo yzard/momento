@@ -1,0 +1,44 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[1mindex 7370536..45783c9 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/media/MediaComponents.kt[m
+[36m@@ -34,6 +34,7 @@[m [mfun MediaGrid([m
+     media: List<Media>,[m
+     repository: AuthenticatedMediaRepository,[m
+     selectedMediaIds: Set<Long>,[m
+[32m+[m[32m    selecting: Boolean,[m
+     contentPadding: PaddingValues,[m
+     headerContent: (@Composable () -> Unit)?,[m
+     footerContent: (@Composable () -> Unit)?,[m
+[36m@@ -55,6 +56,7 @@[m [mfun MediaGrid([m
+             trashed = false,[m
+             tiny = false,[m
+             selected = selected,[m
+[32m+[m[32m            selecting = selecting,[m
+             modifier = Modifier[m
+                 .aspectRatio(1f)[m
+                 .background(MaterialTheme.colorScheme.surfaceVariant)[m
+[36m@@ -124,6 +126,7 @@[m [mfun SelectableMediaThumbnail([m
+     trashed: Boolean,[m
+     tiny: Boolean,[m
+     selected: Boolean,[m
+[32m+[m[32m    selecting: Boolean,[m
+     modifier: Modifier,[m
+ ) {[m
+     Box([m
+[36m@@ -134,10 +137,12 @@[m [mfun SelectableMediaThumbnail([m
+         MediaThumbnail(media, repository, trashed, tiny, Modifier.fillMaxSize())[m
+         if (selected) {[m
+             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)))[m
+[32m+[m[32m        }[m
+[32m+[m[32m        if (selecting) {[m
+             MomentoSelectionMark([m
+[31m-                selected = true,[m
+[31m-                contentDescription = "Selected",[m
+[31m-                modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),[m
+[32m+[m[32m                selected = selected,[m
+[32m+[m[32m                contentDescription = if (selected) "Selected" else "Not selected",[m
+[32m+[m[32m                modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp),[m
+             )[m
+         }[m
+     }[m

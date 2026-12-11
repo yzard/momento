@@ -1,0 +1,60 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1mindex 695dce0..6e49033 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[36m@@ -45,6 +45,7 @@[m [mimport io.github.yzard.momento.core.data.MomentoRepository[m
+ import io.github.yzard.momento.core.data.RequestResult[m
+ import io.github.yzard.momento.core.data.runRequest[m
+ import io.github.yzard.momento.core.data.userMessage[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoDialogContainerColor[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionAction[m
+ import io.github.yzard.momento.app.designsystem.MomentoSelectionDock[m
+[36m@@ -287,7 +288,8 @@[m [mfun DeduplicateScreen([m
+                 }[m
+             }[m
+             if (selectedMediaIds.isNotEmpty()) {[m
+[31m-                MomentoSelectionDock([m
+[32m+[m[32m                io.github.yzard.momento.app.designsystem.PublishSelectionDock {[m
+[32m+[m[32mMomentoSelectionDock([m
+                     selectedCount = selectedMediaIds.size,[m
+                     actions = listOf([m
+                         MomentoSelectionAction([m
+[36m@@ -299,9 +301,11 @@[m [mfun DeduplicateScreen([m
+                         ),[m
+                     ),[m
+                     clearSelection = { selectedMediaIds = emptySet() },[m
+[31m-                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),[m
+[32m+[m[32m                    clearEnabled = !working,[m
+[32m+[m[32m                modifier = Modifier,[m
+                 )[m
+             }[m
+[32m+[m[32m            }[m
+         }[m
+     }[m
+     }[m
+[36m@@ -309,6 +313,7 @@[m [mfun DeduplicateScreen([m
+     if (confirmTrash) {[m
+         AlertDialog([m
+             onDismissRequest = { if (!working) confirmTrash = false },[m
+[32m+[m[32m            containerColor = momentoDialogContainerColor(),[m
+             title = { Text(deduplicateTrashConfirmation(selectedMediaIds.size)) },[m
+             text = { Text("Only the selected media will move. At least one item must remain in every group.") },[m
+             confirmButton = {[m
+[36m@@ -322,6 +327,7 @@[m [mfun DeduplicateScreen([m
+     confirmAdminAction?.let { action ->[m
+         AlertDialog([m
+             onDismissRequest = { confirmAdminAction = null },[m
+[32m+[m[32m            containerColor = momentoDialogContainerColor(),[m
+             title = { Text(if (action == "clean") "Clean deduplication data?" else "Cancel deduplication?") },[m
+             text = { Text(if (action == "clean") "Stored similarity results and duplicate groups will be removed." else "Queued and active deduplication jobs will be cancelled.") },[m
+             confirmButton = {[m
+[36m@@ -399,7 +405,7 @@[m [mprivate fun DuplicateMediaCard([m
+             )[m
+             IconButton([m
+                 onClick = toggleSelection,[m
+[31m-                modifier = Modifier.align(Alignment.TopEnd),[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.TopStart),[m
+             ) {[m
+                 MomentoSelectionMark([m
+                     selected = selected,[m

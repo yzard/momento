@@ -1,0 +1,8 @@
+{"time": "2026-12-03T21:53:14-05:00", "kind": "published", "baseline_ids_with_preview": 1201}
+{"time": "2026-12-03T21:53:14-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 2748, "mime": "image/jpeg", "original_bytes": 30842869, "preview_bytes": 6868617, "original": "JPEG 7360 4912", "preview": "JPEG 7360 4912"}
+{"time": "2026-12-03T21:53:15-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 2862, "mime": "image/jpeg", "original_bytes": 30090375, "preview_bytes": 6944181, "original": "JPEG 7360 4912", "preview": "JPEG 7360 4912"}
+{"time": "2026-12-03T21:53:15-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 2142, "mime": "image/jpeg", "original_bytes": 29826160, "preview_bytes": 6517653, "original": "JPEG 4912 7360", "preview": "JPEG 4912 7360"}
+{"time": "2026-12-03T21:53:15-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 760, "mime": "image/gif", "original_bytes": 15925644, "preview_bytes": 30354, "original": "GIF 230 257", "preview": "JPEG 230 257"}
+{"time": "2026-12-03T21:53:16-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 2075, "mime": "image/gif", "original_bytes": 10911167, "preview_bytes": 21110, "original": "GIF 300 299", "preview": "JPEG 300 299"}
+{"time": "2026-12-03T21:53:16-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 2088, "mime": "image/png", "original_bytes": 10055831, "preview_bytes": 398990, "original": "PNG 1242 2208", "preview": "JPEG 1242 2208"}
+{"time": "2026-12-03T21:53:16-05:00", "kind": "sample", "encoding": "90 None 2x2,1x1,1x1", "media_id": 165, "mime": "image/png", "original_bytes": 6099165, "preview_bytes": 196415, "original": "PNG 828 1792", "preview": "JPEG 828 1792"}

@@ -1,0 +1,170 @@
+[
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 16,
+    "visible_px": 16,
+    "bbox": [
+      2,
+      2,
+      14,
+      14
+    ],
+    "ratio": 0.75
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 32,
+    "visible_px": 32,
+    "bbox": [
+      5,
+      4,
+      27,
+      28
+    ],
+    "ratio": 0.75
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 48,
+    "visible_px": 48,
+    "bbox": [
+      8,
+      6,
+      41,
+      42
+    ],
+    "ratio": 0.75
+  },
+  {
+    "path": "src/frontend/public/favicon.ico",
+    "px": 64,
+    "visible_px": 64,
+    "bbox": [
+      10,
+      9,
+      54,
+      55
+    ],
+    "ratio": 0.71875
+  },
+  {
+    "path": "src/frontend/public/brand/momento-180.png",
+    "px": 180,
+    "visible_px": 180,
+    "bbox": [
+      29,
+      25,
+      151,
+      155
+    ],
+    "ratio": 0.7222222222222222
+  },
+  {
+    "path": "src/frontend/public/brand/momento-192.png",
+    "px": 192,
+    "visible_px": 192,
+    "bbox": [
+      31,
+      27,
+      161,
+      165
+    ],
+    "ratio": 0.71875
+  },
+  {
+    "path": "src/frontend/public/brand/momento-32.png",
+    "px": 32,
+    "visible_px": 32,
+    "bbox": [
+      5,
+      4,
+      27,
+      28
+    ],
+    "ratio": 0.75
+  },
+  {
+    "path": "src/frontend/public/brand/momento-512.png",
+    "px": 512,
+    "visible_px": 512,
+    "bbox": [
+      83,
+      71,
+      429,
+      440
+    ],
+    "ratio": 0.720703125
+  },
+  {
+    "path": "src/frontend/public/brand/momento-maskable-512.png",
+    "px": 512,
+    "visible_px": 409.6,
+    "bbox": [
+      118,
+      108,
+      394,
+      404
+    ],
+    "ratio": 0.72265625
+  },
+  {
+    "path": "src/ios/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "px": 1024,
+    "visible_px": 1024,
+    "bbox": [
+      167,
+      143,
+      858,
+      881
+    ],
+    "ratio": 0.720703125
+  },
+  {
+    "path": "src/ios/Resources/Assets.xcassets/BrandMark.imageset/BrandMark.png",
+    "px": 256,
+    "visible_px": 256,
+    "bbox": [
+      42,
+      35,
+      215,
+      220
+    ],
+    "ratio": 0.72265625
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png",
+    "px": 432,
+    "visible_px": 288.0,
+    "bbox": [
+      119,
+      112,
+      313,
+      320
+    ],
+    "ratio": 0.7222222222222222
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png",
+    "px": 432,
+    "visible_px": 288.0,
+    "bbox": [
+      118,
+      112,
+      314,
+      320
+    ],
+    "ratio": 0.7222222222222222
+  },
+  {
+    "path": "src/android/app/src/main/res/drawable-nodpi/momento_brand.png",
+    "px": 512,
+    "visible_px": 512,
+    "bbox": [
+      83,
+      71,
+      429,
+      440
+    ],
+    "ratio": 0.720703125
+  }
+]

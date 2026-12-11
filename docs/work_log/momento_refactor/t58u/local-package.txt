@@ -1,0 +1,1 @@
+package: name='io.github.yzard.momento' versionCode='1000024' versionName='1.0.24' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'

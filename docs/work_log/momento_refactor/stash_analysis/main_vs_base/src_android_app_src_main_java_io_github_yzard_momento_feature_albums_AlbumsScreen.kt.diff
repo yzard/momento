@@ -1,0 +1,82 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[1mindex 74fbf35..53a878f 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/albums/AlbumsScreen.kt[m
+[36m@@ -63,9 +63,12 @@[m [mimport androidx.compose.ui.semantics.contentDescription[m
+ import androidx.compose.ui.semantics.semantics[m
+ import androidx.compose.ui.unit.dp[m
+ import io.github.yzard.momento.app.designsystem.MomentoActionChip[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.MomentoCollectionCard[m
+ import io.github.yzard.momento.app.designsystem.MomentoFloatingDock[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoDialogContainerColor[m
+ import io.github.yzard.momento.app.designsystem.momentoFloatingControlColors[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.momentoMediaScrim[m
+ import io.github.yzard.momento.app.navigation.LibraryChange[m
+ import io.github.yzard.momento.core.data.MomentoRepository[m
+ import io.github.yzard.momento.core.model.Album[m
+[36m@@ -276,6 +279,7 @@[m [minternal fun AlbumDetailScreen([m
+             repository = repository,[m
+             pageState = error?.let { PageState.Failed(it) } ?: PageState.Loading,[m
+             selectedMediaIds = emptySet(),[m
+[32m+[m[32m        selecting = false,[m
+             reserveBottomControls = false,[m
+             bottomContent = null,[m
+             footerContent = null,[m
+[36m@@ -297,6 +301,7 @@[m [minternal fun AlbumDetailScreen([m
+         repository = repository,[m
+         pageState = PageState.Ready(album.media, refreshing = false),[m
+         selectedMediaIds = selectedIds,[m
+[32m+[m[32m        selecting = selecting,[m
+         reserveBottomControls = true,[m
+         bottomContent = {[m
+             if (selecting) {[m
+[36m@@ -596,24 +601,19 @@[m [mprivate fun AlbumTile([m
+     select: () -> Unit,[m
+     delete: () -> Unit,[m
+ ) {[m
+[31m-    val shape = RoundedCornerShape(16.dp)[m
+[31m-    Box([m
+[31m-        modifier = Modifier[m
+[31m-            .fillMaxWidth()[m
+[31m-            .aspectRatio(1f)[m
+[31m-            .clip(shape)[m
+[31m-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)[m
+[31m-            .background(MaterialTheme.colorScheme.surfaceVariant)[m
+[31m-            .semantics {[m
+[31m-                contentDescription = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}"[m
+[31m-            }[m
+[31m-            .clickable(enabled = enabled, onClick = select),[m
+[32m+[m[32m    MomentoCollectionCard([m
+[32m+[m[32m        aspectRatio = 1f,[m
+[32m+[m[32m        accessibilityLabel = "${album.name}, ${albumMemoryCountLabel(album.mediaCount)}",[m
+[32m+[m[32m        enabled = enabled,[m
+[32m+[m[32m        selected = false,[m
+[32m+[m[32m        onClick = select,[m
+     ) {[m
+         AlbumThumbnailCollage(album, repository)[m
+         MemoryCardOverlay([m
+             title = album.name,[m
+             subtitle = null,[m
+             badge = albumMemoryCountLabel(album.mediaCount),[m
+[32m+[m[32m            subtitleMaxLines = 1,[m
+         )[m
+         IconButton([m
+             onClick = delete,[m
+[36m@@ -623,7 +623,7 @@[m [mprivate fun AlbumTile([m
+                 .padding(8.dp)[m
+                 .size(40.dp)[m
+                 .clip(CircleShape)[m
+[31m-                .background(Color.Black.copy(alpha = 0.55f)),[m
+[32m+[m[32m                .background(momentoMediaScrim),[m
+         ) {[m
+             Icon([m
+                 imageVector = Icons.Default.Delete,[m
+[36m@@ -715,6 +715,7 @@[m [mprivate fun AlbumEditorDialog([m
+     var description by remember { mutableStateOf(initialDescription) }[m
+     AlertDialog([m
+         onDismissRequest = { if (!working) dismiss() },[m
+[32m+[m[32m        containerColor = momentoDialogContainerColor(),[m
+         title = { Text(if (initialName.isEmpty()) "New album" else "Edit album") },[m
+         text = {[m
+             Column {[m

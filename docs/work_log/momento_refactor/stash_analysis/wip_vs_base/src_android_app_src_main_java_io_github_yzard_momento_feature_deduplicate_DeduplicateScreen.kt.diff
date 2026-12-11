@@ -1,0 +1,36 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1mindex 695dce0..480cb58 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/deduplicate/DeduplicateScreen.kt[m
+[36m@@ -287,7 +287,8 @@[m [mfun DeduplicateScreen([m
+                 }[m
+             }[m
+             if (selectedMediaIds.isNotEmpty()) {[m
+[31m-                MomentoSelectionDock([m
+[32m+[m[32m                io.github.yzard.momento.app.designsystem.PublishSelectionDock {[m
+[32m+[m[32mMomentoSelectionDock([m
+                     selectedCount = selectedMediaIds.size,[m
+                     actions = listOf([m
+                         MomentoSelectionAction([m
+[36m@@ -299,9 +300,11 @@[m [mfun DeduplicateScreen([m
+                         ),[m
+                     ),[m
+                     clearSelection = { selectedMediaIds = emptySet() },[m
+[31m-                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),[m
+[32m+[m[32m                    clearEnabled = !working,[m
+[32m+[m[32m                modifier = Modifier,[m
+                 )[m
+             }[m
+[32m+[m[32m            }[m
+         }[m
+     }[m
+     }[m
+[36m@@ -399,7 +402,7 @@[m [mprivate fun DuplicateMediaCard([m
+             )[m
+             IconButton([m
+                 onClick = toggleSelection,[m
+[31m-                modifier = Modifier.align(Alignment.TopEnd),[m
+[32m+[m[32m                modifier = Modifier.align(Alignment.TopStart),[m
+             ) {[m
+                 MomentoSelectionMark([m
+                     selected = selected,[m

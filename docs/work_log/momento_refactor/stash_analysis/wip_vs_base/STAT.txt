@@ -1,0 +1,20 @@
+ docker/Dockerfile                                  |   1 [32m+[m
+ .../github/yzard/momento/app/MomentoApplication.kt |   3 [32m+[m
+ .../app/designsystem/MomentoSelectionDock.kt       |  48 [32m++++++[m[31m--[m
+ .../yzard/momento/app/navigation/ShellOverlay.kt   |  12 [32m+[m[31m-[m
+ .../yzard/momento/feature/albums/AlbumsScreen.kt   |   2 [32m+[m
+ .../feature/deduplicate/DeduplicateScreen.kt       |   9 [32m+[m[31m-[m
+ .../momento/feature/faces/FaceSelectionPanel.kt    |  93 [32m+[m[31m---------------[m
+ .../yzard/momento/feature/faces/FacesScreen.kt     |   7 [32m+[m[31m-[m
+ .../yzard/momento/feature/media/MediaComponents.kt |  11 [32m+[m[31m-[m
+ .../feature/media/MomentoCollectionDetail.kt       |   2 [32m+[m
+ .../yzard/momento/feature/places/PlacesScreen.kt   |   1 [32m+[m
+ .../momento/feature/timeline/TimelineScreen.kt     |  14 [32m++[m[31m-[m
+ .../yzard/momento/feature/trash/TrashScreen.kt     |  16 [32m++[m[31m-[m
+ .../yzard/momento/feature/viewer/ViewerScreen.kt   | 123 [32m++++++++++++++[m[31m-------[m
+ src/backend/app.rs                                 |  21 [32m++[m[31m--[m
+ .../faces/FaceSelectionPanelInstrumentedTest.kt    |  23 [32m++[m[31m--[m
+ .../app/designsystem/MomentoSelectionDockTest.kt   |   5 [32m+[m[31m-[m
+ .../momento/feature/viewer/ViewerScreenTest.kt     |   7 [32m++[m
+ tests/backend/app.rs                               |  32 [32m++++++[m
+ 19 files changed, 246 insertions(+), 184 deletions(-)

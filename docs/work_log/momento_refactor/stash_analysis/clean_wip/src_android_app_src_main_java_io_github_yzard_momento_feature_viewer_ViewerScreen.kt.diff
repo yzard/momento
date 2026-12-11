@@ -1,0 +1,211 @@
+diff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt
+index f684d96..0abe853 100644
+--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt
++++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/viewer/ViewerScreen.kt
+@@ -47,11 +47,13 @@ import androidx.compose.foundation.pager.HorizontalPager
+ import androidx.compose.foundation.pager.rememberPagerState
+ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.ArrowBack
+ import androidx.compose.material.icons.automirrored.filled.VolumeOff
+ import androidx.compose.material.icons.automirrored.filled.VolumeUp
+ import androidx.compose.material.icons.filled.AddPhotoAlternate
+ import androidx.compose.material.icons.filled.Close
+ import androidx.compose.material.icons.filled.Delete
++import androidx.compose.material.icons.filled.MoreHoriz
+ import androidx.compose.material.icons.filled.Info
+ import androidx.compose.material.icons.filled.Pause
+ import androidx.compose.material.icons.filled.PlayArrow
+@@ -63,6 +65,8 @@ import androidx.compose.material3.CircularProgressIndicator
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
++import androidx.compose.material3.DropdownMenu
++import androidx.compose.material3.DropdownMenuItem
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.ListItem
+ import androidx.compose.material3.MaterialTheme
+@@ -101,6 +105,7 @@ import androidx.compose.ui.platform.LocalView
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.input.pointer.PointerEvent
+ import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.IntSize
+@@ -180,6 +185,10 @@ fun viewerTimestamp(media: Media): ViewerTimestamp {
+     )
+ }
+ 
++fun viewerPlace(media: Media): String? =
++    listOfNotNull(media.locationCity, media.locationState, media.locationCountry)
++        .firstOrNull { it.isNotBlank() }
++
+ fun mediaMetadataRows(media: Media): List<Pair<String, String>> = listOfNotNull(
+     "Media ID" to media.id.toString(),
+     "Filename" to media.originalFilename,
+@@ -487,7 +496,18 @@ fun ViewerScreen(
+                         exit = fadeOut(),
+                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
+                     ) {
+-                        ViewerTopControls(timestamp = timestamp, close = close, modifier = Modifier.fillMaxWidth())
++                        ViewerTopControls(
++                            timestamp = timestamp,
++                            place = viewerPlace(item),
++                            close = close,
++                            albums = { chromeState = chromeState.openSheet(ViewerSheet.ALBUMS) },
++                            information = { chromeState = chromeState.toggleSheet(ViewerSheet.INFORMATION) },
++                            share = { scope.launch { shareCurrent() } },
++                            trash = { confirmTrash = true },
++                            sharing = sharing,
++                            interactionChanged = ::changeChromeInteraction,
++                            modifier = Modifier.fillMaxWidth(),
++                        )
+                     }
+                     androidx.compose.animation.AnimatedVisibility(
+                         visible = chromeState.visible,
+@@ -796,29 +816,62 @@ private fun VideoViewer(
+ }
+ 
+ @Composable
+-private fun ViewerTopControls(timestamp: ViewerTimestamp, close: () -> Unit, modifier: Modifier) {
++private fun ViewerTopControls(
++    timestamp: ViewerTimestamp,
++    place: String?,
++    close: () -> Unit,
++    albums: () -> Unit,
++    information: () -> Unit,
++    share: () -> Unit,
++    trash: () -> Unit,
++    sharing: Boolean,
++    interactionChanged: (Boolean) -> Unit,
++    modifier: Modifier,
++) {
+     val floatingColors = momentoFloatingControlColors(darkTheme = true)
+-    Box(modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
+-        Surface(
+-            modifier = Modifier.align(Alignment.TopCenter),
+-            color = floatingColors.container,
+-            contentColor = floatingColors.content,
+-            shape = MaterialTheme.shapes.extraLarge,
+-        ) {
+-            Column(
+-                horizontalAlignment = Alignment.CenterHorizontally,
+-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
++    var menuOpen by remember { mutableStateOf(false) }
++    fun dismissMenu() { menuOpen = false; interactionChanged(false) }
++    Row(
++        modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
++        verticalAlignment = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(12.dp),
++    ) {
++        MomentoFloatingButton(modifier = Modifier, onClick = close) {
++            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Close media viewer")
++        }
++        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
++            Surface(
++                modifier = Modifier.height(56.dp).clickable(onClick = information),
++                color = floatingColors.container,
++                contentColor = floatingColors.content,
++                shape = MaterialTheme.shapes.extraLarge,
+             ) {
+-                Text(timestamp.date, style = MaterialTheme.typography.titleMedium)
+-                if (timestamp.time.isNotEmpty()) {
+-                    Text(timestamp.time, style = MaterialTheme.typography.labelSmall)
++                Column(
++                    horizontalAlignment = Alignment.CenterHorizontally,
++                    verticalArrangement = Arrangement.Center,
++                    modifier = Modifier.padding(horizontal = 18.dp),
++                ) {
++                    Text(place ?: timestamp.date, style = MaterialTheme.typography.titleMedium,
++                        maxLines = 1, overflow = TextOverflow.Ellipsis)
++                    val subtitle = if (place == null) timestamp.time else "${timestamp.date}  ${timestamp.time}"
++                    if (subtitle.isNotBlank()) {
++                        Text(subtitle, style = MaterialTheme.typography.labelSmall,
++                            maxLines = 1, overflow = TextOverflow.Ellipsis)
++                    }
+                 }
+             }
+         }
+-        MomentoFloatingButton(
+-            modifier = Modifier.align(Alignment.TopEnd),
+-            onClick = close,
+-        ) { Icon(Icons.Default.Close, "Close media viewer") }
++        Box {
++            MomentoFloatingButton(modifier = Modifier, onClick = { menuOpen = true; interactionChanged(true) }) {
++                Icon(Icons.Default.MoreHoriz, "More media actions")
++            }
++            DropdownMenu(expanded = menuOpen, onDismissRequest = ::dismissMenu) {
++                DropdownMenuItem(text = { Text("Information") }, onClick = { dismissMenu(); information() })
++                DropdownMenuItem(text = { Text("Add to album") }, onClick = { dismissMenu(); albums() })
++                DropdownMenuItem(text = { Text("Share original") }, enabled = !sharing, onClick = { dismissMenu(); share() })
++                DropdownMenuItem(text = { Text("Move to Trash") }, onClick = { dismissMenu(); trash() })
++            }
++        }
+     }
+ }
+ 
+@@ -880,22 +933,12 @@ private fun ViewerBottomControls(
+                 contentColor = floatingColors.content,
+                 shape = MaterialTheme.shapes.extraLarge,
+             ) {
+-                Row {
+-                    TextButton(
+-                        onClick = { userInteracted(); albums() },
+-                        colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
+-                    ) {
+-                        Icon(Icons.Default.AddPhotoAlternate, null)
+-                        Spacer(Modifier.width(6.dp))
+-                        Text("Albums")
++                Row(modifier = Modifier.height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
++                    IconButton(onClick = { userInteracted(); albums() }) {
++                        Icon(Icons.Default.AddPhotoAlternate, "Add to album")
+                     }
+-                    TextButton(
+-                        onClick = { userInteracted(); information() },
+-                        colors = ButtonDefaults.textButtonColors(contentColor = floatingColors.content),
+-                    ) {
+-                        Icon(Icons.Default.Info, null)
+-                        Spacer(Modifier.width(6.dp))
+-                        Text("Info")
++                    IconButton(onClick = { userInteracted(); information() }) {
++                        Icon(Icons.Default.Info, "Information")
+                     }
+                 }
+             }
+@@ -941,8 +984,8 @@ private fun ViewerFilmstrip(
+             }
+     }
+ 
+-    BoxWithConstraints(modifier.height(58.dp)) {
+-        val thumbnailSize = 46.dp
++    BoxWithConstraints(modifier.height(52.dp)) {
++        val thumbnailSize = 32.dp
+         val centeredPadding = ((maxWidth - thumbnailSize) / 2).coerceAtLeast(0.dp)
+         val edgeVisibility = filmstripEdgeVisibility(
+             canScrollBackward = listState.canScrollBackward,
+@@ -951,7 +994,7 @@ private fun ViewerFilmstrip(
+         LazyRow(
+             state = listState,
+             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = centeredPadding),
+-            horizontalArrangement = Arrangement.spacedBy(6.dp),
++            horizontalArrangement = Arrangement.spacedBy(4.dp),
+             verticalAlignment = Alignment.CenterVertically,
+             modifier = Modifier.fillMaxSize(),
+         ) {
+@@ -962,12 +1005,12 @@ private fun ViewerFilmstrip(
+                     trashed = false,
+                     tiny = true,
+                     modifier = Modifier
+-                        .size(thumbnailSize)
+-                        .clip(RoundedCornerShape(10.dp))
++                        .width(thumbnailSize).height(44.dp)
++                        .clip(RoundedCornerShape(4.dp))
+                         .border(
+                             width = if (index == currentIndex) 2.dp else 0.dp,
+                             color = floatingColors.content,
+-                            shape = RoundedCornerShape(10.dp),
++                            shape = RoundedCornerShape(4.dp),
+                         )
+                         .clickable { navigate(index) },
+                 )

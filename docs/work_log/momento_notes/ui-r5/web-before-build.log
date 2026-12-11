@@ -1,0 +1,9 @@
+
+> momento@0.1.0 build /home/zyin/dev/momento
+> pnpm --filter @momento/web build
+
+
+> @momento/web@0.1.0 build /home/zyin/dev/momento/src/frontend
+> bash tooling/build.sh
+
+Reusing unchanged frontend assets.

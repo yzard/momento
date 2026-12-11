@@ -1,0 +1,1 @@
+OK: design written; Android+iOS remove sidebar Logout and move rail toggle to bottom slot, web unchanged (toggle already at bottom and web Settings has no Sign out).

@@ -1,0 +1,1 @@
+OK design.md written: discrete swap via withTransaction(disablesAnimations) in MainShell plus .id(collapsed) remount of navigationRailToggle; hover-snapshot hypothesis needs Mac/Xcode verification.

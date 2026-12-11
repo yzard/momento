@@ -1,0 +1,8 @@
+Loaded image: zhuoyin/momento:20261206-a8a7f22
+Loaded image: zhuoyin/momento:latest
+ Container momento-api Recreate 
+ Container momento-api Recreated 
+ Container momento-api Starting 
+ Container momento-api Started 
+Starting Momento API on 0.0.0.0:8000
+running true 0 sha256:e21e26f0d651b37fd824ffce2c521089a274c169a6306b609bdbdf8bd1a409ad

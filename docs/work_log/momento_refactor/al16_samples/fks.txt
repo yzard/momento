@@ -1,0 +1,92 @@
+album_access|1|0|album_id|albums|id|CASCADE
+album_media|1|0|album_id|albums|id|CASCADE
+share_links|0|0|album_id|albums|id|CASCADE
+backup_asset_manifests|0|0|asset_id|backup_assets|id|CASCADE
+backup_upload_sessions|1|0|asset_id|backup_assets|id|CASCADE
+backup_assets|1|0|user_id|backup_devices|user_id|CASCADE
+backup_assets|1|1|device_id|backup_devices|device_id|CASCADE
+llm_result_receipts|0|0|sqlite_reservation_id|data_dir_space_reservations|id|RESTRICT
+directory_copy_cursors|0|0|group_id|directory_copy_constructions|group_id|CASCADE
+face_group_finalization_faces|1|0|generation_id|face_group_generations|id|CASCADE
+face_group_finalization_groups|2|0|generation_id|face_group_generations|id|CASCADE
+face_group_finalization_manual_anchors|2|0|generation_id|face_group_generations|id|CASCADE
+face_group_finalizations|0|0|generation_id|face_group_generations|id|CASCADE
+face_group_generation_state|0|0|active_generation_id|face_group_generations|id|NO ACTION
+face_group_members|0|0|automatic_generation_id|face_group_generations|id|CASCADE
+face_group_representatives|2|0|generation_id|face_group_generations|id|CASCADE
+face_groups|0|0|automatic_generation_id|face_group_generations|id|CASCADE
+face_group_finalizations|1|0|run_id|face_grouping_runs|id|CASCADE
+face_group_generations|0|0|run_id|face_grouping_runs|id|CASCADE
+llm_jobs|0|0|face_grouping_run_id|face_grouping_runs|id|CASCADE
+face_group_finalization_groups|1|0|face_group_id|face_groups|id|CASCADE
+face_group_finalization_manual_anchors|0|0|face_group_id|face_groups|id|CASCADE
+face_group_members|2|0|face_group_id|face_groups|id|CASCADE
+face_group_representatives|1|0|face_group_id|face_groups|id|CASCADE
+data_dir_space_reservations|0|0|journal_group_id|file_operation_groups|id|CASCADE
+directory_copy_constructions|0|0|group_id|file_operation_groups|id|CASCADE
+file_operation_entries|0|0|group_id|file_operation_groups|id|CASCADE
+file_operation_path_claims|0|0|group_id|file_operation_groups|id|CASCADE
+file_operation_retry_requests|0|0|group_id|file_operation_groups|id|CASCADE
+llm_result_receipts|1|0|journal_group_id|file_operation_groups|id|RESTRICT
+metadata_clean_operations|0|0|cleanup_group_id|file_operation_groups|id|RESTRICT
+import_job_errors|0|0|import_job_id|import_jobs|id|CASCADE
+llm_job_inputs|0|0|job_id|llm_jobs|id|CASCADE
+llm_result_receipts|3|0|job_id|llm_jobs|id|CASCADE
+llm_result_staging|0|0|job_id|llm_result_receipts|job_id|CASCADE
+llm_result_staging|0|1|attempt|llm_result_receipts|attempt|CASCADE
+llm_result_staging|1|0|job_id|llm_result_receipts|job_id|CASCADE
+album_media|0|0|media_id|media|id|CASCADE
+albums|0|0|cover_media_id|media|id|SET NULL
+backup_assets|0|0|media_id|media|id|SET NULL
+llm_jobs|2|0|media_id|media|id|CASCADE
+llm_result_receipts|2|0|media_id|media|id|CASCADE
+media_access|1|0|media_id|media|id|CASCADE
+media_aesthetic_inputs|0|0|media_id|media|id|CASCADE
+media_aesthetics|0|0|media_id|media|id|CASCADE
+media_ai_inputs|0|0|media_id|media|id|CASCADE
+media_document_classification_inputs|0|0|media_id|media|id|CASCADE
+media_document_classifications|0|0|media_id|media|id|CASCADE
+media_face_detection_results|0|0|media_id|media|id|CASCADE
+media_faces|0|0|media_id|media|id|CASCADE
+media_metadata|0|0|media_id|media|id|CASCADE
+media_metadata_jobs|0|0|media_id|media|id|CASCADE
+media_metadata_sources|0|0|media_id|media|id|CASCADE
+media_screenshot_classification_inputs|0|0|media_id|media|id|CASCADE
+media_screenshot_classifications|0|0|media_id|media|id|CASCADE
+media_similarity_cluster_members|0|0|media_id|media|id|CASCADE
+media_similarity_clusters|0|0|representative_media_id|media|id|CASCADE
+media_similarity_dirty|0|0|media_id|media|id|CASCADE
+media_similarity_edges|0|0|right_media_id|media|id|CASCADE
+media_similarity_edges|1|0|left_media_id|media|id|CASCADE
+media_similarity_finalization_dirty|0|0|media_id|media|id|CASCADE
+media_similarity_hash_bands|0|0|media_id|media|id|CASCADE
+media_similarity_index|0|0|media_id|media|id|CASCADE
+media_similarity_labels|0|0|media_id|media|id|CASCADE
+media_text|0|0|media_id|media|id|CASCADE
+media_text_inputs|0|0|media_id|media|id|CASCADE
+share_links|1|0|media_id|media|id|CASCADE
+face_group_finalization_faces|0|0|face_id|media_faces|id|CASCADE
+face_group_finalization_groups|0|0|representative_face_id|media_faces|id|SET NULL
+face_group_finalization_manual_anchors|1|0|face_id|media_faces|id|CASCADE
+face_group_members|1|0|face_id|media_faces|id|CASCADE
+face_group_representatives|0|0|face_id|media_faces|id|CASCADE
+face_groups|1|0|representative_face_id|media_faces|id|SET NULL
+media_similarity_cluster_members|1|0|cluster_id|media_similarity_clusters|id|CASCADE
+media_similarity_clusters|1|0|generation_id|media_similarity_generations|id|CASCADE
+media_similarity_finalizations|1|0|generation_id|media_similarity_generations|id|CASCADE
+media_similarity_generation_state|0|0|active_generation_id|media_similarity_generations|id|NO ACTION
+media_similarity_finalizations|0|0|source_media_id|media_similarity_index|media_id|SET NULL
+llm_jobs|1|0|deduplicate_run_id|media_similarity_runs|id|CASCADE
+media_similarity_edges|2|0|run_id|media_similarity_runs|id|CASCADE
+media_similarity_finalization_dirty|1|0|run_id|media_similarity_runs|id|CASCADE
+media_similarity_finalizations|2|0|run_id|media_similarity_runs|id|CASCADE
+media_similarity_generations|0|0|run_id|media_similarity_runs|id|SET NULL
+media_similarity_labels|1|0|run_id|media_similarity_runs|id|CASCADE
+album_access|0|0|user_id|users|id|CASCADE
+albums|1|0|user_id|users|id|CASCADE
+backup_devices|0|0|user_id|users|id|CASCADE
+backup_upload_sessions|0|0|user_id|users|id|CASCADE
+media_access|0|0|user_id|users|id|CASCADE
+refresh_tokens|0|0|user_id|users|id|CASCADE
+share_links|2|0|user_id|users|id|CASCADE
+webdav_ready_files|0|0|user_id|users|id|CASCADE

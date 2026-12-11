@@ -1,0 +1,1 @@
+OK. Local main commit 06a4d1b passed all required tests, and the captures show a black exposed header with the Search field at web x=900.

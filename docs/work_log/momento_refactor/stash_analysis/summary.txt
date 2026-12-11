@@ -1,0 +1,30 @@
+======= TRACKED: stash worktree vs main (5ad39f5) =======
+ .../github/yzard/momento/app/MomentoApplication.kt |  96 [32m++++++[m[31m-------[m
+ .../app/designsystem/MomentoSelectionDock.kt       |   2 [32m+[m[31m-[m
+ .../yzard/momento/app/navigation/ShellOverlay.kt   |  18 [32m++[m[31m-[m
+ .../yzard/momento/feature/albums/AlbumsScreen.kt   |  25 [32m++[m[31m--[m
+ .../feature/deduplicate/DeduplicateScreen.kt       |   3 [31m-[m
+ .../yzard/momento/feature/faces/FacesScreen.kt     |  89 [32m++++++[m[31m------[m
+ .../yzard/momento/feature/media/MediaComponents.kt |  67 [32m+++[m[31m------[m
+ .../yzard/momento/feature/places/PlacesScreen.kt   |  40 [32m+++[m[31m---[m
+ .../momento/feature/timeline/TimelineScreen.kt     |  81 [32m+++++[m[31m------[m
+ .../yzard/momento/feature/trash/TrashScreen.kt     | 120 [32m++++++++[m[31m---------[m
+ .../yzard/momento/feature/viewer/ViewerScreen.kt   | 150 [32m++++++++++[m[31m-----------[m
+ src/backend/app.rs                                 |  10 [32m+[m[31m-[m
+ tests/backend/app.rs                               |  26 [31m----[m
+ 13 files changed, 301 insertions(+), 426 deletions(-)
+
+======= UNTRACKED: stash^3 vs main =======
+ .github/workflows/security.yml      | 10 [32m++++++++[m[31m--[m
+ docs/android-client-code-audit.md   |  6 [32m+++[m[31m---[m
+ docs/architecture/configuration.md  |  8 [32m++++[m[31m----[m
+ docs/architecture/media-pipeline.md | 15 [32m++++[m[31m-----------[m
+ 4 files changed, 19 insertions(+), 20 deletions(-)
+
+======= wip_untracked vs main and vs stash^3 =======
+wip_untracked/docs/android-client-code-audit.md : SAME_AS_STASH DIFFERS_FROM_MAIN
+wip_untracked/docs/architecture/media-pipeline.md : SAME_AS_STASH DIFFERS_FROM_MAIN
+wip_untracked/docs/architecture/configuration.md : SAME_AS_STASH DIFFERS_FROM_MAIN
+wip_untracked/.github/workflows/security.yml : SAME_AS_STASH DIFFERS_FROM_MAIN
+
+======= writing per-file diffs =======

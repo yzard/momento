@@ -1,0 +1,51 @@
+[1mdiff --git a/tests/backend/app.rs b/tests/backend/app.rs[m
+[1mindex 573bac4..0c7fc8c 100644[m
+[1m--- a/tests/backend/app.rs[m
+[1m+++ b/tests/backend/app.rs[m
+[36m@@ -87,18 +87,6 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+         b"console.log('momento')",[m
+     )[m
+     .expect("script asset");[m
+[31m-    let brand_assets = [[m
+[31m-        ("brand/momento-32.png", "image/png"),[m
+[31m-        ("brand/momento-180.png", "image/png"),[m
+[31m-        ("brand/momento-192.png", "image/png"),[m
+[31m-        ("brand/momento-512.png", "image/png"),[m
+[31m-        ("site.webmanifest", "application/manifest+json"),[m
+[31m-    ];[m
+[31m-    std::fs::create_dir(static_directory.join("brand")).unwrap();[m
+[31m-    for (path, _) in brand_assets {[m
+[31m-        std::fs::write(static_directory.join(path), b"public brand asset").unwrap();[m
+[31m-    }[m
+[31m-    std::fs::write(static_directory.join("brand/private.png"), b"PRIVATE").unwrap();[m
+     let association =[m
+         include_bytes!("../../src/backend/resources/webcredentials/apple-app-site-association");[m
+     let association_path = static_directory.join(".well-known/apple-app-site-association");[m
+[36m@@ -149,18 +137,6 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+     );[m
+     let server = TestServer::new(application).expect("static server");[m
+ [m
+[31m-    for (path, content_type) in brand_assets {[m
+[31m-        let path = format!("/{path}");[m
+[31m-        let response = server.get(&path).await;[m
+[31m-        response.assert_status_ok();[m
+[31m-        response.assert_header("content-type", content_type);[m
+[31m-        assert_eq!(response.as_bytes().as_ref(), b"public brand asset");[m
+[31m-        let head = server.method(axum::http::Method::HEAD, &path).await;[m
+[31m-        head.assert_status_ok();[m
+[31m-        head.assert_header("content-type", content_type);[m
+[31m-        assert!(head.as_bytes().is_empty());[m
+[31m-    }[m
+[31m-[m
+     let association_response = server.get("/.well-known/apple-app-site-association").await;[m
+     association_response.assert_status_ok();[m
+     association_response.assert_header("content-type", "application/json");[m
+[36m@@ -211,8 +187,6 @@[m [masync fn static_assets_use_root_relative_file_sessions_and_safe_spa_fallback() {[m
+         "/assets/.secret.js",[m
+         "/.well-known/private.json",[m
+         "/.well-known/../.env",[m
+[31m-        "/brand/private.png",[m
+[31m-        "/brand/../.env",[m
+     ] {[m
+         let response = server.get(path).add_header("accept", "text/html").await;[m
+         response.assert_status_not_found();[m

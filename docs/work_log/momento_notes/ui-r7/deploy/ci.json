@@ -1,0 +1,29 @@
+{
+  "head_sha": "a8a7f22b8bb15ff503eecc68d2c6533e60c9bba0",
+  "run": {
+    "id": 47650419316,
+    "html_url": "https://github.com/yzard/momento/actions/runs/47650419316",
+    "name": "Dependency security",
+    "head_sha": "a8a7f22b8bb15ff503eecc68d2c6533e60c9bba0",
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "jobs": [
+    {
+      "id": 146084940022,
+      "html_url": "https://github.com/yzard/momento/actions/runs/47650419316/job/146084940022",
+      "name": "frontend-audit",
+      "head_sha": "a8a7f22b8bb15ff503eecc68d2c6533e60c9bba0",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 146084940217,
+      "html_url": "https://github.com/yzard/momento/actions/runs/47650419316/job/146084940217",
+      "name": "rust-audit",
+      "head_sha": "a8a7f22b8bb15ff503eecc68d2c6533e60c9bba0",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+[1mdiff --git a/src/backend/app.rs b/src/backend/app.rs[m
+[1mindex 22a6650..1e58de7 100644[m
+[1m--- a/src/backend/app.rs[m
+[1m+++ b/src/backend/app.rs[m
+[36m@@ -169,15 +169,7 @@[m [mstruct PublicIngressPolicy {[m
+ fn public_path_allowed(path: &str) -> bool {[m
+     if matches!([m
+         path,[m
+[31m-        "/" | "/index.html"[m
+[31m-            | "/favicon.ico"[m
+[31m-            | "/momento-android.apk"[m
+[31m-            | APPLE_ASSOCIATION_PATH[m
+[31m-            | "/site.webmanifest"[m
+[31m-            | "/brand/momento-32.png"[m
+[31m-            | "/brand/momento-180.png"[m
+[31m-            | "/brand/momento-192.png"[m
+[31m-            | "/brand/momento-512.png"[m
+[32m+[m[32m        "/" | "/index.html" | "/favicon.ico" | "/momento-android.apk" | APPLE_ASSOCIATION_PATH[m
+     ) {[m
+         return true;[m
+     }[m

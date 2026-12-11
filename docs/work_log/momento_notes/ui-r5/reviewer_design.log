@@ -1,0 +1,59 @@
+bash: cannot set terminal process group (353078): Inappropriate ioctl for device
+bash: no job control in this shell
+                  -`                     zyin@archlinux
+                 .o+`                    --------------
+                `ooo/                    OS: Arch Linux x86_64
+               `+oooo:                   Host: MS-7E59 (2.0)
+              `+oooooo:                  Kernel: Linux 7.3.5-arch1-1
+              -+oooooo+:                 Uptime: 14 days, 10 hours, 24 mins
+            `/:-:++oooo+:                Packages: 1 (appimage), 17 (flatpak), 1520 (pacman)
+           `/++++/+++++++:               Shell: bash 5.3.20
+          `/++++++++++++++:              Display (27GN950): 2160x3840 @ 1.5x in 27", 144 Hz [External]
+         `/+++ooooooooooooo/`            Display (GSM5BCD): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+        ./ooosssso++osssssso+`           Display (PG27UCDM): 3840x2160 @ 1.5x in 27", 60 Hz [External]
+       .oossssso-````/ossssss+`          Desktop Environment: sway;wlroots
+      -osssssso.      :ssssssso.         Window Manager: Sway 1.12 (Wayland)
+     :osssssss/        osssso+++.        Theme: Breeze-Dark [GTK2], Breeze [GTK3/4]
+    /ossssssss/        +ssssooo/-        Icons: breeze [GTK2/3/4]
+  `/ossssso+/:-        -:/+osssso+-      Font: Noto Sans (10pt) [GTK2/3/4]
+ `+sso+:-`                 `.-/+oso:     Cursor: breeze (36px)
+`++:.                           `-/+/    Terminal: grok-bot
+.`                                 `/    CPU: AMD Ryzen 7 9800X3D (16) @ 5.27 GHz
+                                         GPU 1: AMD Radeon 610M [Integrated]
+                                         GPU 2: NVIDIA GeForce RTX 5090 [Discrete]
+                                         Memory: 5.61 GiB / 60.23 GiB (9%)
+                                         Swap: Disabled
+                                         Disk (/): 752.30 GiB / 914.83 GiB (82%) - ext4
+                                         Disk (/mnt/game): 598.41 GiB / 915.82 GiB (65%) - ext4
+                                         Local IP (enp7s0): 192.168.1.20/24
+                                         Locale: en_US.UTF-8
+                                         
+                                         [40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+                                         [100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m
+I wrote the R5 design to `~/momento_notes/ui-r5/design.md` and set `design_status.txt` to OK. I didn't edit source, build anything or capture new screenshots, and the repo is still clean at `8321f9b`.
+
+**Cause of the band:** the header fades from the gray used for glass panels (`#1C1C1E`/`#1C1C1C` at 70% opacity) to transparent, not from the page's black. On the R4 dark shots the top is `#141415` on Android, reaching `#000` by y=80, and `#131313` on web, reaching `#000` by y=100. In light theme that gray is white, the same as the page, which is why only dark shows a band.
+
+- **Android:** the backdrop is `MomentoHeaderBackdrop` in `MomentoGlass.kt` (lines 404-428). It is on every page that uses `MomentoPageScaffold`, not just Timeline.
+- **Web:** it's the `.glass-header::before` rule in `styles/index.css` (lines 131-170), used by every page header.
+
+**The fade does matter for readability.** Photos scroll under the header on both platforms. The page title and subtitle are plain text, so the fade is what keeps them readable over photos. Search, toggle and back buttons have their own pill backgrounds and don't depend on it.
+
+**Recommended fix:** keep the fade but make it fade from the page background color instead of the gray. Opacity, blur and mask stay the same.
+- **Dark, not scrolled:** the header area becomes exactly `#000000`, one black surface with the sidebar and content.
+- **Dark, scrolled:** photos under the title are darkened toward black, a bit more than today. White title text on a white photo goes from about 6:1 to about 8:1 contrast, so readability is the same or better.
+- **Light:** the page background is already white, the same color as today's fade, so it looks identical.
+- **Changes:** on Android, one small color helper in `MomentoTheme.kt` plus two lines in `MomentoHeaderBackdrop`. On web, two lines in `index.css`. The gray panel colors used by sheets, dialogs and chips are left alone.
+
+**Trade-off to accept:** the shade isn't deleted. It's invisible on the black page but still shows as a soft black fade when photos scroll under the title. Removing it entirely in dark would leave the title on bright photos with nothing behind it. Showing a solid bar only when scrolled would need scroll tracking added to 10 Android screens and every web page. I recommend neither.
+
+**iOS:** no change. The navigation bar background and the top scroll-edge effect are already hidden in `MainShell.swift` (lines 143-144) and `TimelineView.swift` (lines 90-91), and Timeline's top buttons sit on their own glass capsules.
+
+**Tests in the plan:**
+- **Already passing, should be unaffected:** the existing Android glass header test still passes on paper, because the contrast it measures doesn't depend on the fade color.
+- **New regression test:** header pixels in the Android navigation screenshots must equal the page background. It fails at `8321f9b` in dark, so it gets added only after the BEFORE screenshots are captured.
+- **Other new checks:** a JVM test of the new color helper, and a web color-math check that the fade is invisible on the page background and the title stays readable over a white photo.
+
+`design.md` also has the exact file list for Codex, what not to touch, the implementation constraints, the screenshot plan and a script for the four labeled BEFORE | AFTER composites.
+
+I opened the `general-coding`, `project-structure`, `apple-design` and `write-swift` skill files and list their paths in `design.md`. I didn't open `client-navigation.md` because changing the header color doesn't affect tabs or navigation.

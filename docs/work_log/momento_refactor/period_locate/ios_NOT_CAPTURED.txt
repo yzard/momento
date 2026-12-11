@@ -1,0 +1,3 @@
+This Linux host has no Xcode, iOS SDK, or iOS simulator. The release includes iOS source changes and XCTest cases. Swift 6.2 parsed the sources on Linux. Native compilation, XCTest, VoiceOver, and visual comparison require macOS.
+
+The period controls are in Feature/Library/TimelineView.swift and Core/Interface/FloatingGlass.swift. The map uses Feature/Map/LibraryMapView.swift and App/MainShell.swift. The viewer uses Feature/Viewer/MediaViewer.swift, ViewerFilmstrip.swift, Feature/Library/MediaGrid.swift, and Core/Storage/MediaCache.swift under src/ios.

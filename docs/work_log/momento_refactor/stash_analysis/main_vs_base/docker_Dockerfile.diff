@@ -1,0 +1,12 @@
+[1mdiff --git a/docker/Dockerfile b/docker/Dockerfile[m
+[1mindex bd47cbc..d3e6640 100644[m
+[1m--- a/docker/Dockerfile[m
+[1m+++ b/docker/Dockerfile[m
+[36m@@ -14,6 +14,7 @@[m [mFROM momento-api-runtime[m
+ [m
+ COPY --from=backend-builder /app/dist/backend/momento-api /app/momento-api[m
+ COPY --from=momento-frontend /static ./static[m
+[32m+[m[32mCOPY src/backend/resources/webcredentials/apple-app-site-association /app/static/.well-known/apple-app-site-association[m
+ COPY dist/android/*.apk /app/android/[m
+ RUN set -- /app/android/*.apk; \[m
+     [ "$#" -eq 1 ]; \[m

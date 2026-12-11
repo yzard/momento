@@ -1,0 +1,16 @@
+[1mdiff --git a/docs/android-client-code-audit.md b/docs/android-client-code-audit.md[m
+[1mindex 64ca5d2..b2e8774 100644[m
+[1m--- a/docs/android-client-code-audit.md[m
+[1m+++ b/docs/android-client-code-audit.md[m
+[36m@@ -1,8 +1,8 @@[m
+ # Momento Android 客户端代码与设计审计报告[m
+ [m
+[31m-审计日期：2026-08-27\[m
+[31m-审计范围：`src/android/app/src/main/`、Android JVM 测试、Android Instrumented 测试\[m
+[31m-审计方式：静态代码与架构审查、Git 历史回归追踪、设计系统一致性审查、测试清单检查、编译/JVM 测试/Lint 验证\[m
+[32m+[m[32m审计日期：2026-08-27[m[41m  [m
+[32m+[m[32m审计范围：`src/android/app/src/main/`、Android JVM 测试、Android Instrumented 测试[m[41m  [m
+[32m+[m[32m审计方式：静态代码与架构审查、Git 历史回归追踪、设计系统一致性审查、测试清单检查、编译/JVM 测试/Lint 验证[m[41m  [m
+ 不在本次范围：后端实现、Web GUI 功能对齐、生产数据验证、逐设备实机截图对比[m
+ [m
+ ## 一、结论摘要[m

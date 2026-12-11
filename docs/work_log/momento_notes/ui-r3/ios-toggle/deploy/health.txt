@@ -1,0 +1,7 @@
+GET / 200 HTML
+GET /login 200 HTML
+GET /settings 200 HTML
+POST /api/v1/user/get 401 JSON
+POST /api/v1/user/list 401 JSON
+GET /assets/Settings-DFg_6lBd.js 200 with Settings Sign out dialog and action
+GET /momento-android.apk 200 16923276 bytes SHA-256 4b49eb9d6982717f668f84504f0a148c17529c918610ae83252c6685559c06d2 UNCHANGED vs previous public APK

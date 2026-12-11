@@ -1,0 +1,370 @@
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push less than a minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push less than a minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push less than a minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push less than a minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 1 minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 1 minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 1 minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 1 minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 1 minute ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 2 minutes ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 2 minutes ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-node@v4, pnpm/action-setup@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+frontend-audit: .github#2
+
+Refreshing run status every 10 seconds. Press Ctrl+C to quit.
+
+* main Dependency security · 47228406137
+Triggered via push about 2 minutes ago
+
+JOBS
+✓ frontend-audit in 16s (ID 144688697162)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run pnpm/action-setup@v4
+  ✓ Run actions/setup-node@v4
+  ✓ Run pnpm install --frozen-lockfile
+  ✓ Run pnpm audit --prod --audit-level high
+  ✓ Post Run actions/setup-node@v4
+  ✓ Post Run pnpm/action-setup@v4
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+* rust-audit (ID 144688697517)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ Run dtolnay/rust-toolchain@stable
+  * Run cargo install cargo-audit --locked
+  * Run cargo audit --deny warnings --file src/backend/Cargo.lock
+  * Run cargo audit --deny warnings --file src/backend_llm/Cargo.lock
+  * Run cargo audit --deny warnings --file src/common/Cargo.lock
+  * Post Run actions/checkout@v4
+
+ANNOTATIONS
+requesting annotations returned 403 Forbidden as the token does not have sufficient permissions. Note that it is not currently possible to create a fine-grained PAT with the `checks:read` permission.failed to get run: HTTP 403: API rate limit exceeded for 96.246.25.64. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.) If you reach out to GitHub Support for help, please include the request ID 5D71:376FFC:5AB1F6:11E12F9:6B11FCD3 and timestamp 2026-12-03 23:35:57 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (https://api.github.com/repos/yzard/momento/actions/runs/47228406137?exclude_pull_requests=true)

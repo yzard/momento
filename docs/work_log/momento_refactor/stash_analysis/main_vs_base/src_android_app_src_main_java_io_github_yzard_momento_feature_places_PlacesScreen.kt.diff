@@ -1,0 +1,83 @@
+[1mdiff --git a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1mindex 0925604..3f63bd3 100644[m
+[1m--- a/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[1m+++ b/src/android/app/src/main/java/io/github/yzard/momento/feature/places/PlacesScreen.kt[m
+[36m@@ -42,6 +42,7 @@[m [mimport androidx.compose.ui.layout.ContentScale[m
+ import androidx.compose.ui.unit.dp[m
+ import androidx.compose.ui.semantics.contentDescription[m
+ import androidx.compose.ui.semantics.semantics[m
+[32m+[m[32mimport io.github.yzard.momento.app.designsystem.MomentoCollectionCard[m
+ import io.github.yzard.momento.app.designsystem.MomentoPageScaffold[m
+ import io.github.yzard.momento.app.navigation.LibraryChange[m
+ import io.github.yzard.momento.core.data.MomentoRepository[m
+[36m@@ -76,6 +77,11 @@[m [mfun placeGridColumns(widthDp: Int): Int = when {[m
+ [m
+ fun placeRegion(place: Place): String = listOfNotNull(place.state, place.country).joinToString(", ")[m
+ [m
+[32m+[m[32mfun placeCardRegion(place: Place): String = listOfNotNull([m
+[32m+[m[32m    place.state?.takeIf { it.isNotBlank() },[m
+[32m+[m[32m    place.country.takeIf { it.isNotBlank() }?.replace(' ', '\u00a0'),[m
+[32m+[m[32m).joinToString(", ")[m
+[32m+[m
+ fun placeDetailSubtitle(place: Place): String =[m
+     listOf(placeRegion(place), "${place.mediaCount} media").filter { it.isNotEmpty() }.joinToString(" · ")[m
+ [m
+[36m@@ -202,18 +208,12 @@[m [mprivate fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->[m
+             is RequestResult.Failure -> null[m
+         }[m
+     }[m
+[31m-    val shape = RoundedCornerShape(16.dp)[m
+[31m-    Box([m
+[31m-        modifier = Modifier[m
+[31m-            .fillMaxWidth()[m
+[31m-            .aspectRatio(3f / 2f)[m
+[31m-            .clip(shape)[m
+[31m-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)[m
+[31m-            .background(MaterialTheme.colorScheme.surfaceVariant)[m
+[31m-            .semantics {[m
+[31m-                contentDescription = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media"[m
+[31m-            }[m
+[31m-            .clickable(onClick = select),[m
+[32m+[m[32m    MomentoCollectionCard([m
+[32m+[m[32m        aspectRatio = 3f / 2f,[m
+[32m+[m[32m        accessibilityLabel = "${place.city}, ${placeRegion(place)}, ${place.mediaCount} media",[m
+[32m+[m[32m        enabled = true,[m
+[32m+[m[32m        selected = false,[m
+[32m+[m[32m        onClick = select,[m
+     ) {[m
+         if (thumbnail != null) {[m
+             MomentoAsyncImage([m
+[36m@@ -231,14 +231,20 @@[m [mprivate fun PlaceTile(place: Place, repository: MomentoRepository, select: () ->[m
+                 modifier = Modifier.align(Alignment.Center),[m
+             )[m
+         }[m
+[31m-        MemoryCardOverlay([m
+[31m-            title = place.city,[m
+[31m-            subtitle = placeRegion(place),[m
+[31m-            badge = "${place.mediaCount} media",[m
+[31m-        )[m
+[32m+[m[32m        PlaceCardOverlay(place)[m
+     }[m
+ }[m
+ [m
+[32m+[m[32m@Composable[m
+[32m+[m[32minternal fun PlaceCardOverlay(place: Place) {[m
+[32m+[m[32m    MemoryCardOverlay([m
+[32m+[m[32m        title = place.city,[m
+[32m+[m[32m        subtitle = placeCardRegion(place),[m
+[32m+[m[32m        badge = place.mediaCount.toString(),[m
+[32m+[m[32m        subtitleMaxLines = 2,[m
+[32m+[m[32m    )[m
+[32m+[m[32m}[m
+[32m+[m
+ @Composable[m
+ internal fun PlaceDetailScreen([m
+     repository: MomentoRepository,[m
+[36m@@ -285,6 +291,7 @@[m [minternal fun PlaceDetailScreen([m
+         repository = repository,[m
+         pageState = pageState,[m
+         selectedMediaIds = emptySet(),[m
+[32m+[m[32m        selecting = false,[m
+         reserveBottomControls = false,[m
+         bottomContent = null,[m
+         footerContent = if (pagingState.hasMore && pagingState.nextCursor != null) {[m
