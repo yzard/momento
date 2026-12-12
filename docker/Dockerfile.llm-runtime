@@ -166,7 +166,7 @@ ARG PILLOW_HEIF_VERSION
 # lists wheel-packaged copies of those libraries, so install Paddle without those
 # duplicate multi-gigabyte dependencies and verify it links against the image runtime.
 RUN uv venv --python /usr/bin/python3 /opt/venvs/paddleocr \
-    && uv pip install --python /opt/venvs/paddleocr/bin/python \
+    && UV_HTTP_TIMEOUT=300 uv pip install --python /opt/venvs/paddleocr/bin/python \
        --index-url https://www.paddlepaddle.org.cn/packages/stable/cu129/ \
        --no-deps \
        "paddlepaddle-gpu==${PADDLEPADDLE_VERSION}"
