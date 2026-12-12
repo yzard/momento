@@ -1,22 +1,0 @@
-Reusing Android toolchain image momento-android-toolchain:android-emulator-3a4b8ffd2f0f29935127e54792eaffd23164a8f77c76de8ade0ffdee913b4c3d
-Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
-Loading local repository...                                                     [=========                              ] 25% Loading local repository...       [=========                              ] 25% Fetch remote repository...        [=======================================] 100% Fetch remote repository...       
-Auto-selecting single ABI x86_64
-* daemon not running; starting now at tcp:5037
-* daemon started successfully
-Picked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
-Downloading https://downloads.gradle.org/distributions/gradle-8.11.1-bin.zip
-.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
-
-Welcome to Gradle 8.11.1!
-
-Here are the highlights of this release:
- - Parallel load and store for Configuration Cache
- - Java compilation errors at the end of the build output
- - Consolidated report for warnings and deprecations
-
-For more details see https://docs.gradle.org/8.11.1/release-notes.html
-
-To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
-Build did not complete cleanly. Diagnostics retained in /home/zyin/dev/momento/build/android/run.oEvb9z

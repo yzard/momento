@@ -1,18 +1,0 @@
-set -eo pipefail
-aapt dump badging /dist/momento-client-android-1.0.28.apk | sed -n '/^package:/p; /^application-debuggable/p'
-apksigner verify /dist/momento-client-android-1.0.28.apk && echo SIGNATURE_OK
-exit
-Reusing Android toolchain image momento-android-toolchain:android-builder-1d33aeb70689a340edeafae8166ec85f29636a4d4d2cc58a8dd19e49803b981d
-set -eo pipefail
-aapt dump badging /dist/momento-client-android-1.0.28.apk | sed -n '/^package:/p; /^application-debuggable/p'
-apksigner verify /dist/momento-client-android-1.0.28.apk && echo SIGNATURE_OK
-exit
-groups: cannot find name for group ID 1000
-[?2004hI have no name!@d66ea007ab73:/build/workspace/src/android$ set -eo pipefail
-[?2004l[?2004hI have no name!@d66ea007ab73:/build/workspace/src/android$ aapt dump badging /dist/momento-client-android-1.0.28.apk | sed -n '/^package:/p; /^application-debuggable/p'
-[?2004lpackage: name='io.github.yzard.momento' versionCode='1000028' versionName='1.0.28' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
-[?2004hI have no name!@d66ea007ab73:/build/workspace/src/android$ apksigner verify /dist/momento-client-android-1.0.28.apk && echo SIGNATURE_OK
-[?2004lPicked up JAVA_TOOL_OPTIONS: -Duser.home=/build/home
-SIGNATURE_OK
-[?2004hI have no name!@d66ea007ab73:/build/workspace/src/android$ exit
-[?2004lexit
