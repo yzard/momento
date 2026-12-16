@@ -1,0 +1,87 @@
+name: Android release
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build signed Android release in Docker
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p build/tmp/signing
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          export SIGNING_DIRECTORY="$PWD/build/tmp/signing"
+          cleanup_signing() {
+            python3 -c 'import os, shutil; shutil.rmtree(os.environ["SIGNING_DIRECTORY"], ignore_errors=True)'
+          }
+          trap cleanup_signing EXIT
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo '::error::Missing ANDROID_KEYSTORE_BASE64'; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo '::error::Missing ANDROID_KEYSTORE_PASSWORD'; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_DIRECTORY/momento-client-android.jks"
+          printf '%s\n' "$ANDROID_KEYSTORE_PASSWORD" > "$SIGNING_DIRECTORY/password.txt"
+          ./build_android_client.sh release --keystore-dir "$SIGNING_DIRECTORY"
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          (cd dist/android && sha256sum ./*.apk ./*.aab > SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ github.sha }}
+          path: |
+            dist/android/*.apk
+            dist/android/*.aab
+            dist/android/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          tag="android-${GITHUB_SHA:0:12}-${GITHUB_RUN_NUMBER}"
+          version=$(<src/android/version.txt)
+          prerelease=true
+          latest=false
+          if [[ "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]; then
+            prerelease=false
+            latest=true
+          fi
+          if gh release view "$tag" --json isDraft --jq '.isDraft' > build/tmp/release-draft; then
+            if [[ $(<build/tmp/release-draft) == false ]]; then
+              echo "Release $tag is already published."
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+              --title "Android $version (${GITHUB_SHA:0:12})" \
+              --notes "Signed Android APK and AAB for commit $GITHUB_SHA. Verify downloads with SHA256SUMS."
+          fi
+          gh release upload "$tag" dist/android/*.apk dist/android/*.aab dist/android/SHA256SUMS --clobber
+          gh release edit "$tag" --draft=false --prerelease="$prerelease" --latest="$latest"
