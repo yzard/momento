@@ -20,6 +20,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check release signing safeguards
+        run: |
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          python3 tests/github/workflows/test_release.py
+
       - name: Build signed Android release in Docker
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -36,6 +42,22 @@ jobs:
           trap cleanup_signing EXIT
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo '::error::Missing ANDROID_KEYSTORE_BASE64'; exit 1; }
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo '::error::Missing ANDROID_KEYSTORE_PASSWORD'; exit 1; }
+          python3 - <<'PY'
+          import base64, os, subprocess
+          from pathlib import Path
+          encoded = ''.join(os.environ['ANDROID_KEYSTORE_BASE64'].split()).encode()
+          needles = [base64.b64decode(encoded, validate=True), encoded[:64], os.environ['ANDROID_KEYSTORE_PASSWORD'].encode()]
+          paths = subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0')
+          for value in paths:
+              if not value:
+                  continue
+              path = Path(os.fsdecode(value))
+              if path.suffix.lower() in {'.jks', '.keystore'} or path.name.lower() == 'password.txt':
+                  raise SystemExit('Refusing to publish: a signing file is tracked in Git.')
+              if path.is_file() and not path.is_symlink() and any(needle in path.read_bytes() for needle in needles):
+                  raise SystemExit('Refusing to publish: signing material was found in a tracked file.')
+          print('Signing-material check passed; secret values were not logged.')
+          PY
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$SIGNING_DIRECTORY/momento-client-android.jks"
           printf '%s\n' "$ANDROID_KEYSTORE_PASSWORD" > "$SIGNING_DIRECTORY/password.txt"
           ./build_android_client.sh release --keystore-dir "$SIGNING_DIRECTORY"

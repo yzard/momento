@@ -17,6 +17,11 @@ The workflow decodes the key into a private temporary directory and removes it o
 or failure. Only final APK/AAB files and checksums are uploaded. Keep the same signing key
 so installed clients can accept future updates.
 
+- Private keystores and password files are ignored by Git.
+- Before building, CI rejects tracked keystore/password files or copies of the signing secret.
+- Fork pull requests do not trigger this signing workflow.
+- APK/AAB verification certificates are public; the signing private key is not included.
+
 `src/android/version.txt` owns Android's version name and code. Bump it when shipping an
 Android update; the workflow's unique release tag identifies each push independently.
 

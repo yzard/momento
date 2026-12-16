@@ -52,4 +52,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         print(f"Demo API: http://127.0.0.1:{args.port}", flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

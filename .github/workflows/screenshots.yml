@@ -2,8 +2,6 @@ name: Documentation screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/readme-screenshots]
 
 permissions:
   contents: read

@@ -18,8 +18,9 @@ target/
 /src/android/app/build/
 /src/android/local.properties
 /src/android/captures/
-/src/android/*.jks
-/src/android/**/password.txt
+*.jks
+*.keystore
+password.txt
 
 # Rust
 .cargo/*
