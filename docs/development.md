@@ -26,6 +26,7 @@ pnpm test                 # Run all tests
 ./build_android_client.sh verify                              # Android compile, JVM tests, and lint in Docker
 ./build_android_client.sh assemble-debug                      # Android debug APK in Docker
 ./build_android_client.sh instrumented-test                   # Containerized emulator tests; requires /dev/kvm
+./build_android_client.sh capture-screenshots                 # Native demo screenshots; requires /dev/kvm
 ./build_android_client.sh shell                               # Containerized Java/Gradle/SDK/ADB shell
 ./build_android_client.sh release --keystore-dir /path/to/keystore
 ```
@@ -56,8 +57,8 @@ belong in either directory.
 ### Android client
 
 `build_android_client.sh` is the only Android build, debug, and test entrypoint. Its `verify`,
-`assemble-debug`, `instrumented-test`, `shell`, and `release` commands all run in Docker. Only
-`release` accepts `--keystore-dir`; only `instrumented-test` uses the emulator image and `/dev/kvm`.
+`assemble-debug`, `instrumented-test`, `capture-screenshots`, `shell`, and `release` commands all run in Docker.
+Only `release` accepts `--keystore-dir`; `instrumented-test` and `capture-screenshots` use the emulator image and `/dev/kvm`.
 Intermediate state belongs below `build/android/`, debug APKs below
 `dist/android/debug/`, and the single release APK plus AAB directly below
 `dist/android/`. Run `./build_android_client.sh --help` for the complete option contract.

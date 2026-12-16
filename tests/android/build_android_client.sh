@@ -100,8 +100,14 @@ if [[ -c /dev/kvm ]]; then
     mapfile -t instrumented_invocations < "$invocation_log"
     [[ "$(<"$invocation_log")" == *"--target android-emulator"* ]] || fail "instrumented tests did not build the emulator target"
     [[ "$(<"$invocation_log")" == *"--device /dev/kvm"*" instrumented-test"* ]] || fail "instrumented tests did not pass KVM into the container"
+    : > "$invocation_log"
+    run_script capture-screenshots
+    [[ "$(<"$invocation_log")" == *"--target android-emulator"* ]] || fail "capture did not use the emulator target"
+    [[ "$(<"$invocation_log")" == *"--device /dev/kvm"*" capture-screenshots"* ]] || fail "capture did not pass KVM into Docker"
+    [[ -s "$workspace/dist/android/screenshots/android-timeline.png" ]] || fail "capture did not retain the final PNG"
 else
     expect_failure "requires /dev/kvm" run_script instrumented-test
+    expect_failure "requires /dev/kvm" run_script capture-screenshots
 fi
 
 # An unchanged release does not invoke Docker or Gradle.

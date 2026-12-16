@@ -7,6 +7,7 @@ Usage:
   build-momento-android verify
   build-momento-android assemble-debug
   build-momento-android instrumented-test
+  build-momento-android capture-screenshots
   build-momento-android shell
   build-momento-android release
   build-momento-android --help
@@ -15,6 +16,7 @@ Commands:
   verify             Assemble the debug application, run JVM unit tests, and lint.
   assemble-debug     Assemble and export the debug APK.
   instrumented-test  Start the bundled headless emulator and run connected tests.
+  capture-screenshots Capture the native application with public demo photos.
   shell              Open Bash in the staged Android project.
   release            Assemble, sign, verify, and export the release APK and AAB.
 
@@ -39,7 +41,7 @@ fi
 
 readonly command_name="$1"
 case "$command_name" in
-    verify | assemble-debug | instrumented-test | shell | release)
+    verify | assemble-debug | instrumented-test | capture-screenshots | shell | release)
         ;;
     *)
         printf 'Error: unsupported Android container command: %s\n\n' "$command_name" >&2
@@ -148,6 +150,7 @@ export_debug_apk() {
 }
 
 run_instrumented_tests() {
+    local mode=$1
     export ANDROID_AVD_HOME="$build_root/android-avd"
     mkdir -p "$ANDROID_AVD_HOME"
     if [[ ! -f "$ANDROID_AVD_HOME/momento-test.avd/config.ini" ]]; then
@@ -189,7 +192,20 @@ run_instrumented_tests() {
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
-            run_gradle :app:connectedDebugAndroidTest
+            local capture_class=io.github.yzard.momento.app.ReadmeScreenshotsInstrumentedTest
+            if [[ "$mode" == screenshots ]]; then
+                adb shell cmd uimode night yes
+                run_gradle :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$capture_class"
+                local capture_directory
+                capture_directory=$(mktemp -d "$build_root/capture.XXXXXX")
+                adb pull /sdcard/Android/data/io.github.yzard.momento/files/readme-screenshots/. "$capture_directory/"
+                [[ -s "$capture_directory/android-timeline.png" && -s "$capture_directory/android-places.png" ]] || fail "screenshot capture did not export both native pages"
+                mkdir -p "$distribution_root/screenshots"
+                cp "$capture_directory/android-timeline.png" "$capture_directory/android-places.png" "$distribution_root/screenshots/"
+                rm -r -- "$capture_directory"
+            else
+                run_gradle :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.notClass=$capture_class"
+            fi
             return
         fi
         sleep 2
@@ -215,7 +231,10 @@ case "$command_name" in
         export_debug_apk
         ;;
     instrumented-test)
-        run_instrumented_tests
+        run_instrumented_tests tests
+        ;;
+    capture-screenshots)
+        run_instrumented_tests screenshots
         ;;
     shell)
         cd "$android_project_dir"

@@ -1,0 +1,32 @@
+name: Documentation screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/readme-screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Enable the disposable runner's emulator device
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Capture native Android pages in Docker
+        run: |
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          ./build_android_client.sh capture-screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readme-android-screenshots
+          path: dist/android/screenshots/*.png
+          if-no-files-found: error

@@ -100,6 +100,10 @@ elif [[ $1 == run ]]; then
     if [[ ${MOMENTO_TEST_RUN_FAIL:-false} == true ]]; then exit 9; fi
     version=$(<"$source/src/android/version.txt")
     case $container_command in
+        capture-screenshots)
+            mkdir -p "$distribution/screenshots"
+            printf 'timeline-png\n' > "$distribution/screenshots/android-timeline.png"
+            printf 'places-png\n' > "$distribution/screenshots/android-places.png" ;;
         assemble-debug)
             mkdir -p "$distribution/debug"
             printf 'debug-apk\n' > "$distribution/debug/momento-android-$version-debug.apk" ;;

@@ -14,6 +14,7 @@ Usage:
   $script_name verify [--no-cache]
   $script_name assemble-debug [--no-cache]
   $script_name instrumented-test [--no-cache]
+  $script_name capture-screenshots [--no-cache]
   $script_name shell [--no-cache]
   $script_name release --keystore-dir PATH [--no-cache]
   $script_name --help
@@ -24,6 +25,9 @@ Commands:
   assemble-debug     Build an unsigned debug APK inside the builder container.
   instrumented-test  Start a headless Android emulator and run connected tests
                      inside the emulator container. Requires Linux and /dev/kvm.
+  capture-screenshots
+                     Capture the native UI with public demo photos in the Docker
+                     emulator. Requires Linux and /dev/kvm; exports PNG images.
   shell              Open an interactive shell in the builder container with
                      Java, Gradle, Android SDK, and ADB available.
   release            Build and verify a signed release APK and AAB. This is the
@@ -100,7 +104,7 @@ while (( $# > 0 )); do
 done
 
 case "$command_name" in
-    verify | assemble-debug | instrumented-test | shell)
+    verify | assemble-debug | instrumented-test | capture-screenshots | shell)
         [[ -z "$keystore_argument" ]] || usage_error "--keystore-dir is valid only for release"
         ;;
     release)
@@ -117,16 +121,16 @@ readonly android_version="$(<"$version_file")"
 [[ "$android_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "src/android/version.txt must contain a semantic version in major.minor.patch format"
 
 readonly docker_target=$(
-    if [[ "$command_name" == instrumented-test ]]; then
+    if [[ "$command_name" == instrumented-test || "$command_name" == capture-screenshots ]]; then
         printf 'android-emulator'
     else
         printf 'android-builder'
     fi
 )
 
-if [[ "$command_name" == instrumented-test ]]; then
-    [[ "$(uname -s)" == Linux ]] || fail "instrumented-test requires a Linux Docker host with KVM"
-    [[ -c /dev/kvm ]] || fail "instrumented-test requires /dev/kvm; enable KVM virtualization on the Docker host"
+if [[ "$command_name" == instrumented-test || "$command_name" == capture-screenshots ]]; then
+    [[ "$(uname -s)" == Linux ]] || fail "$command_name requires a Linux Docker host with KVM"
+    [[ -c /dev/kvm ]] || fail "$command_name requires /dev/kvm; enable KVM virtualization on the Docker host"
 fi
 
 keystore_dir=
@@ -235,7 +239,7 @@ docker_run_arguments=(
     --volume "$distribution_dir:/dist"
 )
 
-if [[ "$command_name" == instrumented-test ]]; then
+if [[ "$command_name" == instrumented-test || "$command_name" == capture-screenshots ]]; then
     docker_run_arguments+=(
         --device /dev/kvm
         --group-add "$(stat -c '%g' /dev/kvm)"
@@ -272,6 +276,10 @@ case "$command_name" in
         ;;
     instrumented-test)
         printf 'Android instrumented tests passed in the Docker emulator.\n'
+        ;;
+    capture-screenshots)
+        [[ -s "$distribution_dir/screenshots/android-timeline.png" && -s "$distribution_dir/screenshots/android-places.png" ]] || fail "emulator did not export both screenshots"
+        printf 'Native Android screenshots: dist/android/screenshots/\n'
         ;;
     shell)
         ;;

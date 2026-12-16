@@ -39,6 +39,14 @@ jobs:
           printf '%s\n' "$ANDROID_KEYSTORE_PASSWORD" > "$SIGNING_DIRECTORY/password.txt"
           ./build_android_client.sh release --keystore-dir "$SIGNING_DIRECTORY"
 
+      - name: Check Android entrypoint regressions in Docker
+        run: |
+          set -euo pipefail
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          printf '%s\n' 'bash /workspace/tests/android/entrypoint_checks.sh /workspace; result=$?; exit "$result"' \
+            | script --return --quiet --command './build_android_client.sh shell' /dev/null
+
       - name: Generate checksums
         run: |
           set -euo pipefail

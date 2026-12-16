@@ -24,6 +24,7 @@ expect_failure() {
 mkdir -p \
     "$test_root/source/src/android/app" \
     "$test_root/source/tests/android" \
+    "$test_root/source/tests/common" \
     "$test_root/build" \
     "$test_root/dist" \
     "$test_root/signing" \
@@ -81,6 +82,11 @@ set -euo pipefail
 if [[ "$*" == *"getprop sys.boot_completed"* ]]; then
     printf '1\n'
 fi
+if [[ ${1:-} == pull && ${MOMENTO_TEST_MISSING_SCREENSHOT:-false} != true ]]; then
+    mkdir -p "${@: -1}"
+    printf 'timeline-png\n' > "${@: -1}/android-timeline.png"
+    printf 'places-png\n' > "${@: -1}/android-places.png"
+fi
 ADB
 cat > "$test_root/tools/emulator" <<'EMULATOR'
 #!/usr/bin/env bash
@@ -119,6 +125,14 @@ run_entrypoint assemble-debug
 run_entrypoint instrumented-test
 instrumented_tasks=$(<"$test_root/gradle-invocations")
 [[ "$instrumented_tasks" == *":app:connectedDebugAndroidTest"* ]] || fail "entrypoint did not run connected tests"
+[[ "$instrumented_tasks" == *"notClass=io.github.yzard.momento.app.ReadmeScreenshotsInstrumentedTest"* ]] || fail "regular tests included documentation capture"
+
+: > "$test_root/gradle-invocations"
+run_entrypoint capture-screenshots
+[[ "$(<"$test_root/gradle-invocations")" == *"class=io.github.yzard.momento.app.ReadmeScreenshotsInstrumentedTest"* ]] || fail "capture ran unrelated tests"
+[[ -s "$test_root/dist/screenshots/android-timeline.png" && -s "$test_root/dist/screenshots/android-places.png" ]] || fail "capture lost its final screenshots"
+MOMENTO_TEST_MISSING_SCREENSHOT=true expect_failure 'did not export both native pages' run_entrypoint capture-screenshots
+[[ $(<"$test_root/dist/screenshots/android-timeline.png") == timeline-png ]] || fail "failed capture erased the previous deliverable"
 
 run_entrypoint shell </dev/null
 [[ -d "$test_root/build/workspace/src/android" ]] || fail "shell did not stage the Android workspace"
