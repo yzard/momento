@@ -1,7 +1,9 @@
 package io.github.yzard.momento.app
 
 import android.graphics.Bitmap
+import android.content.ContentValues
 import android.os.SystemClock
+import android.provider.MediaStore
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,7 +15,6 @@ import io.github.yzard.momento.core.data.EncryptedTokenStore
 import io.github.yzard.momento.core.data.SettingsStore
 import io.github.yzard.momento.core.data.ThemePreference
 import io.github.yzard.momento.core.model.TokenPair
-import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -71,14 +72,23 @@ class ReadmeScreenshotsInstrumentedTest {
                 compose.waitUntil(45_000) { imageRequests.get() >= 6 }
                 compose.waitForIdle()
                 SystemClock.sleep(2_000)
-                val directory = File(context.getExternalFilesDir(null), "readme-screenshots")
-                assertTrue(directory.isDirectory || directory.mkdirs())
                 fun capture(name: String) {
                     compose.waitForIdle()
                     val screenshot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-                    File(directory, name).outputStream().use { output ->
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MomentoReadme")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+                    requireNotNull(resolver.openOutputStream(uri)).use { output ->
                         assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, output))
                     }
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
                     screenshot.recycle()
                 }
                 capture("android-timeline.png")

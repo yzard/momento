@@ -198,7 +198,7 @@ run_instrumented_tests() {
                 run_gradle :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$capture_class"
                 local capture_directory
                 capture_directory=$(mktemp -d "$build_root/capture.XXXXXX")
-                adb pull /sdcard/Android/data/io.github.yzard.momento/files/readme-screenshots/. "$capture_directory/"
+                adb pull /sdcard/Pictures/MomentoReadme/. "$capture_directory/"
                 [[ -s "$capture_directory/android-timeline.png" && -s "$capture_directory/android-places.png" ]] || fail "screenshot capture did not export both native pages"
                 mkdir -p "$distribution_root/screenshots"
                 cp "$capture_directory/android-timeline.png" "$capture_directory/android-places.png" "$distribution_root/screenshots/"
