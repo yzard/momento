@@ -2,6 +2,10 @@
 
 Read when changing place identity, location metadata, covers, or reverse geocoding.
 
+### Checking cover selection
+
+The scenic score compares CLIP descriptions of landscapes and panoramas with indoor scenes, objects and documents. The aesthetic rating is a separate input. When changing those descriptions, score the same fixtures with the same model and preprocessing. Compare scenic scores and the final ranking separately. Existing stored scores only change when inference runs again.
+
 ### Places and aesthetic covers
 
 Places are identified by the exact `location_city`, nullable `location_state`, and

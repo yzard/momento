@@ -11,8 +11,11 @@ Read the affected implementation and only the guidance relevant to the change. A
 style-only edit does not require loading architecture docs or the complete skill stack.
 Repository contracts below take precedence over generic skill conventions.
 
-Complete the requested behavior, update affected callers, and verify the result before
-returning it. For local checks using disposable fixtures with no production access, run
+For a reported failure, trace the affected caller and verify the same case after the fix.
+Check older audits against the current revision. If the proposed cause conflicts with a
+reproduction, use the reproduction to guide the change. Update affected callers and verify the requested behavior.
+
+For local checks using disposable fixtures with no production access, run
 checks, fix failures caused by the change, and rerun affected checks without repeated
 approval. Do not turn a passing focused check into an unbounded test loop. Report any
 remaining blocker or unverified behavior. This does not authorize publishing or changing

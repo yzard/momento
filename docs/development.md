@@ -1,6 +1,6 @@
 # Build and test reference
 
-Use the relevant section when building, testing, or running Momento.
+Choose a check that exercises the changed behavior. For a cross-client fix, use the same fixture on each affected client and record which clients you verified. A successful build alone leaves interaction behavior unverified.
 
 Before running host development tools, initialize repository-owned temporary storage from the repository root:
 

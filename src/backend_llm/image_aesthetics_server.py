@@ -28,15 +28,15 @@ CLIP_IMAGE_MEAN = (0.48145466, 0.4578275, 0.40821073)
 CLIP_IMAGE_STANDARD_DEVIATION = (0.26862954, 0.26130258, 0.27577711)
 SCENIC_PROMPTS = (
     "a scenic landscape photograph",
-    "a beautiful natural vista",
-    "a breathtaking outdoor scene",
-    "a photograph of impressive scenery",
+    "a photograph of a wide natural vista",
+    "a photograph of an outdoor panorama",
+    "a photograph with distant scenery filling the frame",
 )
 NON_SCENIC_PROMPTS = (
     "an ordinary indoor snapshot",
     "a close-up photograph of an object",
     "a document or screenshot",
-    "an unremarkable everyday photograph",
+    "a snapshot of an everyday object in the foreground",
 )
 AESTHETIC_MINIMUM_RATING = 1.0
 AESTHETIC_MAXIMUM_RATING = 10.0
