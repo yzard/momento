@@ -2,6 +2,7 @@
 name = "llm-service"
 version = "1.0.0"
 edition = "2021"
+license-file = "../../LICENSE"
 description = "Standalone on-demand image inference service for Momento"
 build = "../common/build_version.rs"
 

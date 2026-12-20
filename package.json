@@ -2,6 +2,7 @@
   "name": "momento",
   "private": true,
   "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Self-hosted photo management application",
   "scripts": {
     "build": "pnpm --filter @momento/web build",

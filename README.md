@@ -4,7 +4,7 @@ Self-hosted photo and video library for Web, Android and iOS.
 
 [![Android release](https://github.com/yzard/momento/actions/workflows/release.yml/badge.svg)](https://github.com/yzard/momento/releases/latest)
 [![Dependency security](https://github.com/yzard/momento/actions/workflows/security.yml/badge.svg)](https://github.com/yzard/momento/actions/workflows/security.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-white)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-white)](LICENSE)
 
 ## Features
 
@@ -49,4 +49,4 @@ Screenshots use a public demo library. [Photo credits](tests/common/resources/re
 - Every branch push publishes a signed APK/AAB and checksums. Default-branch releases are stable; others are prereleases.
 - Docker image auto-publishing is currently paused.
 
-MIT licensed. See [LICENSE](LICENSE).
+Licensed under [MITNC-1.0 (MIT + NO CLAUDE)](LICENSE).

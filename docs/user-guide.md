@@ -1,7 +1,6 @@
 # Momento reference
 
-[![Open Source](https://img.shields.io/badge/open%20source-yes-3da639.svg)](https://github.com/yzard/momento)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue.svg)](../LICENSE)
 [![Docker Pulls](https://img.shields.io/docker/pulls/zhuoyin/momento.svg)](https://hub.docker.com/r/zhuoyin/momento)
 [![Backend: Rust](https://img.shields.io/badge/backend-Rust-b7410e.svg?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Frontend: React](https://img.shields.io/badge/frontend-React-149eca.svg?logo=react&logoColor=white)](https://react.dev/)
