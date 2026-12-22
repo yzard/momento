@@ -1,9 +1,9 @@
 # Android releases
 
-- Every branch push runs `.github/workflows/release.yml` on a GitHub-hosted Linux runner.
+- Android build changes on `main` or manual dispatch on `main` run `.github/workflows/release.yml` on a GitHub-hosted Linux runner.
 - The workflow calls `build_android_client.sh release`; Android tools run inside Docker.
-- Each successful run publishes a signed APK, AAB and `SHA256SUMS` in GitHub Releases.
-- Pushes to the default branch publish a stable release. Other branches publish prereleases.
+- A new Android version publishes a signed APK, AAB and `SHA256SUMS` in GitHub Releases.
+- The release gate checks the existing certificate SHA-256, V2/V3 signatures, package ID, version and non-debuggable flag.
 - Docker image publishing is currently paused. This workflow does not build or upload service images.
 
 ## Signing

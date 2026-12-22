@@ -249,12 +249,27 @@ case "$command_name" in
         [[ -f "$apk_source" ]] || fail "Gradle did not produce a release APK"
         [[ -f "$aab_source" ]] || fail "Gradle did not produce a release AAB"
 
+        verification=$(apksigner verify --verbose --print-certs "$apk_source")
+        for scheme in 2 3; do
+            grep -Eq "^Verified using v$scheme scheme .*: true$" <<<"$verification" || fail "Missing APK v$scheme signature"
+        done
+        grep -Fxq 'Number of signers: 1' <<<"$verification" || fail "Unexpected signer count"
+        if [[ -f "$signing_root/signer-sha256.txt" ]]; then
+            expected=$(<"$signing_root/signer-sha256.txt")
+            grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" <<<"$verification" || fail "APK signer changed"
+        fi
+        IFS=. read -r major minor patch <<<"$android_version"
+        code=$((major * 1000000 + minor * 1000 + patch))
+        metadata=$(aapt dump badging "$apk_source")
+        [[ "$metadata" == "package: name='io.github.yzard.momento' versionCode='$code' versionName='$android_version'"* ]] ||
+            fail "Unexpected APK package or version"
+        [[ "$metadata" != *application-debuggable* ]] || fail "Debuggable release APK"
+        jarsigner -verify "$aab_source" >/dev/null
+
         readonly apk_output="$distribution_root/$keystore_stem-$android_version.apk"
         readonly aab_output="$distribution_root/$keystore_stem-$android_version.aab"
         rm -f "$distribution_root"/*.apk "$distribution_root"/*.aab
         cp "$apk_source" "$apk_output"
         cp "$aab_source" "$aab_output"
-        apksigner verify --verbose "$apk_output" >/dev/null
-        jarsigner -verify "$aab_output" >/dev/null
         ;;
 esac

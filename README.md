@@ -46,7 +46,7 @@ Screenshots use a public demo library. [Photo credits](tests/common/resources/re
 - [Build and test commands](docs/development.md)
 - [Configuration reference](docs/architecture/configuration.md)
 - [Android release workflow and screenshot captures](docs/releases.md)
-- Every branch push publishes a signed APK/AAB and checksums. Default-branch releases are stable; others are prereleases.
+- GitHub Actions publishes a signed APK/AAB and checksums for new Android versions on `main`. See [release checks](docs/releases.md).
 - Docker image auto-publishing is currently paused.
 
 Licensed under [MITNC-1.0 (MIT + NO CLAUDE)](LICENSE).

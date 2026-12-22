@@ -53,6 +53,8 @@ android {
 
     signingConfigs {
         create("release") {
+            enableV2Signing = true
+            enableV3Signing = true
             storeFile = releaseStoreFile.orNull?.let(::file)
             storePassword = releaseStorePassword.orNull
             keyAlias = releaseKeyAlias.orNull

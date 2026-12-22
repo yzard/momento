@@ -194,7 +194,7 @@ readonly source_fingerprint=$(printf '%s\n%s\n%s\n' \
     "$toolchain_fingerprint" \
     "$(if [[ $command_name == release ]]; then momento_build_fingerprint "$keystore_dir" "$keystore_basename" password.txt; fi)" | sha256sum | cut -d ' ' -f1)
 readonly receipt="$MOMENTO_BUILD_STATE/android/state/$command_name.inputs"
-if [[ $no_cache == false && -f "$receipt" && ( $command_name == release || $command_name == assemble-debug ) ]]; then
+if [[ $no_cache == false && ! -f "$keystore_dir/signer-sha256.txt" && -f "$receipt" && ( $command_name == release || $command_name == assemble-debug ) ]]; then
     mapfile -t previous_inputs < "$receipt"
     if [[ ${previous_inputs[0]:-} == "$source_fingerprint" ]]; then
         if [[ $command_name == release && -s "$distribution_dir/$keystore_stem-$android_version.apk" && -s "$distribution_dir/$keystore_stem-$android_version.aab" ]] &&

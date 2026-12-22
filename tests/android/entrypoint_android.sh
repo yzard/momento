@@ -64,8 +64,15 @@ fi
 KEYTOOL
 cat > "$test_root/tools/apksigner" <<'APKSIGNER'
 #!/usr/bin/env bash
-exit 0
+echo 'Verified using v2 scheme (APK Signature Scheme v2): true'
+echo 'Verified using v3 scheme (APK Signature Scheme v3): true'
+echo 'Number of signers: 1'
+echo "Signer #1 certificate SHA-256 digest: ${FAKE_SIGNER:-fixture}"
 APKSIGNER
+cat > "$test_root/tools/aapt" <<'AAPT'
+#!/usr/bin/env bash
+echo "package: name='io.github.yzard.momento' versionCode='1000000' versionName='1.0.0'"
+AAPT
 cat > "$test_root/tools/jarsigner" <<'JARSIGNER'
 #!/usr/bin/env bash
 exit 0
@@ -141,6 +148,10 @@ if FAKE_KEYTOOL_MODE=two run_entrypoint release >/dev/null 2>&1; then
     fail "multiple private-key aliases should fail"
 fi
 
+echo fixture > "$test_root/signing/signer-sha256.txt"
+if FAKE_SIGNER=changed run_entrypoint release >/dev/null 2>&1; then
+    fail "a different APK signer was accepted"
+fi
 run_entrypoint release
 [[ -f "$test_root/dist/Momento-Release-1.0.0.apk" ]] || fail "entrypoint did not copy the versioned APK"
 [[ -f "$test_root/dist/Momento-Release-1.0.0.aab" ]] || fail "entrypoint did not copy the versioned AAB"
