@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-umask 077
+umask 022
 mkdir -p build/tmp
 export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
 platform=${1:?Specify ios or mac}
@@ -18,6 +18,7 @@ case "${2:?Specify check or publish}" in
     publish) [[ ${GITHUB_REF:-} == refs/heads/main && ${GITHUB_ACTIONS:-} == true ]] || exit 2 ;;
     *) exit 2 ;;
 esac
+umask 077
 scratch=$(mktemp -d "$RUNNER_TEMP/momento.XXXXXXXX")
 keychain="$scratch/signing.keychain-db"
 profile=""
@@ -47,6 +48,8 @@ profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$profiles"
 profile="$profiles/$uuid.$extension"
 cp "$scratch/profile" "$profile"
+# Only the private signing workspace and profile need owner-only permissions.
+umask 022
 bundle=io.github.yzard.momento.ios
 domain=photos.zhuoyin.info
 python3 src/ios/Build/prepare_autofill.py --domain "$domain" --app-id "$APPLE_TEAM_ID.$bundle" \
