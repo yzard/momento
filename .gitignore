@@ -97,3 +97,7 @@ thumbnails_places/
 *.provisionprofile
 *.certSigningRequest
 *.keychain-db
+
+# Xcode signing helper is source, even on case-insensitive filesystems.
+!src/ios/Build/
+!src/ios/Build/prepare_autofill.py
