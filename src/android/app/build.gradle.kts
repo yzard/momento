@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val unsignedRelease = providers.gradleProperty("momentoUnsignedRelease").orNull == "true"
 val releaseStoreFile = providers.gradleProperty("momentoReleaseStoreFile")
 val releaseStorePassword = providers.gradleProperty("momentoReleaseStorePassword")
 val releaseKeyAlias = providers.gradleProperty("momentoReleaseKeyAlias")
@@ -70,7 +71,7 @@ android {
         getByName("release") {
             buildConfigField("boolean", "ALLOW_CLEARTEXT_TRAFFIC", "false")
             manifestPlaceholders["momentoUsesCleartextTraffic"] = "false"
-            signingConfig = signingConfigs.getByName("release")
+            if (!unsignedRelease) signingConfig = signingConfigs.getByName("release")
         }
     }
 }
@@ -93,7 +94,7 @@ val validateReleaseSigning by tasks.registering {
 }
 
 tasks.configureEach {
-    if (name == "assembleRelease" || name == "bundleRelease") {
+    if (!unsignedRelease && (name == "assembleRelease" || name == "bundleRelease")) {
         dependsOn(validateReleaseSigning)
     }
 }

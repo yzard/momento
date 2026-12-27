@@ -16,6 +16,8 @@ Usage:
   $script_name instrumented-test [--no-cache]
   $script_name capture-screenshots [--no-cache]
   $script_name shell [--no-cache]
+  $script_name unsigned-release
+  $script_name sign-release --keystore-dir PATH
   $script_name release --keystore-dir PATH [--no-cache]
   $script_name --help
 
@@ -30,8 +32,9 @@ Commands:
                      emulator. Requires Linux and /dev/kvm; exports PNG images.
   shell              Open an interactive shell in the builder container with
                      Java, Gradle, Android SDK, and ADB available.
-  release            Build and verify a signed release APK and AAB. This is the
-                     only command that accepts or mounts signing material.
+  unsigned-release   Export an unsigned APK and AAB for the isolated signing job.
+  sign-release       Sign those artifacts offline without running Gradle.
+  release            Build and verify a signed release APK and AAB.
 
 Options:
   --keystore-dir PATH
@@ -104,10 +107,10 @@ while (( $# > 0 )); do
 done
 
 case "$command_name" in
-    verify | assemble-debug | instrumented-test | capture-screenshots | shell)
+    verify | unsigned-release | assemble-debug | instrumented-test | capture-screenshots | shell)
         [[ -z "$keystore_argument" ]] || usage_error "--keystore-dir is valid only for release"
         ;;
-    release)
+    release | sign-release)
         [[ -n "$keystore_argument" ]] || usage_error "release requires --keystore-dir PATH"
         ;;
     *)
@@ -134,7 +137,7 @@ if [[ "$command_name" == instrumented-test || "$command_name" == capture-screens
 fi
 
 keystore_dir=
-if [[ "$command_name" == release ]]; then
+if [[ "$command_name" == release || "$command_name" == sign-release ]]; then
     [[ -d "$keystore_argument" ]] || fail "keystore directory does not exist: $keystore_argument"
     keystore_dir="$(realpath "$keystore_argument")"
 
@@ -248,8 +251,11 @@ fi
 if [[ "$command_name" == shell ]]; then
     docker_run_arguments+=(--interactive --tty)
 fi
-if [[ "$command_name" == release ]]; then
+if [[ "$command_name" == release || "$command_name" == sign-release ]]; then
     docker_run_arguments+=(--volume "$keystore_dir:/signing:ro")
+fi
+if [[ "$command_name" == sign-release ]]; then
+    docker_run_arguments+=(--network none)
 fi
 
 if [[ $command_name == shell ]]; then
@@ -259,12 +265,16 @@ else
 fi
 
 case "$command_name" in
+    unsigned-release)
+        [[ -s "$distribution_dir/unsigned/app.apk" && -s "$distribution_dir/unsigned/app.aab" ]] ||
+            fail "missing unsigned Android artifacts"
+        ;;
     assemble-debug)
         readonly debug_apk="$distribution_dir/debug/momento-android-$android_version-debug.apk"
         [[ -f "$debug_apk" ]] || fail "container did not produce the expected debug APK: $debug_apk"
         printf 'Android debug APK:\n%s\n' "$debug_apk"
         ;;
-    release)
+    release | sign-release)
         readonly apk_output="$distribution_dir/$keystore_stem-$android_version.apk"
         readonly aab_output="$distribution_dir/$keystore_stem-$android_version.aab"
         [[ -f "$apk_output" ]] || fail "container did not produce the expected release APK: $apk_output"

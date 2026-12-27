@@ -42,6 +42,13 @@ if [[ "$*" == *":app:assembleDebug"* ]]; then
     : > app/build/outputs/apk/debug/app-debug.apk
 fi
 if [[ "$*" == *":app:assembleRelease"* ]]; then
+    if [[ "$*" == *"-PmomentoUnsignedRelease=true"* ]]; then
+        [[ -z "${ORG_GRADLE_PROJECT_momentoReleaseStoreFile:-}" ]]
+        mkdir -p app/build/outputs/apk/release app/build/outputs/bundle/release
+        echo apk > app/build/outputs/apk/release/app-release-unsigned.apk
+        echo aab > app/build/outputs/bundle/release/app-release.aab
+        exit 0
+    fi
     [[ -n "${ORG_GRADLE_PROJECT_momentoReleaseStoreFile:-}" ]]
     mkdir -p app/build/outputs/apk/release app/build/outputs/bundle/release
     : > app/build/outputs/apk/release/app-release.apk
@@ -64,6 +71,7 @@ fi
 KEYTOOL
 cat > "$test_root/tools/apksigner" <<'APKSIGNER'
 #!/usr/bin/env bash
+if [[ $1 == sign ]]; then cp "${@: -1}" "${@: -2:1}"; exit $?; fi
 echo 'Verified using v2 scheme (APK Signature Scheme v2): true'
 echo 'Verified using v3 scheme (APK Signature Scheme v3): true'
 echo 'Number of signers: 1'
@@ -75,6 +83,7 @@ echo "package: name='io.github.yzard.momento' versionCode='1000000' versionName=
 AAPT
 cat > "$test_root/tools/jarsigner" <<'JARSIGNER'
 #!/usr/bin/env bash
+if [[ $1 != -verify ]]; then cp "${@: -2:1}" "${@: -3:1}"; exit $?; fi
 exit 0
 JARSIGNER
 cat > "$test_root/tools/avdmanager" <<'AVDMANAGER'
@@ -149,6 +158,11 @@ if FAKE_KEYTOOL_MODE=two run_entrypoint release >/dev/null 2>&1; then
 fi
 
 echo fixture > "$test_root/signing/signer-sha256.txt"
+run_entrypoint unsigned-release
+: > "$test_root/gradle-invocations"
+run_entrypoint sign-release
+[[ ! -s "$test_root/gradle-invocations" ]] || fail "signing invoked Gradle"
+FAKE_SIGNER=changed expect_failure "APK signer changed" run_entrypoint sign-release
 if FAKE_SIGNER=changed run_entrypoint release >/dev/null 2>&1; then
     fail "a different APK signer was accepted"
 fi

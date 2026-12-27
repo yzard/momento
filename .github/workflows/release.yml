@@ -10,14 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  build:
     if: github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
@@ -27,16 +25,52 @@ jobs:
           export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
           python3 tests/github/workflows/test_release.py
 
-      - name: Build signed Android release in Docker
+      - name: Build unsigned release in Docker
+        run: ./build_android_client.sh unsigned-release
+
+      - name: Check Android entrypoint regressions in Docker
+        run: |
+          set -euo pipefail
+          mkdir -p build/tmp
+          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
+          # The container shell expands the exit code.
+          # shellcheck disable=SC2016
+          printf '%s\n' 'bash /workspace/tests/android/entrypoint_checks.sh /workspace; result=$?; exit "$result"' \
+            | script --return --quiet --command './build_android_client.sh shell' /dev/null
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-android
+          path: |
+            dist/android/unsigned/app.apk
+            dist/android/unsigned/app.aab
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: android-release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-android
+          path: dist/android/unsigned
+      - name: Check tracked files and sign offline in Docker
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
-          mkdir -p build/tmp/signing
+          mkdir -p build/tmp
           export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
-          export SIGNING_DIRECTORY="$PWD/build/tmp/signing"
+          SIGNING_DIRECTORY=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")
+          export SIGNING_DIRECTORY
           cleanup_signing() {
             python3 -c 'import os, shutil; shutil.rmtree(os.environ["SIGNING_DIRECTORY"], ignore_errors=True)'
           }
@@ -63,15 +97,7 @@ jobs:
           printf '%s\n' "$ANDROID_KEYSTORE_PASSWORD" > "$SIGNING_DIRECTORY/password.txt"
           printf '%s\n' '76189a92447b6fd0a0e6587c8513d756361e5750e37a80c69c821848fc897e67' > "$SIGNING_DIRECTORY/signer-sha256.txt"
           unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD
-          ./build_android_client.sh release --keystore-dir "$SIGNING_DIRECTORY"
-
-      - name: Check Android entrypoint regressions in Docker
-        run: |
-          set -euo pipefail
-          mkdir -p build/tmp
-          export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
-          printf '%s\n' 'bash /workspace/tests/android/entrypoint_checks.sh /workspace; result=$?; exit "$result"' \
-            | script --return --quiet --command './build_android_client.sh shell' /dev/null
+          ./build_android_client.sh sign-release --keystore-dir "$SIGNING_DIRECTORY"
 
       - name: Generate checksums
         run: |
@@ -80,7 +106,7 @@ jobs:
           export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
           (cd dist/android && sha256sum ./*.apk ./*.aab > SHA256SUMS)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-${{ github.sha }}
           path: |
@@ -88,8 +114,19 @@ jobs:
             dist/android/*.aab
             dist/android/SHA256SUMS
           if-no-files-found: error
+          overwrite: true
           retention-days: 7
 
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-${{ github.sha }}
+          path: dist/android
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,7 +136,7 @@ jobs:
           mkdir -p build/tmp
           export TMPDIR="$PWD/build/tmp" TEMP="$PWD/build/tmp" TMP="$PWD/build/tmp"
           tag="android-${GITHUB_SHA:0:12}-${GITHUB_RUN_NUMBER}"
-          version=$(<src/android/version.txt)
+          version=$(gh api "repos/$GH_REPO/contents/src/android/version.txt?ref=$GITHUB_SHA" --jq .content | base64 --decode)
           tip=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
           [[ "$tip" == "$GITHUB_SHA" ]] || exit 0
           (cd dist/android && sha256sum -c SHA256SUMS)

@@ -9,6 +9,8 @@ Usage:
   build-momento-android instrumented-test
   build-momento-android capture-screenshots
   build-momento-android shell
+  build-momento-android unsigned-release
+  build-momento-android sign-release
   build-momento-android release
   build-momento-android --help
 
@@ -21,7 +23,7 @@ Commands:
   release            Assemble, sign, verify, and export the release APK and AAB.
 
 This entrypoint is invoked by build_android_client.sh. Signing environment and
-/signing are required only for release.
+/signing are required only for release and sign-release.
 EOF
 }
 
@@ -41,7 +43,7 @@ fi
 
 readonly command_name="$1"
 case "$command_name" in
-    verify | assemble-debug | instrumented-test | capture-screenshots | shell | release)
+    verify | assemble-debug | instrumented-test | capture-screenshots | shell | unsigned-release | sign-release | release)
         ;;
     *)
         printf 'Error: unsupported Android container command: %s\n\n' "$command_name" >&2
@@ -240,12 +242,29 @@ case "$command_name" in
         cd "$android_project_dir"
         exec bash
         ;;
-    release)
+    unsigned-release)
+        run_gradle -PmomentoUnsignedRelease=true :app:assembleRelease :app:bundleRelease
+        mkdir -p "$distribution_root/unsigned"
+        cp "$android_project_dir/app/build/outputs/apk/release/app-release-unsigned.apk" "$distribution_root/unsigned/app.apk"
+        cp "$android_project_dir/app/build/outputs/bundle/release/app-release.aab" "$distribution_root/unsigned/app.aab"
+        ;;
+    release | sign-release)
         configure_release_signing
-        run_gradle :app:assembleRelease :app:bundleRelease
-
-        readonly apk_source="$android_project_dir/app/build/outputs/apk/release/app-release.apk"
-        readonly aab_source="$android_project_dir/app/build/outputs/bundle/release/app-release.aab"
+        if [[ $command_name == sign-release ]]; then
+            readonly apk_source="$workspace_dir/app-release.apk"
+            readonly aab_source="$workspace_dir/app-release.aab"
+            apksigner sign --ks "$keystore_file" --ks-key-alias "$key_alias" \
+                --ks-pass file:"$signing_root/password.txt" \
+                --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+                --out "$apk_source" "$distribution_root/unsigned/app.apk"
+            jarsigner -keystore "$keystore_file" -storepass:file "$signing_root/password.txt" \
+                -keypass:file "$signing_root/password.txt" -signedjar "$aab_source" \
+                "$distribution_root/unsigned/app.aab" "$key_alias"
+        else
+            run_gradle :app:assembleRelease :app:bundleRelease
+            readonly apk_source="$android_project_dir/app/build/outputs/apk/release/app-release.apk"
+            readonly aab_source="$android_project_dir/app/build/outputs/bundle/release/app-release.aab"
+        fi
         [[ -f "$apk_source" ]] || fail "Gradle did not produce a release APK"
         [[ -f "$aab_source" ]] || fail "Gradle did not produce a release AAB"
 
