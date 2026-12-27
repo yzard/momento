@@ -78,7 +78,7 @@ else
         OTHER_CODE_SIGN_FLAGS=--timestamp build
     app=build/apple-mac/Build/Products/Release-maccatalyst/Momento.app
     codesign --verify --deep --strict "$app"
-    codesign -d --entitlements - "$app" > "$scratch/signed.plist"
+    codesign -d --xml --entitlements - "$app" > "$scratch/signed.plist"
     python3 - "$scratch/signed.plist" "$domain" <<'PYTHON'
 import plistlib
 import sys
