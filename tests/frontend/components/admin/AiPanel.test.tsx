@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -303,6 +303,30 @@ describe('AiPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Save OCR cron schedule' }))
 
     await waitFor(() => expect(mocks.updateSchedule).toHaveBeenCalledWith('ocr', '15 1 * * 1-5'))
+  })
+
+  it('warns about a disconnected backend without hiding queue counts', async () => {
+    mocks.status.mockResolvedValue({ ...statusFixture(), llmBackendStatus: 'disconnected' })
+    renderPanel()
+    expect((await screen.findByRole('alert')).textContent).toContain('LLM backend disconnected')
+    expect(screen.getByRole('table', { name: 'AI work status' })).toBeTruthy()
+  })
+
+  it('removes the offline warning after a successful reconnect', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    mocks.status
+      .mockResolvedValueOnce({ ...statusFixture(), llmBackendStatus: 'disconnected' })
+      .mockResolvedValue({ ...statusFixture(), llmBackendStatus: 'connected' })
+    renderPanel()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByRole('alert').textContent).toContain('LLM backend disconnected')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('polls only the aggregate status endpoint', async () => {

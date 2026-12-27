@@ -632,6 +632,44 @@ fn pending_count(pool: &momento_api::database::DbPool, table: &str) -> i64 {
 }
 
 #[tokio::test]
+async fn shared_status_tracks_the_authenticated_socket_until_it_closes() {
+    let (close, wait_for_close) = tokio::sync::oneshot::channel();
+    let (address, server) = start_server(true, |mut socket| async move {
+        wait_for_close.await.unwrap();
+        socket.close(None).await.unwrap();
+    })
+    .await;
+    let mut config = crate::test_utils::test_config();
+    config.llm.enabled = true;
+    config.llm.server_address = address;
+    config.llm.client_id = CLIENT_ID.into();
+    config.llm.api_key = API_KEY.into();
+    let executors = crate::test_utils::test_executor_handles(create_test_db());
+    let scheduler = executors.scheduler.clone();
+    let handle = TransportHandle::default();
+    assert!(!handle.is_connected());
+    let worker = tokio::spawn(momento_api::processor::ai::run(
+        std::sync::Arc::new(config),
+        executors,
+        handle.clone(),
+        scheduler,
+    ));
+    tokio::time::timeout(std::time::Duration::from_secs(4), async {
+        while !handle.is_connected() {
+            tokio::task::yield_now().await;
+        }
+        close.send(()).unwrap();
+        server.await.unwrap();
+        while handle.is_connected() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("observe both socket states");
+    worker.abort();
+}
+
+#[tokio::test]
 async fn connection_sends_authentication_headers_and_requires_selected_subprotocol() {
     let pool = create_test_db();
     let (server_address, server) = start_server(true, |mut socket| async move {

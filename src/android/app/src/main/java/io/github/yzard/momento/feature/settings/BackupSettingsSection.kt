@@ -1,6 +1,9 @@
 package io.github.yzard.momento.feature.settings
 
 import android.content.Intent
+import io.github.yzard.momento.feature.backup.importFolder
+import io.github.yzard.momento.feature.backup.setImportFolder
+import io.github.yzard.momento.feature.backup.scheduleFolderScan
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.lifecycle.Lifecycle
@@ -294,6 +297,33 @@ internal fun BackupSettingsSection(
                             permissionSettingsError = "Open system Settings → Apps → Momento → Permissions."
                         }
                     }) { Text("Settings") }
+                },
+            )
+            var folder by remember { mutableStateOf(importFolder(context)) }
+            var folderError by remember { mutableStateOf<String?>(null) }
+            val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+                if (tree != null) try {
+                    setImportFolder(context, tree)
+                    folder = tree
+                    folderError = null
+                    scheduleFolderScan(context.applicationContext, settings.mobileDataEnabled)
+                    schedulePeriodicBackup(context.applicationContext, settings.mobileDataEnabled)
+                } catch (_: SecurityException) {
+                    folderError = "Choose a folder that allows persistent read access."
+                }
+            }
+            ListItem(
+                headlineContent = { Text("Import Folder") },
+                supportingContent = { Text(folderError ?: folder?.lastPathSegment ?: "Upload existing and new media, including subfolders") },
+                trailingContent = {
+                    Column {
+                        TextButton(onClick = { chooseFolder.launch(null) }) { Text("Choose Folder") }
+                        if (folder != null) TextButton(onClick = {
+                            setImportFolder(context, null)
+                            folder = null
+                            folderError = null
+                        }) { Text("Stop Watching") }
+                    }
                 },
             )
             SettingsSwitch("Camera folder only", settings.cameraOnly) { enabled ->

@@ -1,5 +1,8 @@
 package io.github.yzard.momento.feature.media
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +76,7 @@ fun ErrorState(message: String, retry: () -> Unit, modifier: Modifier) = StateLa
 @Composable
 private fun StateLayout(modifier: Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp).widthIn(max = 440.dp),
+        modifier = modifier.fillMaxSize().scrollable(rememberScrollableState { 0f }, Orientation.Vertical).padding(32.dp).widthIn(max = 440.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {

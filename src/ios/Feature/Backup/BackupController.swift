@@ -20,6 +20,9 @@ import ImageIO
     var batchTransfer: Task<BackupBatchResponse, Error>?
     var cancellationRequested = false
     private var stopped = false
+    #if targetEnvironment(macCatalyst)
+    private var scheduledBackup: Task<Void, Never>?
+    #endif
 
     init(api: APIClient, root: URL) throws {
         self.api = api
@@ -59,7 +62,11 @@ import ImageIO
     func stop() async {
         stopped = true
         task?.cancel(); batchTransfer?.cancel(); await task?.value
+        #if targetEnvironment(macCatalyst)
+        scheduledBackup?.cancel()
+        #else
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
+        #endif
         nextScheduled = nil; UserDefaults.standard.removeObject(forKey: "backupNextScheduled")
     }
     func cancel() {
@@ -77,6 +84,18 @@ import ImageIO
 
     func schedule() {
         guard !stopped else { return }
+        #if targetEnvironment(macCatalyst)
+        scheduledBackup?.cancel()
+        guard daily else { nextScheduled = nil; UserDefaults.standard.removeObject(forKey: "backupNextScheduled"); return }
+        let date = nextScheduled ?? Date(timeIntervalSinceNow: 86400)
+        nextScheduled = date
+        UserDefaults.standard.set(date, forKey: "backupNextScheduled")
+        scheduledBackup = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow))) }
+            catch { return }
+            await self?.runScheduled()
+        }
+        #else
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         guard daily else { nextScheduled = nil; UserDefaults.standard.removeObject(forKey: "backupNextScheduled"); return }
         let request = BGProcessingTaskRequest(identifier: Self.taskIdentifier)
@@ -90,6 +109,7 @@ import ImageIO
             UserDefaults.standard.set(nextScheduled, forKey: "backupNextScheduled")
         }
         catch { nextScheduled = nil; UserDefaults.standard.removeObject(forKey: "backupNextScheduled"); latestError = "Could not schedule background backup: \(error.localizedDescription)" }
+        #endif
     }
     func runScheduled() async {
         nextScheduled = nil

@@ -1,3 +1,4 @@
+import { usePullRefresh } from './usePullRefresh'
 import { Outlet } from 'react-router-dom'
 import { useState } from 'react'
 import Header from './Header'
@@ -14,6 +15,7 @@ function storedSidebarCollapsed() {
 }
 
 export default function Layout() {
+  const pull = usePullRefresh()
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(storedSidebarCollapsed)
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
 
@@ -45,7 +47,19 @@ export default function Layout() {
       />
       <div className="flex flex-col flex-1 min-w-0 relative bg-background">
         <Header onMenuClick={() => setIsMobileSidebarOpen(true)} />
-        <main id="app-main" className="relative z-content flex flex-1 flex-col overflow-hidden">
+        <main
+          {...pull.handlers}
+          id="app-main"
+          className="relative z-content flex flex-1 flex-col overflow-hidden"
+        >
+          {pull.status && (
+            <div
+              role="status"
+              className="pointer-events-none absolute top-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow"
+            >
+              {pull.status}
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

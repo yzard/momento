@@ -280,6 +280,7 @@ private fun TimelinePageContent(
     }
 
     MomentoPageScaffold(
+        onPullRefresh = null,
         title = visiblePeriod ?: page.label,
         subtitle = if (visiblePeriod != null) page.label else null,
         titleAction = visiblePeriod?.let { currentPeriod ->

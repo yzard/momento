@@ -69,6 +69,7 @@ pub async fn run(
             }
         };
         tracing::info!(client_id = config.llm.client_id, "LLM WebSocket connected");
+        handle.observe_connection(&connection);
         let submission_executors = executors.clone();
         let submission_connection = connection.clone();
         let submission_handle = handle.clone();

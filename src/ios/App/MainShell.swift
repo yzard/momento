@@ -77,7 +77,10 @@ struct MainShell: View {
                         drawer(width: railCollapsed ? 80 : 280, permanent: true)
                     }
                     pages(permanent: permanent, modalOpen: modalOpen)
+                        // Resize the page as a unit without animating every thumbnail.
+                        .geometryGroup()
                 }
+                .animation(permanent && !reduceMotion ? .snappy(duration: 0.22) : nil, value: railCollapsed)
                 if modalOpen {
                     Color.black.opacity(0.3).ignoresSafeArea()
                         .onTapGesture { navigationOpen = false }
@@ -102,7 +105,7 @@ struct MainShell: View {
         .onChange(of: selected) { previous, destination in visited.formUnion([previous, destination]); navigationOpen = false }
     }
     private func drawer(width: CGFloat, permanent: Bool) -> some View {
-        let toggleRail: (() -> Void)? = permanent ? { toggleRailCollapsed() } : nil
+        let toggleRail: (() -> Void)? = permanent ? { railCollapsed.toggle() } : nil
         return NavigationDrawer(
             selected: selected,
             collapsed: permanent && railCollapsed,
@@ -121,12 +124,6 @@ struct MainShell: View {
             }
             .ignoresSafeArea(edges: [.vertical, .leading])
         }
-    }
-
-    private func toggleRailCollapsed() {
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { railCollapsed.toggle() }
     }
 
     private func pages(permanent: Bool, modalOpen: Bool) -> some View {

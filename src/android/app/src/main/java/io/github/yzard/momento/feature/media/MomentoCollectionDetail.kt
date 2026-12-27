@@ -36,6 +36,7 @@ fun MomentoCollectionDetail(
     select: (Media, List<Media>) -> Unit,
 ) {
     MomentoPageScaffold(
+        onPullRefresh = { retry() },
         title = title,
         subtitle = subtitle,
         titleAction = null,

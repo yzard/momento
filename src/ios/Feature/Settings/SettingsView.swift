@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 /// Flat, icon-led rows shared by the settings sections on compact and expanded screens.
-private struct SettingsRow<Details: View, Actions: View>: View {
+struct SettingsRow<Details: View, Actions: View>: View {
     let icon: String?
     let title: String
     @ViewBuilder let details: Details
@@ -76,11 +76,19 @@ struct SettingsView: View {
                     }
                 }
                 Divider()
+                #if targetEnvironment(macCatalyst)
+                SettingsRow(icon: "info.circle", title: "Momento Mac Client \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")") {
+                    EmptyView()
+                } actions: { EmptyView() }
+                #else
                 SettingsRow(icon: "info.circle", title: "Momento iOS Client \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")") {
                     EmptyView()
                 } actions: { EmptyView() }
+                #endif
                 Divider()
                 if let backup = model.backup { BackupSettingsView(backup: backup, available: model.capabilities?.backup.enabled == true) }
+                Divider()
+                FolderSettings()
                 Divider()
                 SettingsRow(icon: "internaldrive", title: "Local Cache Limit") {
                     Text(model.cacheUsage.primary)
@@ -128,6 +136,12 @@ struct SettingsView: View {
             }.frame(maxWidth: .infinity)
         }
         .ignoresSafeArea(.container, edges: .horizontal)
+        .refreshable {
+            await model.perform {
+                model.capabilities = try await model.api.capabilities()
+                try await model.backup?.reload()
+            }
+        }
         .accessibilityIdentifier("settingsScrollView")
         .sheet(isPresented: $password) { PasswordView(required: false) }
         .confirmationDialog("Sign out?", isPresented: $logout) {

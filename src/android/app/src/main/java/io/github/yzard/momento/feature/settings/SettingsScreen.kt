@@ -21,6 +21,7 @@ import io.github.yzard.momento.core.model.User
 
 @Composable
 fun SettingsScreen(
+    onRefresh: () -> Unit,
     repository: MomentoRepository,
     settingsStore: SettingsStore,
     user: User?,
@@ -33,6 +34,7 @@ fun SettingsScreen(
     )
 
     MomentoPageScaffold(
+        onPullRefresh = { onRefresh() },
         title = "Settings",
         subtitle = null,
         titleAction = null,

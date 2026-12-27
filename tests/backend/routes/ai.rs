@@ -115,6 +115,7 @@ async fn administrator_updates_a_live_ai_schedule_and_persists_config() {
         .await;
     initial_status.assert_status_ok();
     let initial_status = initial_status.json::<Value>();
+    assert_eq!(initial_status["llmBackendStatus"], "disabled");
     assert_eq!(initial_status["schedules"].as_array().unwrap().len(), 7);
     assert_eq!(
         feature_schedule(&initial_status, "ocr")["cronExpression"],
@@ -613,6 +614,7 @@ async fn image_aesthetics_admin_controls_queue_report_and_clean_results() {
         .await;
     status.assert_status_ok();
     let status_body = status.json::<Value>();
+    assert_eq!(status_body["llmBackendStatus"], "disconnected");
     assert_eq!(
         task_status(&status_body, "image_aesthetics")["jobs"]["queued"],
         1

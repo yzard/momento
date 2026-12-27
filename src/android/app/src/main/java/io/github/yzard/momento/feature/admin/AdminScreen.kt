@@ -195,6 +195,7 @@ internal fun AdminPageScaffold(
     content: @Composable () -> Unit,
 ) {
     MomentoPageScaffold(
+        onPullRefresh = { if (!refreshing) refresh() },
         title = section.label,
         subtitle = "Admin",
         titleAction = null,

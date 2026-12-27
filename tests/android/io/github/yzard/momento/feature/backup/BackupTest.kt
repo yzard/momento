@@ -16,6 +16,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackupTest {
+    @Test fun importFolderUsesServerExtensionsAndSkipsPartialAndHiddenFiles() {
+        val extensions = setOf(".jpg", ".mov")
+        assertTrue(isImportMedia("IMG_1.MOV", 120, extensions))
+        assertFalse(isImportMedia(".hidden.jpg", 120, extensions))
+        assertFalse(isImportMedia("partial.jpg", 0, extensions))
+        assertFalse(isImportMedia("image.jpg.part", 120, extensions))
+    }
+
     @Test fun serverCapabilityPreventsAnExistingWorkerFromUploading() {
         val enabled = BackupCapabilities(true, 2, 100, 100, 24, null)
         val disabled = enabled.copy(enabled = false)

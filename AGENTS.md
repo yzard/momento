@@ -80,6 +80,8 @@ that focused checks do not cover.
 - Only one model runtime is active in llm-service. Durable receipt allows queue deletion;
   transient failures keep work retryable. Preserve client/job/attempt/input correlation,
   cancellation races, idempotency, restart recovery, and per-task result validation.
+- All clients obtain AI data and connectivity status exclusively through the Momento API.
+  Only the API backend connects to llm-service. Keep its address and credentials server-side.
 - AI control/status requires an administrator. Normal media, duplicate/face/place browsing
   filters through active `media_access`; never substitute global representatives for
   user-visible selections. LLM transport authenticates client ID + API key, not user JWT.

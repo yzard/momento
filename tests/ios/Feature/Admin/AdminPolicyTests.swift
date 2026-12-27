@@ -1,7 +1,27 @@
+import Foundation
 import Testing
 @testable import Momento
 
 struct AdminPolicyTests {
+    @Test func connectionStatusIsIndependentOfIdleQueues() throws {
+        let payload = """
+        {"tasks":[],"faceGroups":0,"schedules":[],"llmBackendStatus":"disconnected",
+         "deduplicate":{"status":"idle","ensembledMedia":0,"processedMedia":0,"candidateComparisons":0,
+         "clustersCreated":0,"jobs":{"queued":0,"submitting":0,"submitted":0,"completed":0,"failed":0,"cancelled":0}}}
+        """
+        let response = try JSONDecoder().decode(AiStatusResponse.self, from: Data(payload.utf8))
+        #expect(response.llmBackendStatus == "disconnected")
+        #expect(response.deduplicate.status == "idle")
+    }
+
+    @Test func failureLogResizesFromLastHeightWithinBounds() {
+        let expanded = AdminPolicy.logHeight(112, translation: 300)
+        #expect(expanded == 412)
+        #expect(AdminPolicy.logHeight(expanded, translation: -100) == 312)
+        #expect(AdminPolicy.logHeight(expanded, translation: -500) == 80)
+        #expect(AdminPolicy.logHeight(expanded, translation: 1500) == 1200)
+    }
+
     @Test func protectsCurrentAndReservedUsers() {
         var user = APIClientTests.session().user
         #expect(!AdminPolicy.canChangeRole(user, currentUserId: user.id))

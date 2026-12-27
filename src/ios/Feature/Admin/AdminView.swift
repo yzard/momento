@@ -132,6 +132,12 @@ struct AdminView: View {
     private var aiContent: some View {
         Group {
             AdminPanel(title: "AI processing", description: "Each task runs independently through the durable server queue.") {
+                if ai?.llmBackendStatus == "disconnected" {
+                    Label("LLM backend disconnected. Retrying automatically.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                } else if ai?.llmBackendStatus == "disabled" {
+                    Text("LLM backend disabled.").foregroundStyle(.secondary)
+                }
                 if let ai { Text("\(ai.faceGroups) face groups · \(ai.deduplicate.clustersCreated) duplicate groups") }
             }
             AdminPanel(title: "AI work status", description: "Queued, submitting, submitted, failed, and completed jobs by feature.") {

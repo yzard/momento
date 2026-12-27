@@ -605,6 +605,7 @@ pub(crate) fn status_on_connection(
     deduplicate.error = (!deduplicate_errors.is_empty()).then(|| deduplicate_errors.join("\n"));
 
     Ok(AiStatusResponse {
+        llm_backend_status: "unknown",
         tasks,
         deduplicate,
         face_groups,

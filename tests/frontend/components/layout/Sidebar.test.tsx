@@ -121,7 +121,9 @@ describe('Sidebar', () => {
     expect(toggleCollapse).toHaveBeenCalledOnce()
     expect(screen.getByRole('link', { name: 'Download Android app' })).toBeTruthy()
     for (const label of ['Albums', 'Map', 'Places', 'Faces', 'Trash']) {
-      expect(screen.getByRole('link', { name: label }).querySelector('[data-nav-arrow]')).toBeNull()
+      const link = screen.getByRole('link', { name: label })
+      expect(link.querySelector('[data-nav-arrow="right"]')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Expand ' + label })).toBeNull()
     }
     for (const label of ['Timeline', 'Albums', 'Map', 'Places', 'Faces', 'Utility', 'Trash']) {
       expect(screen.getByRole('link', { name: label })).toBeTruthy()
@@ -156,7 +158,7 @@ describe('Sidebar', () => {
     }
     await user.click(control('Expand Timeline'))
     expect(control('Collapse Timeline').querySelector('[data-nav-arrow="down"]')).toBeTruthy()
-    expect(link('Photos')).toBeTruthy()
+    expect(link('Photos').querySelector('[data-nav-arrow]')).toBeNull()
     expect(screen.getByTestId('location').textContent).toBe('/trash')
     await user.click(control('Collapse Timeline'))
     expect(screen.queryByRole('link', { name: 'Photos' })).toBeNull()

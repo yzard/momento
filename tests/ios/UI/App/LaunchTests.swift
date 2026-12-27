@@ -13,6 +13,7 @@ final class LaunchTests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         XCTAssertTrue(app.staticTexts["Your moments. Your home."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars["Momento"].exists)
         XCTAssertTrue(app.textFields["server"].exists)
         XCTAssertTrue(app.secureTextFields["password"].exists)
         let username = app.textFields["username"]

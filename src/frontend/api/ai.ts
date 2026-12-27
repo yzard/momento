@@ -54,6 +54,7 @@ export interface DeduplicateStatus {
 }
 
 export interface AiStatusResponse {
+  llmBackendStatus?: 'connected' | 'disconnected' | 'disabled'
   tasks: AiTaskStatus[]
   deduplicate: DeduplicateStatus
   faceGroups: number

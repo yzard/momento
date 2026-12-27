@@ -44,8 +44,11 @@ import Observation
         guard let session else { return }
         if backup != nil { return }
         await perform {
-            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            var base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             let account = SHA256Key.value(session.origin.absoluteString + ":" + String(session.user.id))
+            #if targetEnvironment(macCatalyst)
+            base = base.appending(path: "io.github.yzard.momento.mac")
+            #endif
             let oldCache = base.appending(path: "media")
             if FileManager.default.fileExists(atPath: oldCache.path) { try FileManager.default.removeItem(at: oldCache) }
             let cache = try MediaCache(root: base.appending(path: "media-v2/\(session.namespace)"), origin: session.origin,
@@ -54,6 +57,10 @@ import Observation
             self.observeCache(cache)
             self.mapTiles = MapTileStore(cache:cache, api:self.api, online: { MediaNetwork.shared.online })
             self.backup = try BackupController(api: self.api, root: base.appending(path: "backup/\(account)"))
+            #if targetEnvironment(macCatalyst)
+            self.backup?.schedule()
+            #endif
+            FolderWatcher.shared.connect(account: account, root: base.appending(path: "folders/" + account), model: self)
             self.capabilities = try await self.api.capabilities()
         }
     }
@@ -88,6 +95,7 @@ import Observation
         defer { operations -= 1 }
         do { try await operation() }
         catch is CancellationError { }
+        catch let failure as URLError where failure.code == .cancelled { }
         catch { self.error = error.localizedDescription }
     }
 
@@ -105,6 +113,7 @@ import Observation
     func logout(localOnly: Bool) async {
         await perform {
             if localOnly { try await self.api.forgetSession() } else { try await self.api.signOut() }
+            await FolderWatcher.shared.disconnect()
             await self.backup?.stop()
             let previousCache = self.cache
             self.session = nil

@@ -53,7 +53,7 @@ data class BackupIntegritySummary(
 
 @Dao
 interface BackupAssetDao {
-    @Query("SELECT * FROM backup_assets WHERE state IN ('QUEUED', 'FAILED', 'UPLOADING', 'COMPLETING', 'SERVER_PROCESSING', 'CANCELLING') AND (:cameraOnly = 0 OR folder = 'Camera') ORDER BY modifiedAt")
+    @Query("SELECT * FROM backup_assets WHERE state IN ('QUEUED', 'FAILED', 'UPLOADING', 'COMPLETING', 'SERVER_PROCESSING', 'CANCELLING') AND (:cameraOnly = 0 OR folder = 'Camera' OR volumeName = 'momento_documents') ORDER BY modifiedAt")
     suspend fun pending(cameraOnly: Boolean): List<BackupAssetEntity>
 
     @Query("SELECT * FROM backup_assets WHERE state IN ('CANCELLING', 'SERVER_PROCESSING') ORDER BY modifiedAt")
@@ -72,12 +72,12 @@ interface BackupAssetDao {
     @Query("""
         SELECT displayName, errorMessage FROM backup_assets
         WHERE state IN ('FAILED', 'TERMINAL_FAILED') AND errorMessage IS NOT NULL AND errorMessage != ''
-          AND (:cameraOnly = 0 OR folder = 'Camera')
+          AND (:cameraOnly = 0 OR folder = 'Camera' OR volumeName = 'momento_documents')
         ORDER BY modifiedAt DESC, uri
     """)
     fun observeUploadFailures(cameraOnly: Boolean): Flow<List<BackupUploadFailure>>
 
-    @Query("SELECT state, COUNT(*) AS count FROM backup_assets WHERE :cameraOnly = 0 OR folder = 'Camera' GROUP BY state")
+    @Query("SELECT state, COUNT(*) AS count FROM backup_assets WHERE :cameraOnly = 0 OR folder = 'Camera' OR volumeName = 'momento_documents' GROUP BY state")
     fun observeCounts(cameraOnly: Boolean): Flow<List<BackupQueueCount>>
     @Query("""
         SELECT COUNT(*) AS totalRecords,

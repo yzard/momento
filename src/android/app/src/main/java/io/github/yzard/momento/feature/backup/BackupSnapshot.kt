@@ -83,7 +83,7 @@ internal suspend fun prepareBackupSnapshot(
     val metadata = if (metadataFile.isFile) {
         Json.parseToJsonElement(metadataFile.readText()).jsonObject
     } else {
-        val mediaStoreMetadata = captureMediaStoreMetadata(context, asset)
+        val mediaStoreMetadata = if (asset.volumeName == IMPORT_VOLUME) MediaStoreMetadata(JsonObject(emptyMap()), null) else captureMediaStoreMetadata(context, asset)
         val capturedMetadata = backupMetadataEnvelope(context, asset, contentHash, mediaStoreMetadata)
         writeBackupMetadataFile(metadataFile, capturedMetadata)
         capturedMetadata
@@ -130,7 +130,7 @@ private fun createBackupSnapshotFile(
     Files.deleteIfExists(pendingFile.toPath())
     var moved = false
     try {
-        val mediaUri = backupMediaUri(
+        val mediaUri = if (asset.volumeName == IMPORT_VOLUME) Uri.parse(asset.uri) else backupMediaUri(
             Uri.parse(asset.uri),
             Build.VERSION.SDK_INT,
             locationMetadataAccess,
@@ -244,8 +244,8 @@ private fun backupMetadataEnvelope(
     put("momentoBackup", buildJsonObject {
         put("schemaVersion", LOSSLESS_BACKUP_PROTOCOL_VERSION)
         put("capturedAt", Instant.now().toString())
-        put("source", "androidMediaStore")
-        put("sourceUri", asset.uri)
+        put("source", if (asset.volumeName == IMPORT_VOLUME) "androidDocuments" else "androidMediaStore")
+        if (asset.volumeName != IMPORT_VOLUME) put("sourceUri", asset.uri)
         put("originalFilename", asset.displayName)
         put("mimeType", asset.mimeType)
         put("byteSize", asset.byteSize)

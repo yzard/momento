@@ -40,6 +40,7 @@ pub struct AiTaskStatusResponse {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiStatusResponse {
+    pub llm_backend_status: &'static str,
     pub tasks: Vec<AiTaskStatusResponse>,
     pub deduplicate: crate::models::DeduplicateStatusResponse,
     pub face_groups: i64,

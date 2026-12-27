@@ -89,3 +89,11 @@ thumbnails_places/
 *.njsproj
 *.sln
 
+
+# Apple distribution credentials
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.certSigningRequest
+*.keychain-db

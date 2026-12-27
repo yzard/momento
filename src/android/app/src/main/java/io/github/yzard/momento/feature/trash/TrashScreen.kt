@@ -160,6 +160,7 @@ fun TrashScreen(repository: MomentoRepository) {
 
     val current = trashItems
     MomentoPageScaffold(
+        onPullRefresh = { refresh() },
         title = "Trash",
         subtitle = null,
         titleAction = null,

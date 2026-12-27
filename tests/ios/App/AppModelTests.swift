@@ -1,7 +1,20 @@
+import Foundation
 import Testing
 @testable import Momento
 
 @MainActor struct AppModelTests {
+    @Test func cancelledStatusRequestsDoNotPresentAnAlert() async {
+        let model = AppModel()
+        model.error = nil
+        await model.perform { throw URLError(.cancelled) }
+        #expect(model.error == nil)
+        #expect(!model.busy)
+        await model.perform { throw CancellationError() }
+        #expect(model.error == nil)
+        await model.perform { throw URLError(.timedOut) }
+        #expect(model.error == URLError(.timedOut).localizedDescription)
+    }
+
     @Test func remainsBusyUntilEveryConcurrentOperationFinishes() async {
         let model = AppModel()
         let firstGate = OperationGate()

@@ -679,6 +679,7 @@ private fun MainShell(
                         .background(MaterialTheme.colorScheme.background),
                 ) {
                     ShellDestination(
+                        refreshCapabilities = { capabilityReload += 1 },
                         active = shellState.viewer == null,
                         route = shellState.contentRoute,
                         timelinePeriod = shellState.timelinePeriod,
@@ -1100,6 +1101,7 @@ private fun drawerIcon(destination: Destination) = when (destination) {
 
 @Composable
 private fun ShellDestination(
+    refreshCapabilities: () -> Unit,
     active: Boolean,
     route: MainRoute,
     timelinePeriod: TimelinePeriod,
@@ -1143,6 +1145,7 @@ private fun ShellDestination(
             openMedia = openMedia,
         )
         Destination.SETTINGS -> SettingsScreen(
+            onRefresh = refreshCapabilities,
             repository = repository,
             settingsStore = settingsStore,
             user = user,

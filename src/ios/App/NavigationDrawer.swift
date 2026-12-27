@@ -25,7 +25,7 @@ struct NavigationDrawer: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36).accessibilityHidden(true)
-                if !collapsed { Text("Momento").font(.title.bold()) }
+                if !collapsed { Text("Momento").font(.title.bold()).lineLimit(1) }
             }.frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading).padding(collapsed ? 8 : 24)
             ScrollView {
                 VStack(spacing: 4) {
@@ -61,7 +61,7 @@ struct NavigationDrawer: View {
             }
             Divider()
             VStack(spacing: 4) {
-                row(.settings, indented: false, compact: false, leafArrow: false)
+                row(.settings, indented: false, compact: false, leafArrow: true)
                 if let toggleRail {
                     let title = collapsed ? "Expand navigation" : "Collapse navigation"
                     Button(action: toggleRail) {
@@ -71,11 +71,9 @@ struct NavigationDrawer: View {
                     .accessibilityLabel(title)
                     .help(title)
                     .accessibilityIdentifier("navigationRailToggle")
-                    .transaction { $0.animation = nil }
-                    .id(collapsed)
                 }
-            }.padding(12)
-        }.accessibilityElement(children: .contain).accessibilityIdentifier("libraryNavigation")
+            }.padding(.horizontal, collapsed ? 8 : 12).padding(.vertical, 12)
+        }.clipped().accessibilityElement(children: .contain).accessibilityIdentifier("libraryNavigation")
     }
 
     private func children(_ destinations: [Destination]) -> some View {
@@ -119,15 +117,17 @@ struct NavigationDrawer: View {
     }
 
     private func label(_ title: String, icon: String, compact: Bool, leafArrow: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).imageScale(compact ? .small : .medium).frame(width: 24)
+        HStack(spacing: collapsed ? 0 : 12) {
+            Image(systemName: icon).imageScale(compact ? .small : .medium).frame(width: collapsed && leafArrow ? 32 : 24)
             if !collapsed {
-                Text(title).font(.subheadline.weight(.medium))
+                Text(title).font(.subheadline.weight(.medium)).lineLimit(1)
                 Spacer(minLength: 0)
-                if leafArrow {
-                    Image(systemName: NavArrowDirection.right.systemImage).foregroundStyle(.secondary)
-                        .frame(width: 44, height: 48).accessibilityHidden(true)
-                }
+            }
+            if leafArrow {
+                Image(systemName: NavArrowDirection.right.systemImage)
+                    .font(collapsed ? .system(size: 16) : .body)
+                    .foregroundStyle(.secondary)
+                    .frame(width: collapsed ? 32 : 44, height: 48).accessibilityHidden(true)
             }
         }
         .padding(.leading, collapsed ? 0 : 16)

@@ -68,11 +68,18 @@ async fn all_status(
             cron_expression: feature.cron_expression(&config.llm).to_string(),
         })
         .collect();
-    let response = state
+    let mut response = state
         .executors
         .sqlite
         .load_ai_status_durable(config.as_ref().clone(), schedules)
         .await?;
+    response.llm_backend_status = if !config.llm.enabled {
+        "disabled"
+    } else if state.llm_transport.is_connected() {
+        "connected"
+    } else {
+        "disconnected"
+    };
     render_json(&state, response).await
 }
 

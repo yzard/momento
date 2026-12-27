@@ -2,6 +2,18 @@
 
 Read when changing WebSocket admission, submission retries, correlation, or cancellation.
 
+### Admin connection status
+
+Web, Android, iOS, iPadOS and Mac clients only need access to the Momento API.
+Only the API backend contacts llm-service. Clients must never probe the inference
+service directly or receive its private address or credentials.
+
+Administrator requests to `POST /api/v1/ai/status` include `llmBackendStatus`.
+The authenticated WebSocket reports `connected` after the handshake and
+`disconnected` before connection, on closure or after heartbeat expiry.
+With LLM processing turned off the value is `disabled`. Queue counts remain
+available in every state. Connection status does not indicate model readiness.
+
 ### Submission wire contract
 
 Momento opens:

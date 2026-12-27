@@ -13,6 +13,7 @@ import SwiftUI
     var period = "day"
     var anchor: Date = .now
     var useAnchor = false
+    var markerAnchor: String?
     var selection: Set<Int64> = []
     var selecting = false
     private var generation = 0
@@ -29,7 +30,7 @@ import SwiftUI
             let classification: String? = destination == .screenshots ? "screenshot" : destination == .documents ? "document" : nil
             let response: TimelineResponse = try await api.call("timeline/list", TimelineRequest(cursor: reset ? nil : direction == "older" ? next : previous, limit: 100,
                 groupBy: period, search: search.trimmingCharacters(in: .whitespacesAndNewlines), mediaType: type,
-                classification: classification, direction: direction, anchorDate: (useAnchor ? anchor : Date()).ISO8601Format()))
+                classification: classification, direction: direction, anchorDate: markerAnchor ?? (useAnchor ? anchor : Date()).ISO8601Format()))
             guard requestGeneration == generation else { return }
             if reset { groups = response.groups; selection.removeAll() }
             else {
@@ -87,6 +88,18 @@ struct TimelineView: View {
                 if state.loaded && state.media.isEmpty { ContentUnavailableView("No moments yet", systemImage: "photo.stack", description: Text("Back up your device or change the filters.")) }
             }
         }
+        #if targetEnvironment(macCatalyst)
+        .overlay(alignment: .trailing) {
+            if active {
+                MonthRail(query: .init(search: state.search,
+                    mediaType: destination == .videos ? "video" : destination == .timeline ? nil : "image",
+                    classification: destination == .screenshots ? "screenshot" : destination == .documents ? "document" : nil)) {
+                        state.markerAnchor = $0
+                        load(reset: true, direction: "older")
+                    }
+            }
+        }
+        #endif
         .scrollEdgeEffectHidden(true, for: .top)
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: model.trashedMedia) { _, ids in state.remove(ids) }
@@ -159,6 +172,7 @@ struct TimelineView: View {
         }
         .sheet(isPresented: $filters) {
             TimelineFilterView(period: state.period, useAnchor: state.useAnchor, anchor: state.anchor) { period, useAnchor, anchor in
+                state.markerAnchor = nil
                 state.period = period; state.useAnchor = useAnchor; state.anchor = anchor
                 filters = false; load(reset: true, direction: "older")
             }.presentationDetents([.medium])
@@ -173,6 +187,7 @@ struct TimelineView: View {
         }
     }
     private func submitSearch() {
+        state.markerAnchor = nil
         state.search = searchDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         editingSearch = false; searchFocused = false
         load(reset: true, direction: "older")

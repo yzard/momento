@@ -162,6 +162,7 @@ fun FacesScreen(
 
     LaunchedEffect(repository, libraryChange?.sequence, faceRevision) { loadGroups(true) }
     MomentoPageScaffold(
+        onPullRefresh = { loadGroups(true) },
         title = "Faces",
         subtitle = null,
         titleAction = null,

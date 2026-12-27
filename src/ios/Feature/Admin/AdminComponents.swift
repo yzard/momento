@@ -39,12 +39,38 @@ struct AdminMetrics: View {
 struct AdminFailureLog: View {
     let title: String
     let entries: [String]
+    @SceneStorage private var height: Double
+    @GestureState private var drag: CGFloat = 0
+
+    init(title: String, entries: [String]) {
+        self.title = title
+        self.entries = entries
+        _height = SceneStorage(wrappedValue: 112, "admin.log.height.\(title)")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased()).font(.caption.bold()).foregroundStyle(.secondary)
             ScrollView { Text(entries.isEmpty ? "No failures." : entries.joined(separator: "\n"))
                     .font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .topLeading).padding(14).textSelection(.enabled)
-            }.frame(height: 112).background(Color(uiColor: .tertiarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+            }
+            .frame(height: AdminPolicy.logHeight(height, translation: drag))
+            .background(Color(uiColor: .tertiarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+            Capsule().fill(.secondary).frame(width: 44, height: 5)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .contentShape(Rectangle())
+                .hoverEffect(.highlight)
+                .highPriorityGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                    .updating($drag) { value, offset, _ in offset = value.translation.height }
+                    .onEnded { height = AdminPolicy.logHeight(height, translation: $0.translation.height) })
+                .onTapGesture(count: 2) { height = height > 112 ? 112 : 420 }
+                .accessibilityElement()
+                .accessibilityLabel("Resize \(title)")
+                .accessibilityValue("\(Int(height)) points")
+                .accessibilityAdjustableAction { direction in
+                    height = AdminPolicy.logHeight(height, translation: direction == .increment ? 56 : -56)
+                }
+                .help("Drag to resize or double-click to expand or reset")
         }.padding(.top, 8)
     }
 }

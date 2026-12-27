@@ -168,6 +168,12 @@ internal fun AiAdministration(
     ) {
         item {
             AdminPanel("AI processing", "Each task runs independently through the durable server queue.") {
+                if (error == null) {
+                    when (status?.llmBackendStatus) {
+                        "disconnected" -> AdminError("LLM backend disconnected. Retrying automatically.")
+                        "disabled" -> Text("LLM backend disabled.")
+                    }
+                }
                 status?.let { currentStatus ->
                     Text("${currentStatus.faceGroups} face groups · ${currentStatus.deduplicate.clustersCreated} duplicate groups")
                 }

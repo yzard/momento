@@ -46,6 +46,7 @@ class MomentoPageScaffoldInstrumentedTest {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 MomentoTheme(theme.value) {
                     MomentoPageScaffold(
+                        onPullRefresh = null,
                         title = "Map",
                         subtitle = null,
                         titleAction = null,
@@ -105,6 +106,7 @@ class MomentoPageScaffoldInstrumentedTest {
         composeRule.setContent {
             MomentoTheme(ThemePreference.LIGHT) {
                 MomentoPageScaffold(
+                    onPullRefresh = null,
                     title = "Paris",
                     subtitle = "France · 12 media",
                     titleAction = null,
@@ -136,6 +138,7 @@ class MomentoPageScaffoldInstrumentedTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1.6f)) {
                 MomentoTheme(ThemePreference.DARK) {
                     MomentoPageScaffold(
+                        onPullRefresh = null,
                         title = "Albums",
                         subtitle = "24 memories",
                         titleAction = null,
@@ -164,6 +167,7 @@ class MomentoPageScaffoldInstrumentedTest {
         composeRule.setContent {
             MomentoTheme(ThemePreference.SYSTEM) {
                 MomentoPageScaffold(
+                    onPullRefresh = null,
                     title = "2026-11-07",
                     subtitle = "Timeline",
                     titleAction = MomentoPageTitleAction(

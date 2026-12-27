@@ -10,7 +10,7 @@ settings:
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.0.3"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "15"
     MOMENTO_DEFAULT_SERVER_ORIGIN: ""
     MOMENTO_APP_ENTITLEMENTS: ""
@@ -23,13 +23,21 @@ targets:
       - Core
       - Feature
       - Resources
+    postBuildScripts:
+      - name: Embed Mac menu
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$EFFECTIVE_PLATFORM_NAME" = "-maccatalyst" ]; then
+            bash "$SRCROOT/../../src/mac/embed.sh"
+          fi
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.yzard.momento.ios
         CODE_SIGN_ENTITLEMENTS: $(MOMENTO_APP_ENTITLEMENTS)
         INFOPLIST_FILE: ../../src/ios/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MACCATALYST: YES
+        "ENABLE_USER_SCRIPT_SANDBOXING[sdk=macosx*]": NO
         SWIFT_EMIT_LOC_STRINGS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:

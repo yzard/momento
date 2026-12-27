@@ -62,13 +62,18 @@ export default function AiPanel() {
         </div>
       </div>
 
-      {statusQuery.isError && (
+      {!statusQuery.isError && statusQuery.data?.llmBackendStatus === 'disabled' && (
+        <p className="mx-5 mt-5 text-sm text-muted-foreground sm:mx-8">LLM backend disabled.</p>
+      )}
+      {(statusQuery.isError || statusQuery.data?.llmBackendStatus === 'disconnected') && (
         <div
           role="alert"
           className="mx-5 mt-5 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive sm:mx-8"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          Unable to load AI status.
+          {statusQuery.isError
+            ? 'Unable to load AI status.'
+            : 'LLM backend disconnected. Retrying automatically.'}
         </div>
       )}
       <AiStatusTable status={statusQuery.data} loading={statusQuery.isLoading} />

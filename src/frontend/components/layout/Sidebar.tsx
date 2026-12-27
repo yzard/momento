@@ -115,7 +115,9 @@ function PrimaryNavLink({
         cn(
           'press group flex flex-1 rounded-sm font-medium transition-colors duration-quick',
           isCollapsed
-            ? 'items-center justify-center px-1 py-3'
+            ? showLeafArrow
+              ? 'items-center py-3'
+              : 'items-center justify-center px-1 py-3'
             : 'flex-row items-center gap-3.5 px-3.5 py-2.5 text-callout font-medium',
           isActive
             ? 'bg-[hsl(var(--foreground)/var(--glass-pressed-alpha))] text-foreground'
@@ -129,7 +131,8 @@ function PrimaryNavLink({
             aria-hidden="true"
             className={cn(
               'transition-colors duration-quick',
-              isCollapsed ? 'h-5 w-5' : 'h-5 w-5',
+              'h-5 w-5 shrink-0',
+              isCollapsed && showLeafArrow && 'mx-1.5',
               isActive ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground'
             )}
             strokeWidth={1.75}
@@ -138,7 +141,10 @@ function PrimaryNavLink({
           {showLeafArrow && (
             <span
               aria-hidden="true"
-              className="ml-auto flex h-5 w-6 shrink-0 items-center justify-center"
+              className={cn(
+                'ml-auto flex h-5 shrink-0 items-center justify-center',
+                isCollapsed ? 'w-8' : 'w-6'
+              )}
             >
               <NavArrow direction="right" />
             </span>
@@ -231,7 +237,7 @@ function NavSection({ item, isCollapsed, childPlacement, onNavigate }: NavSectio
       <div className="flex items-center">
         <PrimaryNavLink
           item={item}
-          showLeafArrow={!hasChildren && !isCollapsed}
+          showLeafArrow={!hasChildren}
           isCollapsed={isCollapsed}
           search={search}
           onNavigate={onNavigate}
@@ -296,6 +302,9 @@ function SidebarAccountControls({
         {user?.username?.[0]?.toUpperCase()}
       </span>
       {!isCollapsed && <span className="truncate text-sm font-medium">{user?.username}</span>}
+      <span className="ml-auto flex w-6 shrink-0 justify-center" aria-hidden="true">
+        <NavArrow direction="right" />
+      </span>
     </NavLink>
   )
 }

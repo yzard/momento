@@ -203,6 +203,7 @@ fun DeduplicateScreen(
 
     val currentGroups = pagingState.entries.takeIf { pagingState.initialized }
     MomentoPageScaffold(
+        onPullRefresh = { loadGroups(true); loadStatus() },
         title = "Deduplicate",
         subtitle = null,
         titleAction = null,

@@ -8,6 +8,33 @@ struct SavedSession: Codable, Sendable {
     var namespace: String
 }
 
+#if targetEnvironment(macCatalyst)
+struct SessionVault {
+    private func access(_ request: [String: Any]) throws -> Data? {
+        guard let url = Bundle.main.builtInPlugInsURL?.appending(path: "Menu.bundle"),
+              let bundle = Bundle(url: url), bundle.load(),
+              let type = bundle.classNamed("MomentoVault") as? NSObject.Type else {
+            throw ClientError.message("Mac Keychain component unavailable.")
+        }
+        var input = request
+        input["service"] = "io.github.yzard.momento.mac.session" +
+            (ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil ? "" : ".tests")
+        let vault = type.init()
+        guard let reply = vault.perform(NSSelectorFromString("access:"), with: input as NSDictionary)?.takeUnretainedValue() as? NSDictionary,
+              let status = reply["status"] as? Int32 else { throw ClientError.message("Invalid Keychain response.") }
+        if status == errSecItemNotFound && request["write"] == nil { return nil }
+        guard status == errSecSuccess else { throw ClientError.message("Mac Keychain error (\(status)).") }
+        return reply["value"] as? Data
+    }
+    func read() throws -> SavedSession? {
+        try access([:]).map { try JSONDecoder().decode(SavedSession.self, from: $0) }
+    }
+    func write(_ session: SavedSession) throws {
+        _ = try access(["write": JSONEncoder().encode(session)])
+    }
+    func clear() throws { _ = try access(["clear": true]) }
+}
+#else
 struct SessionVault {
     private let service = "io.github.yzard.momento.ios.session"
 
@@ -44,3 +71,4 @@ struct SessionVault {
         .message("Secure storage failed (\(status)). Unlock your device and try again.")
     }
 }
+#endif

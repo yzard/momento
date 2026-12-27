@@ -17,6 +17,7 @@ struct CollectionDetail: View {
     @State private var next: String?
     @State private var hasMore = false
     @State private var loaded = false
+    @State private var loading = false
     @State private var error: String?
     @State private var action: String?
     var body: some View {
@@ -38,12 +39,13 @@ struct CollectionDetail: View {
                         Button("Reject \(selectedFaces.count) faces") { action = "reject" }.disabled(selectedFaces.isEmpty).padding(.horizontal)
                     }
                     MediaGrid(media: media, selection: $selection, selecting: selecting, visibilityChanged: nil) { viewer = $0 }
-                    if hasMore { Button("Load more") { Task { await load() } } }
-                    if let error { FailureView(message: error) { Task { await load() } } }
+                    if hasMore { Button("Load more") { Task { await load(reset: false) } } }
+                    if let error { FailureView(message: error) { Task { await load(reset: false) } } }
                     if !loaded && error == nil { ProgressView().frame(maxWidth: .infinity).padding() }
                     if loaded && media.isEmpty { ContentUnavailableView("No media", systemImage: "photo") }
                 }.padding(6)
             }
+            .refreshable { await load(reset: true) }
             .environment(\.pageActive, viewer == nil)
             .scrollEdgeEffectHidden(true, for: .top)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -70,7 +72,7 @@ struct CollectionDetail: View {
                     }.labelStyle(.iconOnly).floatingGlassGroup(size: .large).padding(.horizontal, FloatingGlass.edgeInset).padding(.bottom, 8)
                 }
             }
-            .task { if !loaded { await model.api.loads.begin(api: model.api); await load() } }
+            .task { if !loaded { await model.api.loads.begin(api: model.api); await load(reset: false) } }
             .onDisappear { Task { await model.api.loads.begin(api: model.api) } }
             .sheet(isPresented: $editing) { if let album { AlbumEditor(album: album, mediaIds: []) { detail in self.album = detail; publishAlbum() } } }
             .fullScreenCover(item: $viewer) { item in MediaViewer(media: media, initial: item.id, removed: { ids in media.removeAll { ids.contains($0.id) }; publishAlbum() }) }
@@ -79,7 +81,10 @@ struct CollectionDetail: View {
             }
         }
     }
-    private func load() async {
+    private func load(reset: Bool) async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
         do {
             switch target.destination {
             case .albums:
@@ -87,8 +92,13 @@ struct CollectionDetail: View {
             case .faces:
                 let result: FaceGroupMediaResponse = try await model.api.call("faces/groups/get", FaceGroupRequest(faceGroupId: target.numericId)); media = result.media; detections = result.faces
             default:
-                let result: PlaceResponse = try await model.api.call("places/get", PlaceRequest(placeId: target.stringId, cursor: next, limit: 100)); media += result.media; next = result.nextCursor; hasMore = result.hasMore
+                let result: PlaceResponse = try await model.api.call("places/get", PlaceRequest(placeId: target.stringId, cursor: reset ? nil : next, limit: 100))
+                media = reset ? result.media : media + result.media
+                next = result.nextCursor
+                hasMore = result.hasMore
             }
+            selection.formIntersection(media.map(\.id))
+            selectedFaces.formIntersection(detections.map(\.id))
             loaded = true; error = nil
         } catch { self.error = error.localizedDescription }
     }

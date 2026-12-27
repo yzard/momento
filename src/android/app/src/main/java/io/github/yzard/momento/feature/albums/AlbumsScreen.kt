@@ -117,6 +117,7 @@ fun AlbumsScreen(
 
     LaunchedEffect(repository, libraryChange?.sequence) { loadAlbums() }
     MomentoPageScaffold(
+        onPullRefresh = { loadAlbums() },
         title = "Albums",
         subtitle = null,
         titleAction = null,

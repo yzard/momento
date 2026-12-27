@@ -3,6 +3,11 @@ package io.github.yzard.momento.app
 import io.github.yzard.momento.core.media.loading.MediaPrefetcher
 import io.github.yzard.momento.core.media.loading.MediaLoadSession
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import io.github.yzard.momento.feature.backup.importFolder
+import io.github.yzard.momento.feature.backup.scheduleFolderScan
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,6 +21,9 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         MediaLoadSession.begin()
+        if (importFolder(this) != null) lifecycleScope.launch {
+            scheduleFolderScan(applicationContext, SettingsStore(applicationContext).settings.first().mobileDataEnabled)
+        }
     }
 
     override fun onStop() {

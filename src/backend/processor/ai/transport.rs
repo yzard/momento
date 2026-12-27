@@ -1,4 +1,5 @@
 use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use futures::{SinkExt, StreamExt};
@@ -193,11 +194,24 @@ impl TransportState {
 
 #[derive(Clone, Default)]
 pub struct TransportHandle {
+    connection_closed: Arc<Mutex<Option<watch::Receiver<bool>>>>,
     submission_work: WorkSignal,
     cancellation_work: WorkSignal,
 }
 
 impl TransportHandle {
+    pub(super) fn observe_connection(&self, connection: &LlmConnection) {
+        let mut closed = self.connection_closed.lock().expect("LLM connection state");
+        *closed = Some(connection.closed.clone());
+    }
+
+    pub fn is_connected(&self) -> bool {
+        let closed = self.connection_closed.lock().expect("LLM connection state");
+        closed
+            .as_ref()
+            .is_some_and(|signal| signal.has_changed().is_ok() && !*signal.borrow())
+    }
+
     pub fn wake_submissions(&self) {
         self.submission_work.notify();
     }

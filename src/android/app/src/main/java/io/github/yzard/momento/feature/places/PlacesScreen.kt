@@ -115,6 +115,7 @@ fun PlacesScreen(
 
     LaunchedEffect(repository, libraryChange?.sequence) { loadPlaces(true) }
     MomentoPageScaffold(
+        onPullRefresh = { loadPlaces(true) },
         title = "Places",
         subtitle = null,
         titleAction = null,

@@ -32,12 +32,19 @@ private fun ensureBackupNotificationChannel(context: Context) {
     )
 }
 
-fun scheduleImmediateBackup(context: Context, allowMobileData: Boolean): androidx.work.Operation {
+fun scheduleImmediateBackup(context: Context, allowMobileData: Boolean): androidx.work.Operation =
+    enqueueBackup(context, allowMobileData, false)
+
+fun scheduleFolderScan(context: Context, allowMobileData: Boolean): androidx.work.Operation =
+    enqueueBackup(context, allowMobileData, true)
+
+private fun enqueueBackup(context: Context, allowMobileData: Boolean, folderOnly: Boolean): androidx.work.Operation {
     ensureBackupNotificationChannel(context)
     return WorkManager.getInstance(context).enqueueUniqueWork(
         IMMEDIATE_BACKUP_WORK_NAME,
         ExistingWorkPolicy.KEEP,
         OneTimeWorkRequestBuilder<BackupWorker>()
+            .setInputData(androidx.work.workDataOf("folderOnly" to folderOnly))
             .setConstraints(backupConstraints(allowMobileData))
             .build(),
     )
@@ -125,6 +132,7 @@ suspend fun clearBackupStateForLogout(context: Context, settingsStore: SettingsS
     stopScheduledBackupWork(workManager)
     workManager.cancelUniqueWork(BACKUP_CANCELLATION_WORK).await()
     BackupWorkLock.mutex.withLock {
+        setImportFolder(appContext, null)
         BackupDatabase.getInstance(appContext).backupAssetDao().deleteAll()
         deleteAllBackupSnapshots(appContext)
         settingsStore.rotateBackupGeneration()

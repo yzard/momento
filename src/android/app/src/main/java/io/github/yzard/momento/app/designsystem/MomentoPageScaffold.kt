@@ -1,5 +1,13 @@
 package io.github.yzard.momento.app.designsystem
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -62,8 +70,10 @@ fun momentoPageLayout(
 
 enum class MomentoPageHeaderStyle { BACKDROP, BARE_TITLE }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MomentoPageScaffold(
+    onPullRefresh: (suspend () -> Unit)?,
     title: String,
     subtitle: String?,
     titleAction: MomentoPageTitleAction?,
@@ -91,14 +101,34 @@ fun MomentoPageScaffold(
                 .momentoBackdropSource(backdrop)
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            content(
-                PaddingValues(
-                    start = adaptivePageHorizontalPadding(edgeToEdgeContent),
-                    top = statusBarPadding + 80.dp,
-                    end = adaptivePageHorizontalPadding(edgeToEdgeContent),
-                    bottom = navigationBarPadding + if (reserveBottomControls || bottomContent != null) MomentoFloatingSize.LARGE.height + momentoFloatingInset + momentoFloatingControlGap else 20.dp,
-                ),
+            val padding = PaddingValues(
+                start = adaptivePageHorizontalPadding(edgeToEdgeContent),
+                top = statusBarPadding + 80.dp,
+                end = adaptivePageHorizontalPadding(edgeToEdgeContent),
+                bottom = navigationBarPadding + if (reserveBottomControls || bottomContent != null) MomentoFloatingSize.LARGE.height + momentoFloatingInset + momentoFloatingControlGap else 20.dp,
             )
+            if (onPullRefresh == null) {
+                content(padding)
+            } else {
+                var refreshing by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
+                PullToRefreshBox(
+                    modifier = Modifier.fillMaxSize(),
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        if (!refreshing) {
+                            refreshing = true
+                            scope.launch {
+                                try {
+                                    onPullRefresh()
+                                } finally {
+                                    refreshing = false
+                                }
+                            }
+                        }
+                    },
+                ) { content(padding) }
+            }
         }
         CompositionLocalProvider(LocalMomentoBackdrop provides backdrop) {
             when (headerStyle) {

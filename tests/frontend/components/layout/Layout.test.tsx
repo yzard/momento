@@ -1,3 +1,4 @@
+import { queryClient } from '../../../../src/frontend/lib/queryClient'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from '../../../../src/frontend/node_modules/react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,7 @@ describe('Layout', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     cleanup()
     vi.unstubAllGlobals()
   })
@@ -29,6 +31,25 @@ describe('Layout', () => {
       </MemoryRouter>
     )
   }
+
+  it('refreshes only after a downward pull at the top', () => {
+    const refresh = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
+    mountLayout()
+    const main = screen.getByRole('main')
+    function pull(distance: number) {
+      fireEvent.touchStart(main, { touches: [{ clientX: 10, clientY: 0 }] })
+      fireEvent.touchMove(main, { touches: [{ clientX: 10, clientY: distance }] })
+      fireEvent.touchEnd(main)
+    }
+    main.scrollTop = 100
+    pull(120)
+    main.scrollTop = 0
+    pull(30)
+    expect(refresh).not.toHaveBeenCalled()
+    pull(120)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenCalledWith({ type: 'active' })
+  })
 
   it('restores each desktop sidebar choice after remount', () => {
     let view = mountLayout()

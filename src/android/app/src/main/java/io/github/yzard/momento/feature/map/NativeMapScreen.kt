@@ -440,6 +440,7 @@ fun NativeMapScreen(
     }
 
     MomentoPageScaffold(
+        onPullRefresh = null,
         title = "Map",
         subtitle = null,
         titleAction = null,

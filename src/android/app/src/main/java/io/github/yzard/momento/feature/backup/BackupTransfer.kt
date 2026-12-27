@@ -116,7 +116,9 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             }
             val mediaAccess = currentBackupMediaAccess(applicationContext)
             val locationMetadataAccess = currentBackupLocationMetadataAccess(applicationContext)
-            if (!backupCanReadOriginalMedia(mediaAccess, locationMetadataAccess)) {
+            val tree = importFolder(applicationContext)
+            val library = !inputData.getBoolean("folderOnly", false) && backupCanReadOriginalMedia(mediaAccess, locationMetadataAccess)
+            if (!library && tree == null) {
                 BackupDiagnosticLog.append(applicationContext, "Backup blocked: media=$mediaAccess location=$locationMetadataAccess")
                 return Result.success()
             }
@@ -130,15 +132,25 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
             val deviceId = settingsStore.deviceId()
             repository.registerBackupDevice(deviceId, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             setProgress(androidx.work.workDataOf(BACKUP_PHASE_KEY to "scanning"))
-            MediaStoreScanner(
+            if (library) MediaStoreScanner(
                 applicationContext,
                 assets,
                 settingsStore.backupGeneration(),
             ).scan(settings.cameraOnly)
-            val backupCapabilities = repository.capabilities(settings.origin).backup
+            val capabilities = repository.capabilities(settings.origin)
+            val backupCapabilities = capabilities.backup
             if (!backupCanRun(backupCapabilities)) {
                 BackupDiagnosticLog.append(applicationContext, "Backup unavailable: $backupCapabilities")
                 return Result.success()
+            }
+            val documents = if (tree == null) emptySet() else try {
+                scanImportFolder(applicationContext, tree, assets, capabilities.supportedMediaExtensions.toSet(), settingsStore.backupGeneration())
+            } catch (_: SecurityException) {
+                BackupDiagnosticLog.append(applicationContext, "Folder permission expired. Choose the import folder again.")
+                emptySet()
+            }
+            val included: (BackupAssetEntity) -> Boolean = { asset ->
+                if (asset.volumeName == IMPORT_VOLUME) asset.uri in documents && tree == importFolder(applicationContext) else library
             }
             require(backupCapabilities.maxChunkBytes > 0) { "Server backup chunk limit must be positive" }
             val chunkSize = backupCapabilities.maxChunkBytes.coerceAtMost(8L * 1024L * 1024L).toInt()
@@ -151,8 +163,9 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 if (uploadBatch(group.toList(), assets, repository, requireNotNull(batch))) waitingForServer = true
                 group.clear()
             }
-            if (batch != null) waitingForServer = pollBatchProcessing(assets, repository, batch, settings.cameraOnly)
-            for (asset in assets.pending(settings.cameraOnly)) {
+            if (batch != null) waitingForServer = pollBatchProcessing(assets, repository, batch, settings.cameraOnly, included)
+            for (asset in assets.pending(settings.cameraOnly).filter(included)) {
+                if (!included(asset)) continue
                 if (batch != null && asset.state == BackupState.SERVER_PROCESSING) continue
                 var prepared: PreparedBackupUpload? = null
                 val result = transfer(asset, assets, repository, deviceId, chunkSize, locationMetadataAccess,
@@ -170,7 +183,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 } else if (result == BackupProgress.WAITING_FOR_SERVER) { waitingForServer = true }
             }
             flush()
-            if (batch != null) waitingForServer = pollBatchProcessing(assets, repository, batch, settings.cameraOnly) || waitingForServer
+            if (batch != null) waitingForServer = pollBatchProcessing(assets, repository, batch, settings.cameraOnly, included) || waitingForServer
             BackupDiagnosticLog.append(applicationContext, "Backup pass finished: waitingForServer=$waitingForServer")
             if (waitingForServer) Result.retry() else Result.success()
         } catch (error: IOException) {
@@ -406,8 +419,8 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
 
     }
 
-    private suspend fun pollBatchProcessing(assets: BackupAssetDao, repository: BackupRepository, limits: BackupBatchCapabilities, cameraOnly: Boolean): Boolean {
-        val pending = assets.pending(cameraOnly).filter { it.state == BackupState.SERVER_PROCESSING }
+    private suspend fun pollBatchProcessing(assets: BackupAssetDao, repository: BackupRepository, limits: BackupBatchCapabilities, cameraOnly: Boolean, included: (BackupAssetEntity) -> Boolean): Boolean {
+        val pending = assets.pending(cameraOnly).filter(included).filter { it.state == BackupState.SERVER_PROCESSING }
         for (group in pending.chunked(limits.maxItems)) {
             val ids = group.map { requireNotNull(it.uploadId) }
             val results = repository.backupBatchStatus(BackupUploadIdsRequest(ids)).indexed(ids)
@@ -418,7 +431,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) : CoroutineWo
                 } else { recordServerStatus(asset, requireNotNull(item.upload), assets, asset.protocolVersion, asset.contentHash) }
             }
         }
-        return assets.pending(cameraOnly).any { it.state == BackupState.SERVER_PROCESSING || it.state == BackupState.UPLOADING || it.state == BackupState.COMPLETING }
+        return assets.pending(cameraOnly).filter(included).any { it.state == BackupState.SERVER_PROCESSING || it.state == BackupState.UPLOADING || it.state == BackupState.COMPLETING }
     }
 
     private suspend fun uploadBatch(group: List<PreparedBackupUpload>, assets: BackupAssetDao, repository: BackupRepository, limits: BackupBatchCapabilities): Boolean {

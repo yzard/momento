@@ -88,6 +88,7 @@ struct AiScheduleUpdateRequest: Codable, Sendable {
 }
 
 struct AiStatusResponse: Codable, Sendable {
+    var llmBackendStatus: String?
     var tasks: [AiTaskStatus]
     var deduplicate: DeduplicateStatusResponse
     var faceGroups: Int64
