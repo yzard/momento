@@ -74,9 +74,22 @@ if [[ $platform == ios ]]; then
         -exportPath "$scratch/export" -authenticationKeyPath "$api_key" \
         -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 else
-    xcodebuild "${args[@]}" ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS=--timestamp build
+    xcodebuild "${args[@]}" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+        OTHER_CODE_SIGN_FLAGS=--timestamp build
     app=build/apple-mac/Build/Products/Release-maccatalyst/Momento.app
     codesign --verify --deep --strict "$app"
+    codesign -d --entitlements - "$app" > "$scratch/signed.plist"
+    python3 - "$scratch/signed.plist" "$domain" <<'PYTHON'
+import plistlib
+import sys
+from pathlib import Path
+
+entitlements = plistlib.loads(Path(sys.argv[1]).read_bytes())
+if entitlements.get("com.apple.security.get-task-allow") or entitlements.get("get-task-allow"):
+    sys.exit("Mac distribution build allows debugger attachment")
+if "webcredentials:" + sys.argv[2] not in entitlements.get("com.apple.developer.associated-domains", []):
+    sys.exit("Mac distribution build lost its AutoFill domain")
+PYTHON
     image=build/Momento.dmg
     hdiutil create -ov -volname Momento -srcfolder "$app" -format UDZO "$image"
     codesign --timestamp --sign "$identity" "$image"
