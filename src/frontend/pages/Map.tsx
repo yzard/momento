@@ -36,6 +36,12 @@ export default function MapPage() {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
+      <h1
+        className="px-6 pt-5 text-center text-2xl font-semibold md:text-left"
+        title="Pull down here to refresh the map"
+      >
+        Map
+      </h1>
       <MapView onPhotoClick={handlePhotoClick} onClusterClick={handleClusterClick} />
 
       <ManagedLightbox controller={lightbox} />

@@ -55,7 +55,7 @@ export default function Layout() {
           {pull.status && (
             <div
               role="status"
-              className="pointer-events-none absolute top-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow"
+              className="pointer-events-none absolute top-16 left-1/2 z-viewer-chrome -translate-x-1/2 rounded-full bg-background px-4 py-2 shadow"
             >
               {pull.status}
             </div>

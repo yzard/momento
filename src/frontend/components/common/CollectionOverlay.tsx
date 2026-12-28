@@ -56,6 +56,7 @@ export default function CollectionOverlay({
       ref={ref}
       tabIndex={-1}
       role="dialog"
+      data-refreshable-collection
       aria-modal="true"
       aria-label="Collection details"
       className="absolute inset-0 z-viewer flex min-h-0 bg-background"
