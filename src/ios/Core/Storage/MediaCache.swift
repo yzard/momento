@@ -469,11 +469,15 @@ actor MediaCache {
         }
     }
 
-    func clear() throws {
-        epoch = UUID()
+    func releaseMemory() {
         tinies.clear()
         decoded.clear()
         memo.removeAllObjects()
+    }
+
+    func clear() throws {
+        epoch = UUID()
+        releaseMemory()
         for key in Array(index.keys) { try evict(unitKey:key) }
         usageTask?.cancel()
         publishUsage()

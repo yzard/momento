@@ -61,7 +61,10 @@ import UniformTypeIdentifiers
     #if targetEnvironment(macCatalyst)
     @objc private func command(_ notification: Notification) {
         switch notification.object as? String {
+        case "show": AppModel.shared.openInterface()
+        case "close": AppModel.shared.closeInterface()
         case "open":
+            AppModel.shared.openInterface()
             UIApplication.shared.activateSceneSession(for: UISceneSessionActivationRequest(role: .windowApplication))
         case "toggle": toggle()
         case "remove": remove()

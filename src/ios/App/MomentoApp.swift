@@ -12,10 +12,11 @@ import AuthenticationServices
     var body: some Scene {
         WindowGroup {
             Group {
-                if let session = model.session {
-                    if session.user.mustChangePassword { PasswordView(required: true) }
-                    else { MainShell(namespace: session.namespace).id(session.namespace) }
-                } else { LoginView() }
+                #if targetEnvironment(macCatalyst)
+                if !model.inMenuBar { interface }
+                #else
+                interface
+                #endif
             }
             .environment(model)
             .preferredColorScheme(model.theme == "system" ? nil : model.theme == "dark" ? .dark : .light)
@@ -40,6 +41,13 @@ import AuthenticationServices
                 Task { await model.api.loads.begin(api: model.api) }
             }
         }
+    }
+
+    @ViewBuilder private var interface: some View {
+        if let session = model.session {
+            if session.user.mustChangePassword { PasswordView(required: true) }
+            else { MainShell(namespace: session.namespace).id(session.namespace) }
+        } else { LoginView() }
     }
 }
 

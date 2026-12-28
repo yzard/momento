@@ -25,7 +25,16 @@ case "${1:-build}" in
   *) exit 2 ;;
 esac
 app=dist/mac/Momento.app
-ditto build/mac/Build/Products/Release-maccatalyst/Momento.app "$app"
+# ditto merges bundles and can leave a stale provisioning profile behind.
+staging=$(mktemp -d "$PWD/build/tmp/mac-export.XXXXXXXX")
+trap 'rm -r -- "$staging"' EXIT
+ditto build/mac/Build/Products/Release-maccatalyst/Momento.app "$staging/Momento.app"
+codesign --verify --deep --strict "$staging/Momento.app"
+if [[ -e "$app" ]]; then mv "$app" "$staging/previous.app"; fi
+if ! mv "$staging/Momento.app" "$app"; then
+    if [[ -e "$staging/previous.app" ]]; then mv "$staging/previous.app" "$app"; fi
+    exit 1
+fi
 codesign --verify --deep --strict "$app"
 if [[ -n "${MOMENTO_AUTOFILL_DOMAIN:-}" ]]; then
     codesign -d --entitlements - --xml "$app" 2>/dev/null |

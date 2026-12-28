@@ -40,6 +40,26 @@ import Observation
         }
     }
 
+    #if targetEnvironment(macCatalyst)
+    private(set) var inMenuBar = false
+
+    func closeInterface() {
+        inMenuBar = true
+        trashedMedia = []
+        deletedAlbums = []
+        albumUpdates = [:]
+        mapTiles?.close()
+        Task { [api, cache] in
+            await api.loads.end(api: api)
+            await cache?.releaseMemory()
+        }
+    }
+
+    func openInterface() {
+        inMenuBar = false
+    }
+    #endif
+
     func prepareSession() async {
         guard let session else { return }
         if backup != nil { return }

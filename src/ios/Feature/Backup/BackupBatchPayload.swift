@@ -57,8 +57,7 @@ struct BackupBatchPayload: Sendable {
             do {
                 var copied: Int64 = 0
                 var hash = SHA256()
-                while let bytes = try input.read(upToCount: 256 * 1024), !bytes.isEmpty {
-                    try Task.checkCancellation()
+                try SHA256Key.readBlocks(input, blockSize: 256 * 1024) { bytes in
                     guard Int64(bytes.count) <= original.byteSize - copied else { throw ClientError.message("Protected original changed: \(original.filename)") }
                     copied += Int64(bytes.count); hash.update(data: bytes)
                     try output.write(contentsOf: bytes)

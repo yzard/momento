@@ -129,6 +129,11 @@ final class MediaCacheTests: XCTestCase {
         XCTAssertTrue(f.cache.previewInMemory(ref) === first)
         XCTAssertNil(f.cache.previewInMemory(MediaAssetRef(1, "next", .preview)))
         XCTAssertTrue(f.requests.isEmpty)
+        f.cache.retainViewerPreview(ref)
+        await f.cache.releaseMemory()
+        XCTAssertNil(f.cache.previewInMemory(ref))
+        _ = try await f.cache.viewerPreview(ref, api: f.api)
+        XCTAssertTrue(f.requests.isEmpty)
         try await f.cache.clear()
         XCTAssertNil(f.cache.previewInMemory(ref))
     }

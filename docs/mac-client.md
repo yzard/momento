@@ -15,7 +15,9 @@ and Android APK updates are specific to those clients.
   its subdirectories without needing Photos permission. Files remain in place. Choose a dedicated
   directory, as all supported files in it are eligible.
 - On Mac, the menu bar icon opens the window, selects a directory, pauses or resumes uploads,
-  stops watching, or quits. Closing the window keeps the process running. Quitting stops scanning.
+  stops watching, or quits. Closing the last window hides the Dock icon and releases the browser views and in-memory
+  media caches. Photo backups and folder uploads continue in the same process. Double-click the
+  menu bar icon to reopen Momento. Single-click or right-click for commands. Quit stops scanning.
 - Apple clients compare successive scans five seconds apart, ignore hidden files and links,
   and verify the original hash. The folder selection is scoped to the server and user.
 - iPhone and iPad rescan on activation and request background processing. Android uses the

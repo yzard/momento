@@ -4,11 +4,35 @@ import Testing
 
 @MainActor struct FolderUploadTests {
     #if targetEnvironment(macCatalyst)
+    @Test func menuBarModeDropsInterfaceStateAndKeepsSession() {
+        let model = AppModel()
+        let session = APIClientTests.session()
+        model.session = session
+        model.trashedMedia = [17]
+        model.deletedAlbums = [23]
+        model.closeInterface()
+        #expect(model.inMenuBar)
+        #expect(model.trashedMedia.isEmpty && model.deletedAlbums.isEmpty)
+        #expect(model.session?.namespace == session.namespace)
+        model.openInterface()
+        #expect(!model.inMenuBar)
+    }
+
     @Test func macStatusItemIsInstalled() throws {
         let menu = try #require(FolderWatcher.shared.menu)
         #expect(menu.value(forKey: "hasVisibleItem") as? Bool == true)
     }
     #endif
+
+    @Test func hashIncludesPartialFinalBlock() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let bytes = Data(repeating: 42, count: 2 * 1024 * 1024) + Data([1, 2, 3])
+        try bytes.write(to: url)
+        let (digest, size) = try await SHA256Key.file(url)
+        #expect(size == Int64(bytes.count))
+        #expect(digest == SHA256Key.digest(bytes))
+    }
 
     @Test func onlyStableOriginalsWithinFolderAreEligible() async throws {
         let manager = FileManager.default

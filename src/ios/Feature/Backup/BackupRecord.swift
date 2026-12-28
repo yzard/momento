@@ -11,13 +11,25 @@ enum SHA256Key {
     static func value(_ text: String) -> String { digest(Data(text.utf8)) }
     static func digest(_ bytes: Data) -> String { SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() }
 
+    static func readBlocks(_ handle: FileHandle, blockSize: Int, consume: (Data) throws -> Void) throws {
+        while true {
+            try Task.checkCancellation()
+            // FileHandle can retain autoreleased buffers until the entire upload yields.
+            let consumed = try autoreleasepool {
+                guard let bytes = try handle.read(upToCount: blockSize), !bytes.isEmpty else { return false }
+                try consume(bytes)
+                return true
+            }
+            if !consumed { return }
+        }
+    }
+
     @concurrent static func file(_ url: URL) async throws -> (String, Int64) {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hash = SHA256()
         var size: Int64 = 0
-        while let data = try handle.read(upToCount: 1024 * 1024), !data.isEmpty {
-            try Task.checkCancellation()
+        try readBlocks(handle, blockSize: 1024 * 1024) { data in
             hash.update(data: data)
             size += Int64(data.count)
         }
