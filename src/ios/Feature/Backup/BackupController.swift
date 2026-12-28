@@ -10,7 +10,9 @@ import ImageIO
     let store: BackupStore
     var records: [BackupRecord] = []
     var running = false
-    var status = "No backup running"
+    @ObservationIgnored var onTransfer: ((BackupRecord) -> Void)?
+    @ObservationIgnored var onStatus: (() -> Void)?
+    var status = "No backup running" { didSet { onStatus?() } }
     var latestError: String?
     var nextScheduled: Date?
     var cellular: Bool { didSet { UserDefaults.standard.set(cellular, forKey: "backupCellular") } }
@@ -204,6 +206,7 @@ import ImageIO
             let response: BackupUploadResponse = try await api.call("backup/upload/create", uploadManifest(record, device: device))
             try record.accept(response)
             try await store.save(record)
+            onTransfer?(record)
         } else if let upload = record.uploadId {
             let response: BackupUploadResponse = try await api.call("backup/upload/status", BackupUploadIdRequest(uploadId: upload))
             try record.accept(response)
@@ -218,10 +221,12 @@ import ImageIO
                 let replacement = await store.snapshot(record)
                 if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.copyItem(at: file, to: replacement) }
                 try await store.save(record)
+                onTransfer?(record)
                 try await store.removeSnapshot(previous)
                 return
             }
             try await store.save(record)
+            onTransfer?(record)
         }
         guard let upload = record.uploadId else { return }
         if record.state == .completed { try await store.removeSnapshot(record); return }
@@ -247,13 +252,16 @@ import ImageIO
             try record.accept(response)
             guard record.uploadedSize == expected else { throw ClientError.message("Server did not acknowledge the complete chunk; retry will reconcile its offset.") }
             try await store.save(record)
+            onTransfer?(record)
             status = backupFileStatus(filename: record.filename, uploaded: record.uploadedSize, total: record.byteSize)
         }
         record.state = .completing
         try await store.save(record)
+        onTransfer?(record)
         let response: BackupUploadResponse = try await api.call("backup/upload/complete", BackupUploadIdRequest(uploadId: upload))
         try record.accept(response)
         try await store.save(record)
+        onTransfer?(record)
         if record.state == .completed { try await store.removeSnapshot(record) }
     }
 

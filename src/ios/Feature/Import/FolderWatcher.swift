@@ -102,6 +102,11 @@ import UniformTypeIdentifiers
         var state: [String: String] = [:]
         if let session = model?.session {
             state["status"] = text
+            if let progress = upload?.progress, progress.total > 0 {
+                state["summary"] = progress.summary
+                state["volume"] = progress.volume
+                state["fraction"] = String(progress.fraction)
+            }
             state["account"] = session.user.username + " @ " + session.origin.absoluteString
             state["folder"] = folder?.path
             state["paused"] = String(paused)
@@ -155,6 +160,10 @@ import UniformTypeIdentifiers
                 UserDefaults.standard.set(device, forKey: "folderDevice")
                 let engine = FolderUpload(controller: controller, device: device)
                 upload = engine
+                controller.onStatus = { [weak self, weak engine] in
+                    guard let self, let engine, self.upload === engine, !Task.isCancelled else { return }
+                    self.publish(engine.controller.status)
+                }
                 #if targetEnvironment(macCatalyst)
                 let activity = ProcessInfo.processInfo.beginActivity(options: [.background], reason: "Monitor import folder")
                 defer { ProcessInfo.processInfo.endActivity(activity) }
@@ -196,10 +205,12 @@ struct FolderSettings: View {
         SettingsRow(icon: "folder", title: "Import Folder") {
             if let path = watcher.folder?.path { Text(path).textSelection(.enabled) }
             else { Text("Upload existing and new media, including subfolders. Originals stay on this device.") }
-            Text(watcher.status)
-            if let controller = watcher.upload?.controller, controller.running {
-                Text(controller.status)
+            if let progress = watcher.upload?.progress, progress.total > 0 {
+                Text(progress.summary)
+                ProgressView(value: progress.fraction)
+                Text(progress.volume)
             }
+            Text(watcher.status)
         } actions: {
             VStack(alignment: .trailing, spacing: 12) {
             #if targetEnvironment(macCatalyst)

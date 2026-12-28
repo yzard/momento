@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import UniformTypeIdentifiers
 
 struct ImportFile: Hashable, Sendable {
@@ -63,20 +64,22 @@ struct ImportFile: Hashable, Sendable {
     }
 }
 
-@MainActor final class FolderUpload {
+@MainActor @Observable final class FolderUpload {
     let controller: BackupController
     let device: String
-    private var scans = 0
+    private(set) var progress = FolderProgress()
+    @ObservationIgnored private var scans = 0
     var hasScannedTwice: Bool { scans >= 2 }
-    private var previous = Set<ImportFile>()
-    private var fingerprints: [ImportFile: String] = [:]
-    private var finished = Set<ImportFile>()
-    private var known: [String: BackupRecord] = [:]
-    private var loaded = false
+    @ObservationIgnored private var previous = Set<ImportFile>()
+    @ObservationIgnored private var fingerprints: [ImportFile: String] = [:]
+    @ObservationIgnored private var finished = Set<ImportFile>()
+    @ObservationIgnored private var known: [String: BackupRecord] = [:]
+    @ObservationIgnored private var loaded = false
 
     init(controller: BackupController, device: String) {
         self.controller = controller
         self.device = device
+        controller.onTransfer = { [weak self] record in self?.progress.update(record) }
     }
 
     func scan(folder: URL, capabilities: Capabilities) async throws -> String {
@@ -98,6 +101,8 @@ struct ImportFile: Hashable, Sendable {
             loaded = true
         }
         fingerprints = fingerprints.filter { files.contains($0.key) }
+        progress.reset(files: files, fingerprints: fingerprints, records: known)
+        if !stable.isEmpty { controller.status = "Checking originals…" }
         var errors: [String] = []
         var group: [BackupRecord] = []
         let batch = limits.batch.flatMap {
@@ -116,6 +121,7 @@ struct ImportFile: Hashable, Sendable {
         for file in stable.sorted(by: { $0.url.path < $1.url.path }) {
             try Task.checkCancellation()
             do {
+                if fingerprints[file] == nil { controller.status = "Checking " + file.url.lastPathComponent }
                 var record = try await prepare(file, maximum: limits.maxUploadBytes)
                 if group.contains(where: { $0.id == record.id }) { continue }
                 try Task.checkCancellation()
@@ -157,7 +163,8 @@ struct ImportFile: Hashable, Sendable {
             return backupUploadFailure(filename: failure.filename, reason: failure.error ?? "Upload failed")
         }
         if let first = errors.first { return "\(errors.count) failed · " + first }
-        return "\(finished.count)/\(files.count) verified · Watching for changes"
+        if finished.count == files.count { return "Watching for changes" }
+        return stable.isEmpty ? "Waiting for stable files…" : "Waiting for verification…"
     }
 
     private func prepare(_ file: ImportFile, maximum: Int64) async throws -> BackupRecord {
@@ -175,6 +182,8 @@ struct ImportFile: Hashable, Sendable {
             known[record.id] = record
         }
         fingerprints[file] = record.id
-        return known[record.id] ?? record
+        let prepared = known[record.id] ?? record
+        progress.include(prepared)
+        return prepared
     }
 }

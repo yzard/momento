@@ -4,6 +4,11 @@ import AppKit
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     @objc var hasVisibleItem: Bool { item.isVisible && item.button?.image != nil && item.button?.target === self }
     private let menu = NSMenu()
+    private let progressPanel = NSView(frame: NSRect(x: 0, y: 0, width: 344, height: 96))
+    private let summary = NSTextField(labelWithString: "")
+    private let volume = NSTextField(labelWithString: "")
+    private let detail = NSTextField(labelWithString: "")
+    private let bar = NSProgressIndicator()
     private var pendingMenu: Task<Void, Never>?
     private var windows: [NSWindow] {
         NSApp.windows.filter { isInterface($0) && ($0.isVisible || $0.isMiniaturized) }
@@ -22,6 +27,7 @@ import AppKit
         center.addObserver(self, selector: #selector(becameMain), name: NSWindow.didBecomeMainNotification, object: nil)
         center.addObserver(self, selector: #selector(closing), name: NSWindow.willCloseNotification, object: nil)
         menu.delegate = self
+        configureProgress()
         NotificationCenter.default.addObserver(self, selector: #selector(update), name: .init("MomentoMenuState"), object: nil)
     }
 
@@ -79,9 +85,30 @@ import AppKit
         }
     }
 
+    private func configureProgress() {
+        for (label, y) in [(summary, 70), (volume, 26), (detail, 5)] {
+            label.frame = NSRect(x: 16, y: y, width: 312, height: 19)
+            label.lineBreakMode = .byTruncatingMiddle
+            label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+            progressPanel.addSubview(label)
+        }
+        summary.font = .systemFont(ofSize: 13, weight: .semibold)
+        detail.textColor = .secondaryLabelColor
+        bar.frame = NSRect(x: 16, y: 47, width: 312, height: 18)
+        bar.isIndeterminate = false
+        bar.maxValue = 1
+        progressPanel.addSubview(bar)
+    }
+
     @objc private func update(_ note: Notification) {
         state = note.object as? [String: String] ?? [:]
-        item.button?.toolTip = state["status"] ?? "Momento"
+        summary.stringValue = state["summary"] ?? "Import Folder"
+        volume.stringValue = state["volume"] ?? ""
+        detail.stringValue = state["status"] ?? "Sign in to import media"
+        detail.toolTip = detail.stringValue
+        bar.doubleValue = Double(state["fraction"] ?? "") ?? 0
+        bar.isHidden = state["fraction"] == nil
+        item.button?.toolTip = state["summary"] ?? detail.stringValue
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -93,7 +120,13 @@ import AppKit
         }
         add("Open Momento", "open")
         menu.addItem(.separator())
-        menu.addItem(withTitle: state["status"] ?? "Sign in to import media", action: nil, keyEquivalent: "")
+        if state["folder"] != nil {
+            let progress = NSMenuItem()
+            progress.view = progressPanel
+            menu.addItem(progress)
+        } else {
+            menu.addItem(withTitle: state["status"] ?? "Sign in to import media", action: nil, keyEquivalent: "")
+        }
         if let folder = state["folder"] {
             menu.addItem(withTitle: folder, action: nil, keyEquivalent: "")
             add(state["paused"] == "true" ? "Resume Uploads" : "Pause Uploads", "toggle")

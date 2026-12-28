@@ -24,6 +24,33 @@ import Testing
     }
     #endif
 
+    @Test func folderCountsAcknowledgedBytesBeforeVerificationAndHandlesRetries() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data([1, 2, 3, 4]).write(to: url)
+        let file = try #require(try ImportFile(url))
+        var record = BackupRecord(id: "id", assetId: "id", resourceIndex: 0, filename: "a.mp4",
+            mimeType: "video/mp4", modifiedAt: "", operationId: "op", state: .uploading,
+            byteSize: 4, uploadedSize: 2, metadata: [:])
+        var progress = FolderProgress()
+        progress.reset(files: [file], fingerprints: [:], records: [:])
+        progress.include(record)
+        #expect(progress.fraction == 0.5 && progress.sent == 0)
+        record.state = .failed
+        progress.update(record)
+        #expect(progress.failed == 1)
+        record.state = .serverProcessing
+        record.uploadedSize = 4
+        progress.update(record)
+        progress.update(record)
+        #expect(progress.sent == 1 && progress.verified == 0 && progress.failed == 0)
+        record.state = .completed
+        progress.update(record)
+        #expect(progress.verified == 1 && progress.fraction == 1)
+        progress.reset(files: [], fingerprints: [file: record.id], records: [record.id: record])
+        #expect(progress.total == 0 && progress.uploaded == 0)
+    }
+
     @Test func hashIncludesPartialFinalBlock() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }

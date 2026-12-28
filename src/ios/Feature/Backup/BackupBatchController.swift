@@ -5,6 +5,7 @@ extension BackupController {
         var record = original
         if cancellationRequested && record.state.active { record.state = .cancelling }
         try await store.save(record)
+        onTransfer?(record)
         if let index = records.firstIndex(where: { $0.id == record.id }) { records[index] = record }
     }
 
