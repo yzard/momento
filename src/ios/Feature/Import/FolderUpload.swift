@@ -141,8 +141,8 @@ struct ImportFile: Hashable, Sendable {
                             group.append(record)
                             continue
                         }
-                        try await flush()
                     }
+                    try await flush()
                     controller.status = "Uploading " + record.filename
                     defer { known[record.id] = record }
                     try await controller.transfer(&record, device: device, capabilities: limits, preparedOriginal: true)
@@ -151,6 +151,7 @@ struct ImportFile: Hashable, Sendable {
                 if record.state == .terminalFailed { throw ClientError.message(record.error ?? "Upload failed.") }
             } catch is CancellationError { throw CancellationError() }
             catch {
+                if case ClientError.http(401, _) = error { throw error }
                 if error is URLError { throw error }
                 errors.append(file.url.lastPathComponent + " — " + error.localizedDescription)
             }

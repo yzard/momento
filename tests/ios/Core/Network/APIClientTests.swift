@@ -58,6 +58,63 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer old")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     }
+    #if targetEnvironment(macCatalyst)
+    @Test func neverUsesCredentialsFromAnotherLogin() async throws {
+        let api = client([(401, "{}"), (401, "{}")])
+        var different = Self.session()
+        different.namespace = "other-login"
+        different.tokens.accessToken = "another"
+        different.tokens.refreshToken = "another-refresh"
+        let vault = SessionVault()
+        try vault.write(different)
+        defer { try? vault.clear() }
+        do {
+            let _: MessageResponse = try await api.call("backup/upload/batch/prepare", EmptyRequest())
+            Issue.record("Expected an authentication error")
+        } catch ClientError.http(401, _) {}
+        let requests = StubProtocol.state.withLock { $0.requests }
+        #expect(requests.map { $0.url?.lastPathComponent } == ["prepare", "refresh"])
+        #expect(try vault.read()?.namespace == different.namespace)
+    }
+
+    @Test func staleInstanceRecoversOnlyMatchingRotatedSession() async throws {
+        let api = client([(401, "{}"), (200, #"{"message":"ok"}"#)])
+        var newer = Self.session()
+        newer.tokens.accessToken = "other-instance"
+        newer.tokens.refreshToken = "rotated"
+        let vault = SessionVault()
+        try vault.write(newer)
+        defer { try? vault.clear() }
+        let _: MessageResponse = try await api.call("backup/upload/batch/prepare", EmptyRequest())
+        let requests = StubProtocol.state.withLock { $0.requests }
+        #expect(requests.map { $0.url?.lastPathComponent } == ["prepare", "prepare"])
+        #expect(requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer other-instance")
+    }
+    #endif
+
+    @MainActor @Test func batchAuthenticationFailureKeepsOriginalsQueued() async throws {
+        let api = client([(401, "{}"), (401, "{}")])
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let controller = try BackupController(api: api, root: root)
+        let batch = BackupBatchCapabilities(version: 1, maxBytes: 50000000, maxItems: 256, maxManifestBytes: 1048576)
+        let caps = BackupCapabilities(enabled: true, protocolVersion: 2, maxUploadBytes: 50000000,
+                                      maxChunkBytes: 8388608, sessionExpiryHours: 24, batch: batch)
+        let group = ["016.jpg", "017.jpg", "019.jpg", "031.mp4"].map { name in
+            BackupRecord(id: name, assetId: name, resourceIndex: 0, filename: name, mimeType: "application/octet-stream",
+                         modifiedAt: "", operationId: UUID().uuidString, state: .queued, byteSize: 4,
+                         uploadedSize: 0, contentHash: SHA256Key.value(name), metadata: [:])
+        }
+        for record in group { try await controller.store.save(record) }
+        controller.records = group
+        do {
+            try await controller.flushBatch(group, device: "fixture", capabilities: caps, limits: batch)
+            Issue.record("Expected an authentication error")
+        } catch ClientError.http(401, _) {}
+        let saved = try await controller.store.records()
+        #expect(saved.count == 4 && saved.allSatisfy { $0.state == .queued && $0.error == nil })
+    }
+
     @Test func refreshesAndReplaysOnlyOnce() async throws {
         let api = client([(401, "{\"detail\":\"expired\"}"), (200, "{\"accessToken\":\"new\",\"refreshToken\":\"rotated\",\"tokenType\":\"bearer\"}"), (200, "{\"message\":\"ok\"}")])
         let _: MessageResponse = try await api.call("user/get", EmptyRequest())

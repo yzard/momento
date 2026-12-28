@@ -10,13 +10,14 @@ extension BackupController {
     }
 
     func failed(_ record: BackupRecord, error: any Error) async throws {
+        if case ClientError.http(401, _) = error { throw error }
         var record = record
         record.state = .failed
         record.error = error.localizedDescription
         try await persist(record)
         latestError = backupUploadFailure(filename: record.filename, reason: error.localizedDescription)
         if error is URLError { throw error }
-        if case ClientError.http(let status, _) = error, status == 401 || status == 429 || status >= 500 { throw error }
+        if case ClientError.http(let status, _) = error, status == 429 || status >= 500 { throw error }
     }
 
     func runBatches(device: String, capabilities: BackupCapabilities, limits: BackupBatchCapabilities) async throws {
@@ -115,6 +116,7 @@ extension BackupController {
         } catch is CancellationError { throw CancellationError() }
         catch {
             if cancellationRequested { throw CancellationError() }
+            if case ClientError.http(401, _) = error { throw error }
             for record in current {
                 let retained = records.first { $0.id == record.id } ?? record
                 if retained.state.active && retained.state != .serverProcessing {

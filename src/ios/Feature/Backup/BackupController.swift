@@ -173,13 +173,14 @@ import ImageIO
                     try await transfer(&record, device: device, capabilities: caps.backup, preparedOriginal: false)
                 } catch is CancellationError { throw CancellationError() }
                 catch {
+                    if case ClientError.http(401, _) = error { throw error }
                     record.state = .failed
                     record.error = error.localizedDescription
                     latestError = backupUploadFailure(filename: record.filename, reason: error.localizedDescription)
                     try await store.save(record)
                     if let index = records.firstIndex(where: { $0.id == record.id }) { records[index] = record }
                     if error is URLError { failedTransferMessage = latestError; throw error }
-                    if case ClientError.http(let status, _) = error, status == 401 || status == 429 || status >= 500 {
+                    if case ClientError.http(let status, _) = error, status == 429 || status >= 500 {
                         failedTransferMessage = latestError; throw error
                     }
                 }

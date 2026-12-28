@@ -207,24 +207,49 @@ actor APIClient {
         throw ClientError.http(401, "Session expired. Please sign in again.")
     }
 
+    #if targetEnvironment(macCatalyst)
+    private func adoptRotatedSession(_ active: SavedSession) async throws -> Bool {
+        guard let saved = try vault.read(),
+              saved.namespace == active.namespace, saved.origin == active.origin,
+              saved.user.id == active.user.id, saved.tokens.accessToken != active.tokens.accessToken,
+              saved.tokens.refreshToken != active.tokens.refreshToken else { return false }
+        session = saved
+        await loads.rotateIdentity()
+        return true
+    }
+    #endif
+
     private func refresh(namespace: String, rejectedToken: String) async throws {
         guard let active = session, active.namespace == namespace else { throw CancellationError() }
         if active.tokens.accessToken != rejectedToken { return }
         let pending: Task<TokenPair, Error>
         if let refreshTask { pending = refreshTask }
         else {
+            #if targetEnvironment(macCatalyst)
+            if try await adoptRotatedSession(active) { return }
+            #endif
             pending = Task {
                 try await self.publicRequest(origin: active.origin, path: "user/refresh", method: "POST", body: RefreshTokenRequest(refreshToken: active.tokens.refreshToken), authorization: nil)
             }
             refreshTask = pending
         }
         defer { refreshTask = nil }
-        let tokens = try await pending.value
+        let tokens: TokenPair
+        do { tokens = try await pending.value }
+        catch ClientError.http(401, _) {
+            guard let current = session, current.namespace == namespace else { throw CancellationError() }
+            if current.tokens.accessToken != rejectedToken { return }
+            #if targetEnvironment(macCatalyst)
+            if try await adoptRotatedSession(current) { return }
+            #endif
+            throw ClientError.http(401, "Session expired. Please sign in again.")
+        }
         guard var saved = session, saved.namespace == namespace else { throw CancellationError() }
+        guard saved.tokens.accessToken == rejectedToken else { return }
         saved.tokens = tokens
         try vault.write(saved)
-        await loads.rotateIdentity()
         session = saved
+        await loads.rotateIdentity()
     }
 
     func updateUser(_ user: User) async throws {
