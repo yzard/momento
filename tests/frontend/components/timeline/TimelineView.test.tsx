@@ -103,6 +103,45 @@ describe('TimelineView', () => {
     expect(viewport?.style.getPropertyValue('--timeline-header-height')).toBe('128px')
   })
 
+  it('pages after a rail jump and refreshes from the latest marker even if months are unchanged', () => {
+    const markers = [
+      { label: '2026-04', anchorDate: '2026-04-30' },
+      { label: '2026-03', anchorDate: '2026-03-31' },
+    ]
+    const query = { data: { markers }, dataUpdatedAt: 1 }
+    mocks.useTimelineMarkers.mockReturnValue(query)
+    const loadNewer = vi.fn().mockResolvedValue(undefined)
+    const page = { groups: [], hasPreviousPage: false, loadOlder: vi.fn(), loadNewer }
+    mocks.useTimelineWindow.mockReturnValue(page)
+    const view = () => (
+      <TimelineView
+        header={<h1>Timeline</h1>}
+        message={null}
+        onPhotoClick={vi.fn()}
+        selection={null}
+        groupBy="day"
+        search=""
+        mediaType={null}
+        classification={null}
+      />
+    )
+    const { rerender } = render(view())
+    page.hasPreviousPage = true
+    fireEvent.click(screen.getByRole('button', { name: 'Jump to Mar 2026' }))
+    expect(mocks.useTimelineWindow.mock.lastCall?.[0].marker).toEqual(markers[1])
+    const scroller = screen.getByRole('heading', { name: 'Timeline' }).closest('.overflow-y-auto')!
+    Object.defineProperty(scroller, 'clientHeight', { value: 500 })
+    expect(scroller.closest('[data-timeline-paging]')).toBeTruthy()
+    fireEvent.wheel(scroller, { deltaY: -140 })
+    expect(loadNewer).toHaveBeenCalledOnce()
+    page.hasPreviousPage = false
+    rerender(view())
+    expect(scroller.closest('[data-timeline-paging]')).toBeNull()
+    query.dataUpdatedAt++
+    rerender(view())
+    expect(mocks.useTimelineWindow.mock.lastCall?.[0].marker).toEqual(markers[0])
+  })
+
   it('shows screenshot-specific empty copy and propagates classification', () => {
     render(
       <TimelineView

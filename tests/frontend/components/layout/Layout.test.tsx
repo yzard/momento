@@ -34,6 +34,25 @@ describe('Layout', () => {
     )
   }
 
+  it('leaves historical timeline pulls to pagination until a new gesture at the latest page', () => {
+    const refresh = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
+    mountLayout()
+    const timeline = document.createElement('div')
+    screen.getByRole('main').append(timeline)
+    timeline.dataset.timelinePaging = ''
+    fireEvent.wheel(timeline, { deltaY: -150 })
+    fireEvent.touchStart(timeline, { touches: [{ clientX: 0, clientY: 0 }] })
+    fireEvent.touchMove(timeline, { touches: [{ clientX: 0, clientY: 120 }] })
+    delete timeline.dataset.timelinePaging
+    fireEvent.touchEnd(timeline)
+    fireEvent.wheel(timeline, { deltaY: -150 })
+    expect(refresh).not.toHaveBeenCalled()
+    fireEvent.touchStart(timeline, { touches: [{ clientX: 0, clientY: 0 }] })
+    fireEvent.touchMove(timeline, { touches: [{ clientX: 0, clientY: 120 }] })
+    fireEvent.touchEnd(timeline)
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
   it('refreshes only after a downward pull at the top', () => {
     const refresh = vi.spyOn(queryClient, 'refetchQueries').mockResolvedValue()
     mountLayout()

@@ -124,10 +124,14 @@ export default function TimelineView({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const [selectedMarker, setSelectedMarker] = useState<TimelineMarker | null>(null)
+  const [jump, setJump] = useState<{ marker: TimelineMarker; revision: number } | null>(null)
   const markerQuery = useTimelineMarkers(mediaType, classification, search)
   const { data: markerData, isLoading: isLoadingMarkers, error: markerError } = markerQuery
   const markers = markerData?.markers ?? EMPTY_MARKERS
+
+  // A fresh marker response must start at the latest page even when the marker list is unchanged.
+  const selectedMarker =
+    jump && jump.revision === markerQuery.dataUpdatedAt ? jump.marker : (markers[0] ?? null)
 
   const timeline = useTimelineWindow({
     groupBy,
@@ -167,19 +171,19 @@ export default function TimelineView({
   const { handleScroll, handleWheel, reset: resetPaging } = paging
 
   useEffect(() => {
-    setSelectedMarker(markers[0] ?? null)
+    setJump(null)
     setActiveMarkerIndex(0)
     resetPaging()
-  }, [groupBy, markerData, markers, resetPaging, setActiveMarkerIndex])
+  }, [groupBy, markerData, markerQuery.dataUpdatedAt, resetPaging, setActiveMarkerIndex])
 
   const handleMarkerSelect = useCallback(
     (marker: TimelineMarker) => {
       const markerIndex = markers.findIndex((item) => item.label === marker.label)
-      setSelectedMarker(marker)
+      setJump({ marker, revision: markerQuery.dataUpdatedAt })
       if (markerIndex >= 0) setActiveMarkerIndex(markerIndex)
       resetPaging()
     },
-    [markers, resetPaging, setActiveMarkerIndex]
+    [markers, markerQuery.dataUpdatedAt, resetPaging, setActiveMarkerIndex]
   )
 
   const status = timelineStatus(
@@ -192,6 +196,9 @@ export default function TimelineView({
   return (
     <div
       className="relative min-h-0 flex-1"
+      data-timeline-paging={
+        hasPreviousPage || isLoadingNewer || isLoading || isLoadingMarkers ? '' : undefined
+      }
       style={{ '--timeline-header-height': `${headerHeight}px` } as CSSProperties}
     >
       <div

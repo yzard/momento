@@ -28,6 +28,21 @@ class TimelinePagingStateTest {
         assertEquals(false, (failed.page as PageState.Ready).refreshing)
     }
 
+    @Test fun failedReloadKeepsHistoryNavigableUntilLatestPageArrives() {
+        val history = TimelinePagingState.initial().complete(
+            TimelineResponse(emptyList(), "older", "newer", true, true), true, TimelineDirection.OLDER,
+        )
+        val failed = requireNotNull(history.begin(true, TimelineDirection.OLDER))
+            .fail(TimelineDirection.OLDER, "Offline")
+        assertTrue(failed.hasNewer)
+        assertEquals("newer", failed.cursor(TimelineDirection.NEWER))
+        val latest = requireNotNull(failed.begin(false, TimelineDirection.NEWER)).complete(
+            TimelineResponse(emptyList(), "back", null, true, false), false, TimelineDirection.NEWER,
+        )
+        assertEquals(false, latest.hasNewer)
+        assertEquals("older", latest.olderCursor)
+    }
+
     @Test fun completedPageStoresBothCursorDirections() {
         val response = TimelineResponse(
             groups = emptyList(),

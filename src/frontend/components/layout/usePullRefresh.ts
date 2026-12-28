@@ -12,7 +12,7 @@ function atTop(target: EventTarget, root: HTMLElement) {
   )
     return false
   for (let element: Element | null = target; element; element = element.parentElement) {
-    if (element.scrollTop > 0) return false
+    if (element.scrollTop > 0 || element.hasAttribute('data-timeline-paging')) return false
     if (element === root) return true
   }
   return false

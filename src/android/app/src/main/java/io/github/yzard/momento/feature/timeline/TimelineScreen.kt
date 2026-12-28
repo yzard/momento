@@ -324,6 +324,7 @@ private fun TimelinePageContent(
             is PageState.Ready -> PullToRefreshBox(
                 isRefreshing = pageState.refreshing,
                 onRefresh = {
+                    if (pagingState.loadingDirection != null) return@PullToRefreshBox
                     if (pagingState.hasNewer) {
                         scope.launch { load(reset = false, direction = TimelineDirection.NEWER) }
                     } else {

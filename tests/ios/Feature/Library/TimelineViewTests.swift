@@ -3,6 +3,34 @@ import Testing
 @testable import Momento
 
 @Suite(.serialized) @MainActor struct TimelineTests {
+    @Test func pullPagesTowardLatestBeforeRefreshingFromNow() async throws {
+        ControlledTimelineProtocol.pending.reset()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ControlledTimelineProtocol.self]
+        let api = APIClient(transport: URLSession(configuration: configuration), session: APIClientTests.session())
+        let state = TimelineState()
+        state.loaded = true
+        state.markerAnchor = "2020-03-01"
+        state.useAnchor = true
+        state.hasNewer = true
+        state.previous = "newer-cursor"
+        state.next = "older-cursor"
+        state.selection = [12]
+        let task = Task { await state.pull(api: api, destination: .timeline) }
+        while ControlledTimelineProtocol.pending.read() == nil { await Task.yield() }
+        let first = try #require(ControlledTimelineProtocol.pending.read())
+        await state.pull(api: api, destination: .timeline)
+        #expect(state.loading)
+        first.finish(date: "page")
+        await task.value
+        #expect(state.markerAnchor == "2020-03-01" && state.next == "older-cursor")
+        #expect(state.selection == [12] && !state.hasNewer)
+        #expect(state.latestRevision == 0)
+        await state.pull(api: api, destination: .timeline)
+        #expect(state.markerAnchor == nil && !state.useAnchor)
+        #expect(state.latestRevision == 1 && state.groups.first?.date == "new-month")
+    }
+
     @Test func newerFilterResponseWinsOverAnOlderInFlightRequest() async throws {
         ControlledTimelineProtocol.pending.reset()
         let configuration = URLSessionConfiguration.ephemeral

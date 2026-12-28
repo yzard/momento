@@ -30,10 +30,7 @@ data class TimelinePagingState(
         if (reset) {
             return copy(
                 page = page.beginRefresh(),
-                olderCursor = null,
-                newerCursor = null,
-                hasOlder = false,
-                hasNewer = false,
+                // Keep the visible window's boundaries until its replacement succeeds.
                 loadingDirection = direction,
                 failedDirection = null,
                 message = null,

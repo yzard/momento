@@ -19,6 +19,21 @@ import SwiftUI
     private var generation = 0
     var media: [Media] { groups.flatMap(\.media) }
 
+    private(set) var latestRevision = 0
+
+    func pull(api: APIClient, destination: Destination) async {
+        guard loaded, !loading else { return }
+        if hasNewer {
+            guard previous != nil else { return }
+            await load(api: api, destination: destination, reset: false, direction: "newer")
+            return
+        }
+        markerAnchor = nil
+        useAnchor = false
+        await load(api: api, destination: destination, reset: true, direction: "older")
+        if error == nil { latestRevision += 1 }
+    }
+
     func load(api: APIClient, destination: Destination, reset: Bool, direction: String) async {
         guard reset || !loading else { return }
         generation += 1
@@ -30,7 +45,7 @@ import SwiftUI
             let classification: String? = destination == .screenshots ? "screenshot" : destination == .documents ? "document" : nil
             let response: TimelineResponse = try await api.call("timeline/list", TimelineRequest(cursor: reset ? nil : direction == "older" ? next : previous, limit: 100,
                 groupBy: period, search: search.trimmingCharacters(in: .whitespacesAndNewlines), mediaType: type,
-                classification: classification, direction: direction, anchorDate: markerAnchor ?? (useAnchor ? anchor : Date()).ISO8601Format()))
+                classification: classification, direction: direction, anchorDate: reset ? (markerAnchor ?? (useAnchor ? anchor : Date()).ISO8601Format()) : nil))
             guard requestGeneration == generation else { return }
             if reset { groups = response.groups; selection.removeAll() }
             else {
@@ -96,7 +111,7 @@ struct TimelineView: View {
                     classification: destination == .screenshots ? "screenshot" : destination == .documents ? "document" : nil)) {
                         state.markerAnchor = $0
                         load(reset: true, direction: "older")
-                    }
+                    }.id(state.latestRevision)
             }
         }
         #endif
@@ -104,7 +119,7 @@ struct TimelineView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: model.trashedMedia) { _, ids in state.remove(ids) }
         .onChange(of: state.search) { old, new in if !old.isEmpty && new.isEmpty { load(reset: true, direction: "older") } }
-        .refreshable { await state.load(api: model.api, destination: destination, reset: true, direction: "older") }
+        .refreshable { await state.pull(api: model.api, destination: destination) }
         .task { if !state.loaded { load(reset: true, direction: "older") } }
         .toolbar {
             ToolbarItem(placement: .principal) {
