@@ -10,6 +10,9 @@ internal data class MapTileId(val precision: Int, val x: Int, val y: Int) {
 }
 
 internal object MapTileGrid {
+    // Request finer distance groups without changing the camera or saved viewport.
+    fun clusterZoom(cameraZoom: Int) = minOf(20, cameraZoom + 3)
+
     fun precision(zoom: Int) = minOf(40,10 + 2 * maxOf(0,zoom - 5))
     private fun index(coord: Double, span: Int, side: Int) =
         floor((coord + span / 2.0) * side / span).toInt().coerceIn(0,side-1)

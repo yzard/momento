@@ -1346,9 +1346,32 @@ pub(crate) fn load_map_version_request(
 }
 
 pub(crate) fn load_map_media(
-    connection: &Connection,
+    connection: &mut crate::database::map::IndexedConnection,
     request: MapMediaQuery,
 ) -> rusqlite::Result<MapMediaListResponse> {
+    use crate::database::map::distance_id;
+    if let Some((precision, _)) = request
+        .geohash_prefixes
+        .first()
+        .and_then(|id| distance_id(id))
+    {
+        let mut representatives = HashSet::new();
+        for id in &request.geohash_prefixes {
+            let Some((bits, representative)) = distance_id(id) else {
+                return Err(rusqlite::Error::InvalidParameterName(id.clone()));
+            };
+            if bits != precision {
+                return Err(rusqlite::Error::InvalidParameterName(id.clone()));
+            }
+            representatives.insert(representative);
+        }
+        let ids = connection.selected_members(request.user_id, precision, &representatives)?;
+        let encoded = serde_json::to_string(&ids)
+            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+        let mut statement = connection.prepare(queries::map::SELECT_DISTANCE_MEDIA)?;
+        let mut rows = statement.query(params![request.user_id, encoded])?;
+        return collect_map_media(&mut rows);
+    }
     let longitude_clause = longitude_clause(request.bounds);
     let query = queries::map::build_media_query(request.geohash_prefixes.len(), longitude_clause);
     let mut values = Vec::with_capacity(6 + request.geohash_prefixes.len());
@@ -1373,6 +1396,10 @@ pub(crate) fn load_map_media(
     );
     let mut statement = connection.prepare(&query)?;
     let mut rows = statement.query(params_from_iter(values))?;
+    collect_map_media(&mut rows)
+}
+
+fn collect_map_media(rows: &mut rusqlite::Rows<'_>) -> rusqlite::Result<MapMediaListResponse> {
     let mut items = Vec::new();
     let mut mapped_bytes = 0usize;
     while let Some(row) = rows.next()? {

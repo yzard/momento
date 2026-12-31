@@ -324,7 +324,7 @@ fun NativeMapScreen(
             val viewport = request.viewport
             mapView.position()?.let { position -> saveMapPosition(context, position) }
             try {
-                tiles.load(viewport.bounds,viewport.zoom) render@{ clusters ->
+                tiles.load(viewport.bounds, MapTileGrid.clusterZoom(viewport.zoom)) render@{ clusters ->
                     if (!viewportRequestTracker.isCurrent(request)) return@render
 
                     val incomingClusters = clusters.associateBy { cluster -> cluster.representativeId }

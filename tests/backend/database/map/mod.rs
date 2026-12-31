@@ -190,7 +190,7 @@ fn index_cache_evicts_least_recently_used_user_without_leaking_results() {
 fn small_viewport_can_query_an_index_larger_than_the_response_limit() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);
-    connection.execute_batch("WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i+1 FROM n WHERE i<5099) INSERT INTO media(id, created_at) SELECT i, '2026-01-01' FROM n; INSERT INTO media_access SELECT id, 10, NULL FROM media WHERE id>=100; INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) SELECT id, 50, 100, PRINTF('%08d', id), NULL FROM media WHERE id>=100;").unwrap();
+    connection.execute_batch("WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i+1 FROM n WHERE i<5099) INSERT INTO media(id, created_at) SELECT i, '2026-01-01' FROM n; INSERT INTO media_access SELECT id, 10, NULL FROM media WHERE id>=100; INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) SELECT id, 50, 50 + id * 0.01, PRINTF('%08d', id), NULL FROM media WHERE id>=100;").unwrap();
     let mut indexed = IndexedConnection::new(connection);
     let mut request = query(10, 40., 41.);
     request.precision_bits = 40;
@@ -225,48 +225,90 @@ fn wider_zoom_cells_reduce_markers_without_losing_members_or_panning_stability()
 }
 
 #[test]
-fn intermediate_levels_split_cells_into_at_most_four_children() {
+fn regional_groups_use_distance_not_geohash_boundaries() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);
     connection
         .execute_batch("DELETE FROM media; DELETE FROM media_access; DELETE FROM media_metadata;")
         .unwrap();
-    for (index, character) in GEOHASH_ALPHABET.chars().enumerate() {
-        let id = index as i64 + 1;
+    for (id, lat, lng, hash) in [
+        (1, 28.2, 113.0, "wt0"),
+        (2, 31.2, 121.47, "wtw"),
+        (3, 23.13, 113.29, "ws0"),
+        (4, 22.55, 114.05, "ws1"),
+        (5, 22.29, 114.16, "wec"),
+        (6, 22.499, 114.05, "wec"),
+        (7, 22.501, 114.05, "ws1"),
+        (8, 10.0, 179.99, "xcz"),
+        (9, 10.0, -179.99, "81b"),
+    ] {
         connection
             .execute(
-                "INSERT INTO media(id, created_at) VALUES (?, '2026-01-01')",
+                "INSERT INTO media(id,created_at) VALUES (?, '2026-01-01')",
                 [id],
             )
             .unwrap();
         connection
             .execute("INSERT INTO media_access VALUES (?, 10, NULL)", [id])
             .unwrap();
-        connection
-            .execute(
-                "INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash,date_taken) VALUES (?, 40.2, -74.2, ?, NULL)",
-                rusqlite::params![id, format!("dr{character}00000")],
-            )
-            .unwrap();
+        connection.execute("INSERT INTO media_metadata(media_id,gps_latitude,gps_longitude,geohash) VALUES (?,?,?,?)",rusqlite::params![id,lat,lng,hash]).unwrap();
     }
-    let mut indexed = IndexedConnection::new(connection);
-    for (zoom, expected) in [(5, 1), (6, 4), (7, 16), (8, 32)] {
-        let mut request = query(10, 40., 41.);
+    let mut db = IndexedConnection::new(connection);
+    for zoom in 5..=8 {
+        let mut request = query(10, 21., 33.);
         request.precision_bits = cluster_precision_bits_for_zoom(zoom);
-        let result = indexed.load_map_clusters(request).unwrap();
-        assert_eq!(result.clusters.len(), expected);
-        assert_eq!(result.total_count, 32);
-        for cluster in result.clusters {
-            let pattern = cluster_media_pattern(&cluster.id).unwrap();
-            let count: i64 = indexed
-                .query_row(
-                    "SELECT COUNT(*) FROM media_metadata WHERE geohash GLOB ?",
-                    [pattern],
-                    |row| row.get(0),
-                )
-                .unwrap();
-            assert_eq!(count, cluster.count);
-        }
+        let result = db.load_map_clusters(request).unwrap();
+        assert_eq!(result.total_count, 7);
+        assert!(result
+            .clusters
+            .iter()
+            .any(|c| c.representative_id == 1 && c.count == 1));
+        assert!(result
+            .clusters
+            .iter()
+            .any(|c| c.representative_id == 2 && c.count == 1));
+    }
+    let mut request = query(10, -90., 90.);
+    request.precision_bits = 16;
+    let result = db.load_map_clusters(request).unwrap();
+    assert_eq!(result.total_count, 9);
+    let group = result
+        .clusters
+        .iter()
+        .find(|c| c.representative_id == 7)
+        .unwrap();
+    assert_eq!(group.count, 3);
+    assert_eq!(distance_id(&group.id), Some((16, 7)));
+    assert_eq!(db.selected_members(10, 16, &[7].into()).unwrap(), [7, 6, 4]);
+    assert!(db.selected_members(20, 16, &[7].into()).unwrap().is_empty());
+    assert!(result
+        .clusters
+        .iter()
+        .any(|c| c.representative_id == 3 && c.count == 1));
+    assert!(result
+        .clusters
+        .iter()
+        .any(|c| c.count == 2 && c.lng.abs() > 179.9));
+    db.execute("DELETE FROM media_access WHERE media_id=4", [])
+        .unwrap();
+    assert_eq!(db.selected_members(10, 16, &[7].into()).unwrap(), [7, 6]);
+}
+
+#[test]
+fn chains_do_not_bridge_distant_locations() {
+    let connection = Connection::open_in_memory().unwrap();
+    prepare(&connection);
+    connection
+        .execute_batch("UPDATE media_metadata SET gps_latitude=10, gps_longitude=20+media_id*0.16")
+        .unwrap();
+    let mut db = IndexedConnection::new(connection);
+    let mut request = query(10, 1., 20.);
+    request.precision_bits = 16;
+    let response = db.load_map_clusters(request).unwrap();
+    assert_eq!(response.clusters.len(), 2);
+    assert_eq!(response.total_count, 3);
+    for id in ["r:16:0", "r:41:1", "r:10:-1", "r:10:1:2", "r:10:01"] {
+        assert!(distance_id(id).is_none());
     }
 }
 

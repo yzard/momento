@@ -2,22 +2,25 @@ import XCTest
 @testable import Momento
 
 final class MapTileGridTests: XCTestCase {
-    func testDesktopViewportSeparatesChangshaAndShanghai() throws {
-        let zoom = try XCTUnwrap(MapTileGrid.zoom(width: 1280, longitudeDelta: 15))
-        XCTAssertEqual(zoom, 7)
-        let viewport = BoundingBox(north: 34, south: 26, east: 124.5, west: 109.5)
-        let tiles = MapTileGrid.visible(viewport, zoom: zoom)
-        XCTAssertTrue(tiles.allSatisfy { $0.p == 14 })
+    func testRegionalViewportSeparatesShanghaiChangshaGuangzhouAndShenzhen() throws {
+        let zoom = try XCTUnwrap(MapTileGrid.zoom(width: 1280, longitudeDelta: 50))
+        XCTAssertEqual(zoom, 5)
+        XCTAssertEqual([2, 4, 5, 6, 17, 20].map(MapTileGrid.clusterZoom), [5, 7, 8, 9, 20, 20])
+        let viewport = BoundingBox(north: 43, south: 12, east: 145, west: 95)
+        let tiles = MapTileGrid.visible(viewport, zoom: MapTileGrid.clusterZoom(zoom))
+        XCTAssertTrue(tiles.allSatisfy { $0.p == 16 })
         let cities = [
-            MapCluster(id: "wt0:4", lat: 28.2, lng: 113.0, count: 12, representativeId: 1),
-            MapCluster(id: "wtw:4", lat: 31.2, lng: 121.5, count: 8, representativeId: 2)
+            MapCluster(id: "r:16:1", lat: 28.2, lng: 113.0, count: 12, representativeId: 1),
+            MapCluster(id: "r:16:2", lat: 31.2, lng: 121.5, count: 8, representativeId: 2),
+            MapCluster(id: "r:16:3", lat: 23.12, lng: 113.29, count: 7, representativeId: 3),
+            MapCluster(id: "r:16:4", lat: 22.6, lng: 114.04, count: 4, representativeId: 4)
         ]
         let shown = MapTileGrid.boxes(tiles).flatMap { box in
             let contained = cities.filter { MapTileGrid.inside(MapTileGrid.bounds(box), $0) }
             return MapTileGrid.split(box, contained).values.flatMap { $0 }
         }
-        XCTAssertEqual(Set(shown.map(\.id)), ["wt0:4", "wtw:4"])
-        XCTAssertEqual(shown.count, 2)
+        XCTAssertEqual(Set(shown.map(\.id)), Set(cities.map(\.id)))
+        XCTAssertEqual(shown.count, 4)
     }
 
     func testZoomTracksWindowWidthAndGuardsTransientGeometry() throws {

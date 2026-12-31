@@ -1,6 +1,8 @@
 import type { BoundingBox, Cluster } from '../../api/map'
 
 export const MAP_DEBOUNCE_MS = 250
+// Request finer distance groups without changing the camera or saved viewport.
+export const clusterZoom = (cameraZoom: number) => Math.min(20, cameraZoom + 3)
 export const precisionBits = (zoom: number) => Math.min(40, 10 + 2 * Math.max(0, zoom - 5))
 export interface Tile {
   p: number

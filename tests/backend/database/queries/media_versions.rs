@@ -69,11 +69,7 @@ fn listings_report_the_same_version_after_regeneration_or_a_missing_hash() {
             let version: Option<String> = db.query_row(sql, args, |row| row.get(index)).unwrap();
             assert_eq!(version.as_deref(), expected);
         };
-        version(
-            &queries::map::build_clusters_query(15),
-            params![user],
-            5usize,
-        );
+        version(queries::map::SELECT_CLUSTER_POINTS, params![user], 3usize);
         version(
             &queries::albums::select_all_for_user_query(),
             params![user, user],

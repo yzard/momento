@@ -16,6 +16,9 @@ enum MapTileGrid {
         return Int(min(20, max(2, log2(worldWidth / 256).rounded())))
     }
 
+    // Request finer distance groups without changing the camera or saved viewport.
+    static func clusterZoom(_ cameraZoom: Int) -> Int { min(20, cameraZoom + 3) }
+
     static func precision(_ zoom: Int) -> Int { min(40, 10 + 2 * max(0,zoom-5)) }
     private static func index(_ value: Double, _ span: Double, _ side: Int) -> Int {
         min(side-1,max(0,Int(floor((value + span/2) * Double(side) / span))))

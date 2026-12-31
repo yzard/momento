@@ -2058,11 +2058,17 @@ impl SqliteExecutorHandle {
             bounds: normalize_spatial_bounds(request.bounds, "load_map_media")?,
             ..request
         };
+        use crate::database::map::{cluster_media_pattern, distance_id};
+        let precision = request
+            .geohash_prefixes
+            .first()
+            .and_then(|id| distance_id(id))
+            .map(|(bits, _)| bits);
         if request.geohash_prefixes.len() > 256
-            || request
-                .geohash_prefixes
-                .iter()
-                .any(|prefix| crate::database::map::cluster_media_pattern(prefix).is_none())
+            || request.geohash_prefixes.iter().any(|id| match precision {
+                Some(bits) => distance_id(id).map(|pair| pair.0) != Some(bits),
+                None => cluster_media_pattern(id).is_none(),
+            })
         {
             return Err(ExecutorError::new(
                 ExecutorErrorKind::InvalidInput,

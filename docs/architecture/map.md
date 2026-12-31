@@ -1,18 +1,24 @@
 # Stable per-user map clustering
 
-`POST /api/v1/map/clusters` computes geohash-cell centers, counts, and representative
-media from the requesting user's entire active `media_access` set. Viewport bounds
-filter the completed centers, never the input members. The existing zoom-to-geohash
-precision mapping remains authoritative. A stable dataset and precision therefore
-produce identical centers and counts while panning. A marker disappears when its
-center leaves the requested bounds, even if some members remain inside those bounds.
+`POST /api/v1/map/clusters` groups the requesting user's active geotagged media
+by physical distance. Process newest capture first, breaking ties by descending
+media ID. A point joins its nearest existing anchor within the radius, or starts a
+group as its permanent anchor and representative. Ties prefer the newer anchor.
+The radius is 20 km at request zoom 8, halves per step and is clamped to the
+zoom 5–20 range. Compare chords on a sphere of radius 6,371 km. Spatial buckets
+only accelerate lookup. Search all 26 neighbours and the home bucket, so a grid
+boundary or the date line cannot split nearby points on its own.
+
+Markers show the mean location of members with wrapped longitude. Viewport bounds
+filter completed centers, never the input members. Membership and centers stay
+stable while panning. A marker disappears when its center leaves the requested bounds.
 
 Each pooled SQLite connection lazily caches up to sixteen indexes keyed by user ID and
-precision. Index construction and SQL aggregation run in the scheduled protected
-SQLite reader lane. SQL orders centers into one-degree latitude bands and sorts each
-band by longitude. Viewport lookup uses binary range searches on both bands and
+precision. Index construction runs in the scheduled protected SQLite reader lane.
+The index sorts centers into one-degree latitude bands and orders each band by longitude.
+Viewport lookup uses binary range searches on both bands and
 longitudes, then applies the exact latitude bounds. Antimeridian viewports use two
-longitude ranges. Neither client clusters the returned viewport subset again.
+longitude ranges. No client clusters the returned viewport subset again.
 
 A single read transaction ties cache validation and rebuilding to one database
 snapshot. SQLite's connection-local `data_version` detects commits on other
@@ -30,11 +36,11 @@ bound returns an explicit error, never a silently incomplete cluster set. Initia
 construction can scan the user's complete geotagged library; cache hits avoid that
 scan. Frequent database writes may cause rebuilding on subsequent requests.
 
-`POST /api/v1/map/media` with explicit `geohashPrefixes` returns the whole selected
-cell membership, filtered through active access, regardless of the supplied viewport.
-Without prefixes it remains a viewport media query. Existing bounded media response
-limits still apply. Web and Android share these server semantics; their map markers
-continue using tiny thumbnails.
+`POST /api/v1/map/media` accepts opaque group IDs in the existing `geohashPrefixes`
+field. IDs of the form `r:<precision>:<representative>` resolve through the user's
+index at one precision. The SQL read rechecks active access and returns the whole
+group regardless of the viewport. Old cached geohash IDs remain readable during
+the upgrade. Without IDs this remains a viewport query. Response limits still apply.
 
 ## Map version and client tile cache
 
@@ -49,7 +55,10 @@ Change `MAP_CLUSTER_ALGORITHM` when the precision mapping or the cluster SQL cha
 Each connection caches up to sixteen user versions under the same revision as its cluster indexes.
 An unrelated write can trigger a scan and still produce the same version.
 
-Clients cache eight-by-eight groups of cluster cells at each precision.
+Web, Android, iOS and Mac request cluster zoom `min(20, cameraZoom + 3)` before
+looking up tiles. At camera zoom 5 this selects a 20 km radius at precision 16.
+The camera and saved viewport keep their actual zoom. Both cache keys and API requests
+use the same cluster zoom. Tile boundaries partition the resulting centers only.
 They render available tiles first, request missing tiles after a 250 ms camera delay, and filter completed centers to the viewport.
 A version change replaces the tiles for that login. Older servers use a ten-minute lifetime for each tile.
 Map tiles share recency and storage space with media units. Markers read the representative's tiny or normal thumbnail from its unit.

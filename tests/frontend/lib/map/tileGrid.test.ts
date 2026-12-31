@@ -1,11 +1,17 @@
 import { it, expect } from 'vitest'
 import {
+  clusterZoom,
   precisionBits,
   viewportTiles,
   gapBoxes,
   boxBounds,
   splitBox,
 } from '../../../../src/frontend/lib/map/tileGrid'
+it('requests city cells at regional scale and caps detail at server zoom 20', () => {
+  expect([2, 4, 5, 6, 17, 20].map(clusterZoom)).toEqual([5, 7, 8, 9, 20, 20])
+  expect(precisionBits(clusterZoom(5))).toBe(16)
+})
+
 it('matches server precision, wraps longitude and clips pole and box edges', () => {
   expect(Array.from({ length: 22 }, (_, z) => precisionBits(z))).toEqual([
     10, 10, 10, 10, 10, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 40,

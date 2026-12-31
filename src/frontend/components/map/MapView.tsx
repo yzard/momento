@@ -1,5 +1,5 @@
 import { useMobileLayout } from '../../hooks/useMobileLayout'
-import { MAP_DEBOUNCE_MS } from '../../lib/map/tileGrid'
+import { clusterZoom, MAP_DEBOUNCE_MS } from '../../lib/map/tileGrid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCurrentLocation } from '../../hooks/useCurrentLocation'
 import {
@@ -168,7 +168,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
   const [clusterDataZoom, setClusterDataZoom] = useState(initialZoom)
   const { clusters, isLoading, error } = useMapClusters({
     bounds,
-    zoom: clusterDataZoom,
+    zoom: clusterZoom(clusterDataZoom),
   })
 
   const handleViewportChange = useCallback(

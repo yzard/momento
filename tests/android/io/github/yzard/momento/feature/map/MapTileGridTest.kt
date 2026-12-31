@@ -6,6 +6,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MapTileGridTest {
+    @Test fun regionalViewRequestsCityCells() {
+        assertEquals(listOf(5, 7, 8, 9, 20, 20), listOf(2, 4, 5, 6, 17, 20).map(MapTileGrid::clusterZoom))
+        assertEquals(16, MapTileGrid.precision(MapTileGrid.clusterZoom(5)))
+    }
+
     @Test fun precisionWrapPolesAndBoxEdges() {
         assertEquals(listOf(10,10,10,10,10,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,40),(0..21).map(MapTileGrid::precision))
         val wrap = MapTileGrid.visible(BoundingBox(90.0,-90.0,-179.0,179.0),6)

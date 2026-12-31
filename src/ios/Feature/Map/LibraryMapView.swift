@@ -31,7 +31,7 @@ struct LibraryMapView: View {
         request = Task {
             do {
                 try await Task.sleep(for: Self.debounce)
-                try await store.load(viewport,zoom:zoom,afterCacheRead:{
+                try await store.load(viewport, zoom: MapTileGrid.clusterZoom(zoom), afterCacheRead:{
                     if !checkedOnOpen {
                         checkedOnOpen = true
                         Task { await check(throttled:false) }
