@@ -177,20 +177,6 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [viewerFits], timeout: 5), .completed, app.debugDescription)
         if !app.buttons["Close"].isHittable { app.tap() }
         app.buttons["Close"].tap()
-        navigate(app, to: "Map")
-        verifyMapCorners(app)
-        XCTAssertFalse(app.buttons["Zoom in"].exists)
-        XCTAssertFalse(app.buttons["Zoom out"].exists)
-        let cluster = app.buttons["mapCluster.fixture"]
-        XCTAssertTrue(cluster.waitForExistence(timeout: 15))
-        XCTAssertEqual(cluster.label, "12 media")
-        XCTAssertLessThanOrEqual(app.staticTexts.matching(identifier: "12").count, 1, "The map must not repeat the marker count as an annotation title")
-        captureAdmin(app, "Map representative thumbnail and upper-right count")
-        cluster.tap()
-        XCTAssertTrue(app.navigationBars["12 moments"].waitForExistence(timeout: 5),
-                      "The first cluster presentation must contain its loaded media")
-        XCTAssertTrue(app.buttons["photo-1.jpg"].exists)
-        app.buttons["Done"].tap()
         navigate(app, to: "Faces")
         let firstPerson = app.buttons["Select person 1"]
         XCTAssertTrue(firstPerson.waitForExistence(timeout: 5))
@@ -430,7 +416,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 10))
     }
 
-    @MainActor func testDMediaShowsImmediatelyAndVideoControlsPlaySeekAndMute() throws {
+    @MainActor private func launchFixtureLibrary() throws -> XCUIApplication {
         let origin = try XCTUnwrap(ProcessInfo.processInfo.environment["MOMENTO_UI_TEST_ORIGIN"])
         let app = XCUIApplication(); app.launch()
         if app.textFields["server"].waitForExistence(timeout: 3) {
@@ -446,6 +432,34 @@ final class LaunchTests: XCTestCase {
         // Dismiss the system's separate password-save window before testing media touches.
         app.terminate(); app.launch()
         XCTAssertTrue(app.buttons["photo-5.jpg"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    @MainActor func testMapOpensRepresentativeDirectly() throws {
+        let app = try launchFixtureLibrary()
+        navigate(app, to: "Map")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deny = springboard.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "Don.t Allow")).firstMatch
+        if deny.waitForExistence(timeout: 5) { deny.tap() }
+        verifyMapCorners(app)
+        XCTAssertFalse(app.buttons["Zoom in"].exists)
+        XCTAssertFalse(app.buttons["Zoom out"].exists)
+        let cluster = app.buttons["mapCluster.fixture"]
+        XCTAssertTrue(cluster.waitForExistence(timeout: 15))
+        XCTAssertEqual(cluster.label, "12 media")
+        XCTAssertLessThanOrEqual(app.staticTexts.matching(identifier: "12").count, 1, "The map must not repeat the marker count as an annotation title")
+        captureAdmin(app, "Map representative thumbnail and upper-right count")
+        cluster.tap()
+        XCTAssertTrue(app.buttons["viewerThumbnail.5"].waitForExistence(timeout: 8),
+                      "The map must open the representative photo directly in the viewer")
+        XCTAssertTrue(app.buttons["viewerThumbnail.5"].isSelected)
+        XCTAssertTrue(app.buttons["viewerThumbnail.6"].exists)
+        app.buttons["viewerClose"].tap()
+        verifyMapCorners(app)
+    }
+
+    @MainActor func testDMediaShowsImmediatelyAndVideoControlsPlaySeekAndMute() throws {
+        let app = try launchFixtureLibrary()
         app.buttons["photo-5.jpg"].tap()
         XCTAssertTrue(app.buttons["viewerClose"].waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.images["viewerImage"].waitForExistence(timeout: 10), "Photo must appear without a second tap: \(app.debugDescription)")

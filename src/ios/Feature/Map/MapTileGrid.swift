@@ -9,6 +9,13 @@ struct MapTileID: Hashable, Sendable {
 }
 
 enum MapTileGrid {
+    // A Mapnik/Leaflet world is 256 logical points wide at zoom zero.
+    static func zoom(width: Double, longitudeDelta: Double) -> Int? {
+        guard width.isFinite, width > 0, longitudeDelta.isFinite, longitudeDelta > 0 else { return nil }
+        let worldWidth = width * 360 / min(360, longitudeDelta)
+        return Int(min(20, max(2, log2(worldWidth / 256).rounded())))
+    }
+
     static func precision(_ zoom: Int) -> Int { min(40, 10 + 2 * max(0,zoom-5)) }
     private static func index(_ value: Double, _ span: Double, _ side: Int) -> Int {
         min(side-1,max(0,Int(floor((value + span/2) * Double(side) / span))))

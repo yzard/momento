@@ -10,23 +10,28 @@ struct LibraryMapView: View {
     @State private var locate=0
     @State private var span=MKCoordinateSpan(latitudeDelta:180,longitudeDelta:360)
     @State private var selectedMarker:Int64?
-    @State private var camera: MapCameraPosition = .automatic
+    @SceneStorage("libraryMapViewport") private var savedViewport = ""
+    @State private var camera: MapCameraPosition = .rect(.world)
+    @State private var restored = false
+    @State private var selectionRequest: Task<Void, Never>?
     @State private var clusters: [MapCluster] = []
     @State private var bounds = BoundingBox(north: 85, south: -85, east: 180, west: -180)
     @State private var gallery: MediaPresentation?
     @State private var request: Task<Void, Never>?
     @State private var hasViewport = false
     @State private var checkedOnOpen = false
-    @State private var zoom = 2
+    @State private var mapSize: CGSize = .zero
     @Environment(\.scenePhase) private var scenePhase
     private static let debounce: Duration = .milliseconds(250)
     private func refresh() {
-        guard active, hasViewport, let store = model.mapTiles else { return }
+        guard active, hasViewport, mapSize.width > 0, let store = model.mapTiles else { return }
+        guard let zoom = MapTileGrid.zoom(width: mapSize.width, longitudeDelta: span.longitudeDelta) else { return }
+        let viewport = bounds
         request?.cancel()
         request = Task {
             do {
                 try await Task.sleep(for: Self.debounce)
-                try await store.load(bounds,zoom:zoom,afterCacheRead:{
+                try await store.load(viewport,zoom:zoom,afterCacheRead:{
                     if !checkedOnOpen {
                         checkedOnOpen = true
                         Task { await check(throttled:false) }
@@ -43,6 +48,26 @@ struct LibraryMapView: View {
         if (-180...180).contains(value) { return value }
         return (value + 540).truncatingRemainder(dividingBy:360) - 180
     }
+    private func center(_ coordinate: CLLocationCoordinate2D, zoom: Int) {
+        let scale = MKMapRect.world.width / (256 * exp2(Double(zoom)))
+        let point = MKMapPoint(coordinate)
+        let width = mapSize.width * scale
+        let height = mapSize.height * scale
+        camera = .rect(MKMapRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height))
+    }
+
+    private func restoreViewport() {
+        guard !restored, mapSize.width > 0, mapSize.height > 0 else { return }
+        restored = true
+        let values = savedViewport.split(separator: ",").map { Double($0) }
+        guard values.count == 3, let lat = values[0], let lng = values[1], let zoom = values[2],
+              (-90...90).contains(lat), (-180...180).contains(lng), (2...20).contains(zoom) else {
+            center(CLLocationCoordinate2D(latitude: 0, longitude: 0), zoom: 2)
+            return
+        }
+        center(CLLocationCoordinate2D(latitude: lat, longitude: lng), zoom: Int(zoom))
+    }
+
     private var locateButton: some View {
         Button("Locate me", systemImage: "location") { moved = false; locate += 1 }
             .labelStyle(.iconOnly).buttonStyle(FloatingGlassButtonStyle(size: .large))
@@ -50,14 +75,14 @@ struct LibraryMapView: View {
     }
 
     var body: some View {
-        Map(position: $camera) {
+        Map(position: $camera, interactionModes: [.pan, .zoom]) {
             if let fix {
                 MapCircle(center:fix.coordinate,radius:fix.horizontalAccuracy).foregroundStyle(.blue.opacity(0.12))
                 UserAnnotation()
             }
             ForEach(clusters) { cluster in
                 Annotation("Media group", coordinate: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng)) {
-                    Button { selectedMarker=cluster.representativeId; Task { await open(cluster) } } label: {
+                    Button { open(cluster) } label: {
                         MapClusterMarker(count: cluster.count) {
                             RemoteImage(ref: MediaAssetRef(cluster.representativeId,cluster.representativeAssetVersion,selectedMarker == cluster.representativeId ? .thumbnail : .tiny),rep: selectedMarker == cluster.representativeId ? .thumbnail : .tiny)
                         }
@@ -74,24 +99,35 @@ struct LibraryMapView: View {
         }
         .preference(key: ShellTrailingKey.self, value: active ? [.map: .control(AnyView(locateButton))] : [:])
         .onChange(of:camera.positionedByUser){_,user in if user{moved=true}}
-        .task(id:"\(active)-\(locate)"){
-            guard active else {moved=false;return}
+        .task(id:"\(active)-\(locate)-\(restored)"){
+            guard active, restored else { return }
             fix=await provider.fix()
             guard !Task.isCancelled,let fix,!moved else{return}
-            camera = .region(MKCoordinateRegion(center:fix.coordinate,span: MKCoordinateSpan(latitudeDelta:min(span.latitudeDelta,0.085),longitudeDelta:min(span.longitudeDelta,0.088))))
+            let level = MapTileGrid.zoom(width: mapSize.width, longitudeDelta: span.longitudeDelta) ?? 2
+            center(fix.coordinate, zoom: max(12, level))
+        }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            mapSize = size
+            restoreViewport()
+            refresh()
         }
         .onMapCameraChange(frequency: .onEnd) { context in
-            hasViewport = true
             let region = context.region
+            guard region.span.latitudeDelta > 0, region.span.longitudeDelta > 0,
+                  CLLocationCoordinate2DIsValid(region.center) else { return }
+            selectionRequest?.cancel()
+            hasViewport = true
+            if camera.positionedByUser, let level = MapTileGrid.zoom(width: mapSize.width, longitudeDelta: region.span.longitudeDelta) {
+                savedViewport = "\(region.center.latitude),\(region.center.longitude),\(level)"
+            }
             span=region.span
             bounds = BoundingBox(north: min(90, region.center.latitude + region.span.latitudeDelta / 2), south: max(-90, region.center.latitude - region.span.latitudeDelta / 2),
                 east: region.span.longitudeDelta >= 360 ? 180 : longitude(region.center.longitude + region.span.longitudeDelta / 2),
                 west: region.span.longitudeDelta >= 360 ? -180 : longitude(region.center.longitude - region.span.longitudeDelta / 2))
-            zoom = max(0, min(20, Int(log2(360 / max(region.span.longitudeDelta, 0.0001)))))
             refresh()
         }
         .task(id:"\(active)-\(model.mapTiles != nil)") {
-            guard active else { checkedOnOpen = false; request?.cancel(); model.mapTiles?.close(); return }
+            guard active else { selectionRequest?.cancel(); checkedOnOpen = false; request?.cancel(); model.mapTiles?.close(); return }
             model.mapTiles?.onVersionChange = { refresh() }
             refresh()
             while !Task.isCancelled {
@@ -106,30 +142,25 @@ struct LibraryMapView: View {
             if checkedOnOpen && MediaNetwork.shared.online { Task { await check(throttled:true); refresh() } }
         }
         .onReceive(NotificationCenter.default.publisher(for:.mapLibraryChanged)) { _ in Task { await check(throttled:false) } }
-        .onDisappear { checkedOnOpen = false; request?.cancel(); model.mapTiles?.close() }
-        .sheet(item: $gallery) { MapGallery(media: $0.media) }
-    }
-    private func open(_ cluster: MapCluster) async {
-        await model.perform {
-            let result: MapMediaResponse = try await model.api.call("map/media", MapMediaRequest(bounds: bounds, geohashPrefixes: [cluster.id]))
-            gallery = MediaPresentation(media: result.items, initial: result.items.first?.id ?? 0)
+        .onDisappear { selectionRequest?.cancel(); checkedOnOpen = false; request?.cancel(); model.mapTiles?.close() }
+        .fullScreenCover(item: $gallery, onDismiss: { selectedMarker = nil }) { presentation in
+            MediaViewer(media: presentation.media, initial: presentation.initial, removed: { _ in refresh() })
         }
     }
-}
 
-private struct MapGallery: View {
-    @Environment(\.dismiss) private var dismiss
-    @State var media: [Media]
-    @State private var selection: Set<Int64> = []
-    @State private var viewer: Media?
-
-    var body: some View {
-        NavigationStack {
-            ScrollView { MediaGrid(media: media, selection: $selection, selecting: false, visibilityChanged: nil) { viewer = $0 }.padding(6) }
-                .navigationTitle("\(media.count) moments").toolbar { Button("Done") { dismiss() } }
-                .fullScreenCover(item: $viewer) { item in
-                    MediaViewer(media: media, initial: item.id, removed: { ids in media.removeAll { ids.contains($0.id) } })
-                }
+    private func open(_ cluster: MapCluster) {
+        selectionRequest?.cancel()
+        selectedMarker = cluster.representativeId
+        let query = MapMediaRequest(bounds: bounds, geohashPrefixes: [cluster.id])
+        selectionRequest = Task {
+            do {
+                let result: MapMediaResponse = try await model.api.call("map/media", query)
+                guard !Task.isCancelled, let first = result.items.first else { return }
+                let representative = result.items.first { $0.id == cluster.representativeId } ?? first
+                gallery = MediaPresentation(media: result.items, initial: representative.id)
+            } catch {
+                if !Task.isCancelled { model.error = error.localizedDescription }
+            }
         }
     }
 }

@@ -179,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/v1/map/version":
             return self.reply(200, {"mapVersion": "fixture-v1"})
         if self.path == "/api/v1/map/clusters":
-            marker = dict(id="fixture", lat=40.7, lng=-74, count=len(MEDIA), representativeId=1)
+            marker = dict(id="fixture", lat=35, lng=-5, count=len(MEDIA), representativeId=5)
             bounds = body["bounds"]
             visible = bounds["south"] <= marker["lat"] <= bounds["north"] and bounds["west"] <= marker["lng"] <= bounds["east"]
             return self.reply(200, dict(mapVersion="fixture-v1", clusters=[marker] if visible else [], totalCount=len(MEDIA) if visible else 0))
