@@ -4,8 +4,11 @@
 by physical distance. Process newest capture first, breaking ties by descending
 media ID. A point joins its nearest existing anchor within the radius, or starts a
 group as its permanent anchor and representative. Ties prefer the newer anchor.
-The radius is 20 km at request zoom 8, halves per step and is clamped to the
-zoom 5–20 range. Compare chords on a sphere of radius 6,371 km. Spatial buckets
+For camera zooms 2 and below, 3, and 4 (request zooms 5 and below, 6, and 7),
+the radii are 480, 200, and 80 km respectively. Camera zooms 5 through 12 use radii of
+20, 18, 16, 14, 12, 10, 7 and 4 km. This keeps regional cities distinct while
+giving photo markers room at city scale. From zoom 12 the radius halves per
+step through camera zoom 17 (request zoom 20), then stays at 125 m. Compare chords on a sphere of radius 6,371 km. Spatial buckets
 only accelerate lookup. Search all 26 neighbours and the home bucket, so a grid
 boundary or the date line cannot split nearby points on its own.
 
@@ -31,7 +34,8 @@ rebuilds them. No database schema change or data-directory reset is required.
 
 Index storage is capped at 32 MiB per pooled connection, including conservative
 allocation overhead. The existing 4,096-row viewport response bound remains; the
-global index is not subject to that response-row limit. Exceeding an index or response
+global index is not subject to that response-row limit. Opening a distance group
+allows up to 16,384 media items and 16 MiB of output. Exceeding an index or response
 bound returns an explicit error, never a silently incomplete cluster set. Initial
 construction can scan the user's complete geotagged library; cache hits avoid that
 scan. Frequent database writes may cause rebuilding on subsequent requests.
@@ -51,7 +55,7 @@ It includes the geohash, coordinates, effective capture time, content hash, and 
 The server hashes length-prefixed fields with SHA-256 and encodes coordinates from their floating-point bits.
 The domain prefix is `momento-map\n{MAP_CLUSTER_ALGORITHM}\n`.
 The result starts with `m1-` followed by the first 16 digest bytes in hexadecimal.
-Change `MAP_CLUSTER_ALGORITHM` when the precision mapping or the cluster SQL changes.
+Change `MAP_CLUSTER_ALGORITHM` when the precision mapping, radius, or cluster SQL changes.
 Each connection caches up to sixteen user versions under the same revision as its cluster indexes.
 An unrelated write can trigger a scan and still produce the same version.
 

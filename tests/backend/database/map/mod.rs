@@ -225,6 +225,44 @@ fn wider_zoom_cells_reduce_markers_without_losing_members_or_panning_stability()
 }
 
 #[test]
+fn broad_views_merge_nearby_regions_before_city_detail() {
+    let connection = Connection::open_in_memory().unwrap();
+    prepare(&connection);
+    let mut db = IndexedConnection::new(connection);
+    for (delta, split_zoom) in [(3.0, 6), (1.5, 7), (0.6, 8)] {
+        db.execute(
+            "UPDATE media_metadata SET gps_latitude=40+(media_id-1)*?, gps_longitude=-74 WHERE media_id IN (1, 2)",
+            [delta],
+        )
+        .unwrap();
+        for (zoom, groups) in [(split_zoom - 1, 1), (split_zoom, 2)] {
+            let mut request = query(10, 39., 44.);
+            request.precision_bits = cluster_precision_bits_for_zoom(zoom);
+            let result = db.load_map_clusters(request).unwrap();
+            assert_eq!(result.total_count, 2);
+            assert_eq!(result.clusters.len(), groups, "zoom {zoom}, delta {delta}");
+        }
+    }
+}
+
+#[test]
+fn changsha_city_view_groups_close_photos_until_street_zoom() {
+    let connection = Connection::open_in_memory().unwrap();
+    prepare(&connection);
+    connection.execute_batch(
+        "UPDATE media_metadata SET gps_latitude=28.2, gps_longitude=112.98+0.025*(media_id-1) WHERE media_id IN (1,2)"
+    ).unwrap();
+    let mut db = IndexedConnection::new(connection);
+    for (camera_zoom, expected) in [(10, 1), (11, 1), (12, 1), (13, 2), (14, 2)] {
+        let mut request = query(10, 28., 29.);
+        request.precision_bits = cluster_precision_bits_for_zoom(camera_zoom + 3);
+        let result = db.load_map_clusters(request).unwrap();
+        assert_eq!(result.total_count, 2);
+        assert_eq!(result.clusters.len(), expected, "camera zoom {camera_zoom}");
+    }
+}
+
+#[test]
 fn regional_groups_use_distance_not_geohash_boundaries() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);

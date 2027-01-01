@@ -712,9 +712,13 @@ impl SqliteOperation {
                 maximum_temporary_bytes: 256 * 1024,
             }),
             Self::LoadUserRecord { .. } => user_read_spec(),
+            Self::LoadMapMedia(_) => {
+                let mut spec = bounded_api_read_spec();
+                spec.resources.maximum_output_bytes = operations::MAX_MAP_MEDIA_BYTES;
+                spec
+            }
             Self::LoadMapVersion(_)
             | Self::LoadMapClusters(_)
-            | Self::LoadMapMedia(_)
             | Self::LoadDuplicateGroups(_)
             | Self::LoadPlaceCover(_)
             | Self::LoadPlacesPage(_)

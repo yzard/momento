@@ -21,6 +21,7 @@ use crate::processor::face_detection::FaceRepresentativeCandidate;
 const MAX_AUTH_ATTEMPT_BUCKETS: i64 = 65_536;
 const MAX_USER_LIST_ROWS: usize = 4096;
 const MAX_USER_LIST_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_MAP_MEDIA_BYTES: usize = 16 * 1024 * 1024;
 const MAX_API_QUERY_ROWS: usize = 4096;
 const MAX_API_QUERY_BYTES: usize = 1024 * 1024;
 
@@ -1370,7 +1371,7 @@ pub(crate) fn load_map_media(
             .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
         let mut statement = connection.prepare(queries::map::SELECT_DISTANCE_MEDIA)?;
         let mut rows = statement.query(params![request.user_id, encoded])?;
-        return collect_map_media(&mut rows);
+        return collect_map_media(&mut rows, crate::database::map::MAX_SELECTED_MEDIA);
     }
     let longitude_clause = longitude_clause(request.bounds);
     let query = queries::map::build_media_query(request.geohash_prefixes.len(), longitude_clause);
@@ -1396,18 +1397,26 @@ pub(crate) fn load_map_media(
     );
     let mut statement = connection.prepare(&query)?;
     let mut rows = statement.query(params_from_iter(values))?;
-    collect_map_media(&mut rows)
+    collect_map_media(&mut rows, MAX_API_QUERY_ROWS)
 }
 
-fn collect_map_media(rows: &mut rusqlite::Rows<'_>) -> rusqlite::Result<MapMediaListResponse> {
+fn collect_map_media(
+    rows: &mut rusqlite::Rows<'_>,
+    max_rows: usize,
+) -> rusqlite::Result<MapMediaListResponse> {
     let mut items = Vec::new();
     let mut mapped_bytes = 0usize;
     while let Some(row) = rows.next()? {
-        if items.len() == MAX_API_QUERY_ROWS {
-            return Err(bounded_output_error("map media exceed 4096 rows"));
+        if items.len() == max_rows {
+            return Err(bounded_output_error("map media exceed row limit"));
         }
         let item = map_media_response(row)?;
-        mapped_bytes = add_media_response_bytes(mapped_bytes, &item)?;
+        mapped_bytes = media_response_bytes(mapped_bytes, &item)?;
+        if mapped_bytes > MAX_MAP_MEDIA_BYTES {
+            return Err(bounded_output_error(
+                "map media output exceeds sixteen mebibytes",
+            ));
+        }
         items.push(item);
     }
     Ok(MapMediaListResponse { items })
@@ -5489,6 +5498,14 @@ fn longitude_clause(bounds: SpatialBounds) -> &'static str {
 }
 
 fn add_media_response_bytes(current: usize, media: &MediaResponse) -> rusqlite::Result<usize> {
+    let mapped = media_response_bytes(current, media)?;
+    if mapped > MAX_API_QUERY_BYTES {
+        return Err(bounded_output_error("media output exceeds one mebibyte"));
+    }
+    Ok(mapped)
+}
+
+fn media_response_bytes(current: usize, media: &MediaResponse) -> rusqlite::Result<usize> {
     let strings = [
         Some(media.filename.as_str()),
         Some(media.original_filename.as_str()),
@@ -5509,7 +5526,7 @@ fn add_media_response_bytes(current: usize, media: &MediaResponse) -> rusqlite::
         media.asset_version.as_deref(),
         Some(media.created_at.as_str()),
     ];
-    let mapped = strings.into_iter().flatten().try_fold(
+    strings.into_iter().flatten().try_fold(
         current
             .checked_add(size_of::<MediaResponse>())
             .ok_or_else(|| bounded_output_error("media output size overflow"))?,
@@ -5518,11 +5535,7 @@ fn add_media_response_bytes(current: usize, media: &MediaResponse) -> rusqlite::
                 .checked_add(value.len())
                 .ok_or_else(|| bounded_output_error("media output size overflow"))
         },
-    )?;
-    if mapped > MAX_API_QUERY_BYTES {
-        return Err(bounded_output_error("media output exceeds one mebibyte"));
-    }
-    Ok(mapped)
+    )
 }
 
 pub(crate) fn create_user(

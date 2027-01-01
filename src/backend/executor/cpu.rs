@@ -32,6 +32,13 @@ const MAX_PASSWORD_HASH_BYTES: usize = 512;
 const MAX_WEBDAV_CREDENTIAL_DIGEST_BYTES: usize = 4 * 1024;
 const MAX_JSON_INPUT_BYTES: usize = 1024 * 1024;
 const MAX_JSON_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+fn response_limit(response: &ControlResponse) -> usize {
+    match response {
+        ControlResponse::MapMediaList(_) => crate::database::operations::MAX_MAP_MEDIA_BYTES,
+        _ => MAX_JSON_RESPONSE_BYTES,
+    }
+}
+
 const MAX_METADATA_JSON_INPUT_BYTES: usize = 4 * 1024 * 1024;
 pub const REVERSE_GEOCODER_MAX_RUNTIME_BYTES: usize = 48 * 1024 * 1024;
 const REVERSE_GEOCODER_MAX_BUILD_TEMP_BYTES: usize = 4 * 1024 * 1024;
@@ -261,12 +268,15 @@ impl CpuOperation {
                 maximum_output_bytes: 2 * MAX_JSON_INPUT_BYTES,
                 maximum_temporary_bytes: 3 * MAX_JSON_INPUT_BYTES,
             },
-            Self::SerializeControlResponse { .. } => OperationSpec {
-                domain: ExecutorDomain::Cpu,
-                maximum_input_bytes: 4 * MAX_JSON_INPUT_BYTES,
-                maximum_output_bytes: 4 * MAX_JSON_INPUT_BYTES,
-                maximum_temporary_bytes: 4 * MAX_JSON_INPUT_BYTES,
-            },
+            Self::SerializeControlResponse { response } => {
+                let limit = response_limit(response);
+                OperationSpec {
+                    domain: ExecutorDomain::Cpu,
+                    maximum_input_bytes: limit,
+                    maximum_output_bytes: limit,
+                    maximum_temporary_bytes: limit,
+                }
+            }
             Self::SerializeBackupMetadata { .. } => OperationSpec {
                 domain: ExecutorDomain::Cpu,
                 maximum_input_bytes: MAX_JSON_INPUT_BYTES,
@@ -1495,11 +1505,12 @@ fn execute(operation: CpuOperation) -> Result<CpuOutput, ExecutorError> {
                 )
             })
             .and_then(|bytes| {
-                if bytes.len() > MAX_JSON_RESPONSE_BYTES {
+                let limit = response_limit(&response);
+                if bytes.len() > limit {
                     return Err(ExecutorError::new(
                         ExecutorErrorKind::InvalidInput,
                         "serialize_control_response",
-                        "JSON response exceeds four mebibytes",
+                        format!("JSON response exceeds {limit} bytes"),
                     ));
                 }
                 Ok(CpuOutput::ControlResponseSerialized(bytes))

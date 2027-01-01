@@ -500,6 +500,64 @@ fn test_cluster_precision_bits_for_zoom() {
 }
 
 #[tokio::test]
+async fn large_regional_group_opens_with_all_members() {
+    let pool = create_test_db();
+    let user = create_test_user(&pool, "regional", "regional@example.com");
+    {
+        let mut connection = pool.get().unwrap();
+        let transaction = connection.transaction().unwrap();
+        transaction.execute_batch(
+            "WITH RECURSIVE ids(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM ids WHERE id < 10196)
+             INSERT INTO media (id, filename, original_filename, file_path, media_type, mime_type, file_size, content_hash, created_at)
+             SELECT id, printf('%0120d.jpg', id), printf('%0120d.jpg', id), 'test/' || id, 'image', 'image/jpeg', 1024, 'hash_' || id, datetime('now') FROM ids;
+             INSERT INTO media_metadata (media_id, width, height, date_taken, gps_latitude, gps_longitude, geohash)
+             SELECT id, 1920, 1080, '2024-01-15', 28.2, 113.0, 'wt0' FROM media;"
+        ).unwrap();
+        transaction.execute("INSERT INTO media_access (media_id, user_id, access_level) SELECT id, ?, 1 FROM media", [user]).unwrap();
+        transaction.commit().unwrap();
+    }
+    let executors = test_executor_handles(pool);
+    let groups = get_clusters_with_executor(
+        &executors.sqlite,
+        user,
+        &make_request((33., 20., 124., 110.), 8),
+    )
+    .await;
+    assert_eq!(groups.clusters.len(), 1);
+    let group = &groups.clusters[0];
+    assert_eq!(group.count, 10_196);
+    let response = executors
+        .sqlite
+        .load_map_media_request(MapMediaQuery {
+            user_id: user,
+            bounds: SpatialBounds {
+                north: 33.,
+                south: 20.,
+                east: 124.,
+                west: 110.,
+            },
+            geohash_prefixes: vec![group.id.clone()],
+        })
+        .await
+        .unwrap();
+    assert_eq!(response.items.len(), 10_196);
+    assert_eq!(response.items[0].id, group.representative_id);
+    let bytes = executors
+        .cpu
+        .serialize_control_response(response.into())
+        .await
+        .unwrap();
+    assert!(bytes.len() > 4 * 1024 * 1024);
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        10_196
+    );
+}
+
+#[tokio::test]
 async fn selected_cluster_includes_accessible_members_outside_viewport() {
     let pool = create_test_db();
     let user_id = create_test_user(&pool, "whole-cell", "whole-cell@example.com");
