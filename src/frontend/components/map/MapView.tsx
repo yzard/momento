@@ -113,6 +113,7 @@ interface MapViewProps {
 }
 
 interface MapViewportUpdate {
+  centerLongitude: number
   bounds: BoundingBox
   zoom: number
 }
@@ -131,6 +132,7 @@ function MapViewportTracker({
     viewportUpdateTimeoutReference.current = window.setTimeout(() => {
       const mapBounds = map.getBounds()
       onViewportChange({
+        centerLongitude: map.getCenter().lng,
         bounds: normalizeMapBounds({
           north: mapBounds.getNorth(),
           south: mapBounds.getSouth(),
@@ -164,6 +166,7 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
   const savedViewport = getSavedViewport()
   const initialCenter: LatLngTuple = savedViewport?.center ?? [0, 0]
   const initialZoom = savedViewport?.zoom ?? 2
+  const [centerLongitude, setCenterLongitude] = useState(initialCenter[1])
   const [bounds, setBounds] = useState<BoundingBox | null>(null)
   const [clusterDataZoom, setClusterDataZoom] = useState(initialZoom)
   const { clusters, isLoading, error } = useMapClusters({
@@ -172,7 +175,8 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
   })
 
   const handleViewportChange = useCallback(
-    ({ bounds: nextBounds, zoom: nextZoom }: MapViewportUpdate) => {
+    ({ centerLongitude, bounds: nextBounds, zoom: nextZoom }: MapViewportUpdate) => {
+      setCenterLongitude(centerLongitude)
       setBounds(nextBounds)
       setClusterDataZoom(nextZoom)
     },
@@ -228,7 +232,11 @@ export default function MapView({ onPhotoClick, onClusterClick }: MapViewProps) 
           referrerPolicy="origin"
           url={OPENSTREETMAP_TILE_URL}
         />
-        <MapClusterMarkers clusters={clusters} onClusterClick={handleClusterClick} />
+        <MapClusterMarkers
+          centerLongitude={centerLongitude}
+          clusters={clusters}
+          onClusterClick={handleClusterClick}
+        />
       </MapContainer>
       <div className="absolute bottom-[max(16px,env(safe-area-inset-bottom))] left-[calc(16px+env(safe-area-inset-left))] z-map-chrome flex flex-col-reverse items-start gap-2">
         <FloatingButton

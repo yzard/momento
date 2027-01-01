@@ -15,7 +15,7 @@ const MAX_RESPONSE_ROWS: usize = 4096;
 pub(crate) const MAX_SELECTED_MEDIA: usize = 16_384;
 
 /// Bump when the precision mapping, radius, or cluster SQL changes.
-pub const MAP_CLUSTER_ALGORITHM: &str = "4";
+pub const MAP_CLUSTER_ALGORITHM: &str = "5";
 
 /// Keep the existing tile precision keys. Each additional zoom level adds two bits.
 pub fn cluster_precision_bits_for_zoom(zoom: u8) -> usize {
@@ -63,21 +63,17 @@ pub(crate) fn cluster_media_pattern(id: &str) -> Option<String> {
     ))
 }
 
-// Keep separate cities at camera zoom 5, then taper to a marker-sized radius.
+// Cap overview distances and transition gradually to a marker-sized radius.
 // At zoom 12, 4 km spans about 105 logical pixels at the equator. Each
 // subsequent zoom doubles the map scale, so halve the distance per step.
 fn chord(precision: usize) -> f64 {
     let km = match precision {
         10..=11 => 480.0,
-        12..=13 => 200.0,
-        14..=15 => 80.0,
-        16..=17 => 20.0,
-        18..=19 => 18.0,
-        20..=21 => 16.0,
-        22..=23 => 14.0,
-        24..=25 => 12.0,
-        26..=27 => 10.0,
-        28..=29 => 7.0,
+        12..=13 => 460.0,
+        14..=15 => 440.0,
+        16..=17 => 300.0,
+        18..=19 => 180.0,
+        20..=21 => 120.0,
         _ => 4.0 * 2.0_f64.powf((30.0 - precision as f64) / 2.0),
     };
     2.0 * (km / (2.0 * 6371.0)).sin()

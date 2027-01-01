@@ -4,11 +4,12 @@
 by physical distance. Process newest capture first, breaking ties by descending
 media ID. A point joins its nearest existing anchor within the radius, or starts a
 group as its permanent anchor and representative. Ties prefer the newer anchor.
-For camera zooms 2 and below, 3, and 4 (request zooms 5 and below, 6, and 7),
-the radii are 480, 200, and 80 km respectively. Camera zooms 5 through 12 use radii of
-20, 18, 16, 14, 12, 10, 7 and 4 km. This keeps regional cities distinct while
-giving photo markers room at city scale. From zoom 12 the radius halves per
-step through camera zoom 17 (request zoom 20), then stays at 125 m. Compare chords on a sphere of radius 6,371 km. Spatial buckets
+Camera zooms 2 and below, 3, 4, 5, 6 and 7 use radii of 480, 460, 440, 300,
+180 and 120 km respectively. From zoom 8 the radius starts at 64 km and halves
+per step through camera zoom 17, then stays at 125 m. This gives markers
+roughly 105 logical pixels of separation between anchors at the equator at
+zooms 8–17. The same distance rule applies worldwide.
+Compare chords on a sphere of radius 6,371 km. Spatial buckets
 only accelerate lookup. Search all 26 neighbours and the home bucket, so a grid
 boundary or the date line cannot split nearby points on its own.
 
@@ -60,7 +61,7 @@ Each connection caches up to sixteen user versions under the same revision as it
 An unrelated write can trigger a scan and still produce the same version.
 
 Web, Android, iOS and Mac request cluster zoom `min(20, cameraZoom + 3)` before
-looking up tiles. At camera zoom 5 this selects a 20 km radius at precision 16.
+looking up tiles. At camera zoom 5 this selects a 300 km radius at precision 16.
 The camera and saved viewport keep their actual zoom. Both cache keys and API requests
 use the same cluster zoom. Tile boundaries partition the resulting centers only.
 They render available tiles first, request missing tiles after a 250 ms camera delay, and filter completed centers to the viewport.

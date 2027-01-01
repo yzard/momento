@@ -150,6 +150,7 @@ fn viewport_query_handles_antimeridian_and_does_not_return_global_index() {
     connection.execute_batch("UPDATE media_metadata SET gps_longitude = 179, geohash = 'xb1' WHERE media_id = 1; UPDATE media_metadata SET gps_longitude = -179, geohash = '801' WHERE media_id = 2;").unwrap();
     let mut indexed = IndexedConnection::new(connection);
     let mut crossing = query(10, -90., 90.);
+    crossing.precision_bits = cluster_precision_bits_for_zoom(11);
     crossing.bounds.west = 170.;
     crossing.bounds.east = -170.;
     let response = indexed.load_map_clusters(crossing).unwrap();
@@ -205,7 +206,7 @@ fn wider_zoom_cells_reduce_markers_without_losing_members_or_panning_stability()
     prepare(&connection);
     let mut indexed = IndexedConnection::new(connection);
     let mut request = query(10, 40., 41.);
-    request.precision_bits = 20;
+    request.precision_bits = cluster_precision_bits_for_zoom(13);
     let finer = indexed.load_map_clusters(request).unwrap();
     assert_eq!(finer.clusters.len(), 2);
 
@@ -229,14 +230,14 @@ fn broad_views_merge_nearby_regions_before_city_detail() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);
     let mut db = IndexedConnection::new(connection);
-    for (delta, split_zoom) in [(3.0, 6), (1.5, 7), (0.6, 8)] {
+    for (delta, split_zoom) in [(4.2, 6), (4.0, 7), (3.0, 8), (1.9, 9), (1.3, 10), (0.8, 11)] {
         db.execute(
             "UPDATE media_metadata SET gps_latitude=40+(media_id-1)*?, gps_longitude=-74 WHERE media_id IN (1, 2)",
             [delta],
         )
         .unwrap();
         for (zoom, groups) in [(split_zoom - 1, 1), (split_zoom, 2)] {
-            let mut request = query(10, 39., 44.);
+            let mut request = query(10, 39., 45.);
             request.precision_bits = cluster_precision_bits_for_zoom(zoom);
             let result = db.load_map_clusters(request).unwrap();
             assert_eq!(result.total_count, 2);
@@ -306,8 +307,18 @@ fn regional_groups_use_distance_not_geohash_boundaries() {
             .iter()
             .any(|c| c.representative_id == 2 && c.count == 1));
     }
+    // At overview scale the Pearl River Delta is a single group.
+    let mut overview = query(10, 21., 33.);
+    overview.precision_bits = cluster_precision_bits_for_zoom(7);
+    let groups = db.load_map_clusters(overview).unwrap();
+    assert_eq!(groups.clusters.len(), 3);
+    assert!(groups
+        .clusters
+        .iter()
+        .any(|c| c.count == 5 && c.representative_id == 7));
+
     let mut request = query(10, -90., 90.);
-    request.precision_bits = 16;
+    request.precision_bits = 26;
     let result = db.load_map_clusters(request).unwrap();
     assert_eq!(result.total_count, 9);
     let group = result
@@ -316,9 +327,9 @@ fn regional_groups_use_distance_not_geohash_boundaries() {
         .find(|c| c.representative_id == 7)
         .unwrap();
     assert_eq!(group.count, 3);
-    assert_eq!(distance_id(&group.id), Some((16, 7)));
-    assert_eq!(db.selected_members(10, 16, &[7].into()).unwrap(), [7, 6, 4]);
-    assert!(db.selected_members(20, 16, &[7].into()).unwrap().is_empty());
+    assert_eq!(distance_id(&group.id), Some((26, 7)));
+    assert_eq!(db.selected_members(10, 26, &[7].into()).unwrap(), [7, 6, 4]);
+    assert!(db.selected_members(20, 26, &[7].into()).unwrap().is_empty());
     assert!(result
         .clusters
         .iter()
@@ -329,7 +340,7 @@ fn regional_groups_use_distance_not_geohash_boundaries() {
         .any(|c| c.count == 2 && c.lng.abs() > 179.9));
     db.execute("DELETE FROM media_access WHERE media_id=4", [])
         .unwrap();
-    assert_eq!(db.selected_members(10, 16, &[7].into()).unwrap(), [7, 6]);
+    assert_eq!(db.selected_members(10, 26, &[7].into()).unwrap(), [7, 6]);
 }
 
 #[test]
@@ -337,11 +348,11 @@ fn chains_do_not_bridge_distant_locations() {
     let connection = Connection::open_in_memory().unwrap();
     prepare(&connection);
     connection
-        .execute_batch("UPDATE media_metadata SET gps_latitude=10, gps_longitude=20+media_id*0.16")
+        .execute_batch("UPDATE media_metadata SET gps_latitude=10, gps_longitude=20+media_id*0.12")
         .unwrap();
     let mut db = IndexedConnection::new(connection);
     let mut request = query(10, 1., 20.);
-    request.precision_bits = 16;
+    request.precision_bits = 26;
     let response = db.load_map_clusters(request).unwrap();
     assert_eq!(response.clusters.len(), 2);
     assert_eq!(response.total_count, 3);
