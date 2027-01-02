@@ -26,7 +26,7 @@ struct LibraryMapView: View {
     private func refresh() {
         guard active, hasViewport, mapSize.width > 0, let store = model.mapTiles else { return }
         guard let zoom = MapTileGrid.zoom(width: mapSize.width, longitudeDelta: span.longitudeDelta) else { return }
-        let viewport = bounds
+        let viewport = MapProjection.query(bounds)
         request?.cancel()
         request = Task {
             do {
@@ -81,7 +81,7 @@ struct LibraryMapView: View {
                 UserAnnotation()
             }
             ForEach(clusters) { cluster in
-                Annotation("Media group", coordinate: CLLocationCoordinate2D(latitude: cluster.lat, longitude: cluster.lng)) {
+                Annotation("Media group", coordinate: MapProjection.display(.init(latitude: cluster.lat, longitude: cluster.lng))) {
                     Button { open(cluster) } label: {
                         MapClusterMarker(count: cluster.count) {
                             RemoteImage(ref: MediaAssetRef(cluster.representativeId,cluster.representativeAssetVersion,selectedMarker == cluster.representativeId ? .thumbnail : .tiny),rep: selectedMarker == cluster.representativeId ? .thumbnail : .tiny)
@@ -151,7 +151,7 @@ struct LibraryMapView: View {
     private func open(_ cluster: MapCluster) {
         selectionRequest?.cancel()
         selectedMarker = cluster.representativeId
-        let query = MapMediaRequest(bounds: bounds, geohashPrefixes: [cluster.id])
+        let query = MapMediaRequest(bounds: MapProjection.query(bounds), geohashPrefixes: [cluster.id])
         selectionRequest = Task {
             do {
                 let result: MapMediaResponse = try await model.api.call("map/media", query)

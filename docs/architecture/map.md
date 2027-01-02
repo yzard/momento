@@ -81,3 +81,17 @@ A successful fix centers the map once at zoom 12 or closer. A prior pan or zoom 
 The locate button requests another fix. If permission or a fix is unavailable, the current viewport stays visible.
 Web geolocation requires a secure context and same-origin geolocation permission.
 The clients keep the device fix locally. Cluster queries continue to use the visible map bounds.
+
+## Apple map coordinates
+
+Media GPS, tile keys, cluster centers and membership use WGS84 throughout the API
+and caches. The Apple client projects only the displayed mainland markers to
+GCJ-02 for the Amap basemap. It expands the GPS query to include the original
+centers even when the displacement exceeds a street-level viewport. A saved
+camera is already in map coordinates. Hong Kong, Macau, Taiwan and locations
+outside the mainland retain their original coordinates.
+
+The offline mask in `src/ios/Resources/MainlandBoundary.json` uses the CHN
+exterior rings of [Natural Earth 1:10m Admin 0 Countries](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_admin_0_countries.geojson)
+(public domain). Each ring is a flat list of alternating longitude and latitude
+rounded to five decimal places. The mask approximates coastlines and borders.
