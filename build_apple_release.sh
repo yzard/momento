@@ -9,12 +9,43 @@ case "$platform" in
     mac) destination='generic/platform=macOS,variant=Mac Catalyst'; identity='Developer ID Application'; extension=provisionprofile ;;
     *) exit 2 ;;
 esac
+verify_build() {
+    local app="$1" arch plist minimum_key sdk_prefix minimum sdk
+    if [[ "$platform" == ios ]]; then
+        plist="$app/Info.plist"
+        minimum_key=MinimumOSVersion
+        sdk_prefix=iphoneos27
+    else
+        plist="$app/Contents/Info.plist"
+        minimum_key=LSMinimumSystemVersion
+        sdk_prefix=macosx27
+        for arch in arm64 x86_64; do
+            xcrun lipo "$app/Contents/MacOS/Momento" -verify_arch "$arch"
+            xcrun lipo "$app/Contents/PlugIns/Menu.bundle/Contents/MacOS/Menu" -verify_arch "$arch"
+        done
+    fi
+    minimum=$(plutil -extract "$minimum_key" raw "$plist")
+    sdk=$(plutil -extract DTSDKName raw "$plist")
+    echo "$platform: SDK $sdk, minimum OS $minimum"
+    if [[ "$sdk" != "$sdk_prefix".* || "$minimum" != 26.0 ]]; then
+        echo "Expected $sdk_prefix.x and minimum OS 26.0" >&2
+        return 1
+    fi
+}
+
+xcodebuild -version
 mkdir -p build/apple
 xcodegen generate --spec src/ios/project.yml --project build/apple
 args=(-project build/apple/Momento.xcodeproj -scheme Momento -configuration Release
       -destination "$destination" -derivedDataPath "build/apple-$platform")
 case "${2:?Specify check or publish}" in
-    check) exec xcodebuild "${args[@]}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build ;;
+    check)
+        xcodebuild "${args[@]}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+        product=Release-iphoneos
+        if [[ "$platform" == mac ]]; then product=Release-maccatalyst; fi
+        verify_build "build/apple-$platform/Build/Products/$product/Momento.app"
+        exit 0
+        ;;
     publish) [[ ${GITHUB_REF:-} == refs/heads/main && ${GITHUB_ACTIONS:-} == true ]] || exit 2 ;;
     *) exit 2 ;;
 esac
@@ -62,6 +93,7 @@ args+=(CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTI
 if [[ $platform == ios ]]; then
     archive="$scratch/Momento.xcarchive"
     xcodebuild "${args[@]}" archive -archivePath "$archive"
+    verify_build "$archive/Products/Applications/Momento.app"
     options="$scratch/export.plist"
     plutil -create xml1 "$options"
     plutil -insert method -string app-store-connect "$options"
@@ -77,6 +109,7 @@ else
     xcodebuild "${args[@]}" ENABLE_HARDENED_RUNTIME=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
         OTHER_CODE_SIGN_FLAGS=--timestamp build
     app=build/apple-mac/Build/Products/Release-maccatalyst/Momento.app
+    verify_build "$app"
     codesign --verify --deep --strict "$app"
     codesign -d --xml --entitlements - "$app" > "$scratch/signed.plist"
     python3 - "$scratch/signed.plist" "$domain" <<'PYTHON'
