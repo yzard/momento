@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-/// Only mainland MapKit tiles use GCJ-02. Server coordinates and tile IDs stay in WGS84.
+/// MapKit’s Amap basemap uses GCJ-02 in mainland China and Hong Kong. Server coordinates and tile IDs stay in WGS84.
 enum MapProjection {
     private struct Edge {
         let x: Double
@@ -59,7 +59,10 @@ enum MapProjection {
     }
 
     static func display(_ point: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
-        guard mainland(point.latitude, point.longitude) else { return point }
+        // The land mask omits Hong Kong, including reclaimed land at Chek Lap Kok.
+        // Include its harbour and islands so offshore cluster means use the same datum.
+        let hongKong = (22.15...22.57).contains(point.latitude) && (113.82...114.44).contains(point.longitude)
+        guard hongKong || mainland(point.latitude, point.longitude) else { return point }
         let shift = offset(point.latitude, point.longitude)
         return .init(latitude: point.latitude + shift.north, longitude: point.longitude + shift.east)
     }

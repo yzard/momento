@@ -85,13 +85,16 @@ The clients keep the device fix locally. Cluster queries continue to use the vis
 ## Apple map coordinates
 
 Media GPS, tile keys, cluster centers and membership use WGS84 throughout the API
-and caches. The Apple client projects only the displayed mainland markers to
+and caches. The Apple client projects the displayed mainland China and Hong Kong markers to
 GCJ-02 for the Amap basemap. It expands the GPS query to include the original
 centers even when the displacement exceeds a street-level viewport. A saved
-camera is already in map coordinates. Hong Kong, Macau, Taiwan and locations
-outside the mainland retain their original coordinates.
+camera is already in map coordinates. Macau, Taiwan and other regions outside
+the projected area retain their original coordinates.
 
 The offline mask in `src/ios/Resources/MainlandBoundary.json` uses the CHN
 exterior rings of [Natural Earth 1:10m Admin 0 Countries](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_10m_admin_0_countries.geojson)
 (public domain). Each ring is a flat list of alternating longitude and latitude
 rounded to five decimal places. The mask approximates coastlines and borders.
+Hong Kong also uses a bounding box covering the harbour, islands and reclaimed airport land.
+After a cold cache read Apple clients remove the previous zoom’s markers, even if the
+network request fails. A timed-out viewport fetch retries missing tiles once.

@@ -37,7 +37,18 @@ import Foundation
         return try await cache.deleteMapTiles(except:next,expected:expected) != expected
     }
     func load(_ bounds: BoundingBox, zoom: Int, afterCacheRead: () -> Void, show: ([MapCluster]) -> Void) async throws {
-        let visible = MapTileGrid.visible(bounds,zoom:zoom)
+        let visible = MapTileGrid.visible(bounds, zoom: zoom)
+        do {
+            try await loadTiles(visible, bounds: bounds, zoom: zoom, afterCacheRead: afterCacheRead, show: show)
+        } catch let error as URLError where error.code == .timedOut {
+            // Retry only gaps still missing from the current viewport.
+            try await Task.sleep(for: .milliseconds(350))
+            try await loadTiles(visible, bounds: bounds, zoom: zoom, afterCacheRead: afterCacheRead, show: show)
+        }
+    }
+
+    private func loadTiles(_ visible: Set<MapTileID>, bounds: BoundingBox, zoom: Int,
+                           afterCacheRead: () -> Void, show: ([MapCluster]) -> Void) async throws {
         while true {
             try Task.checkCancellation()
             let expected = await cache.currentMapVersion
@@ -50,7 +61,8 @@ import Foundation
                 return rows.values.flatMap { $0 }.filter { MapTileGrid.inside(bounds,$0) && ids.insert($0.id).inserted }
             }
             try Task.checkCancellation()
-            if !rows.isEmpty || !online() { show(result()) }
+            // A cold zoom must retire the previous zoom's clickable markers even if the fetch fails.
+            show(result())
             afterCacheRead()
             let gaps = visible.subtracting(rows.keys)
             guard !gaps.isEmpty, online() else { return }
@@ -85,6 +97,7 @@ import Foundation
                 for try await box in group {
                     try Task.checkCancellation()
                     let current = await cache.currentMapVersion
+                    try Task.checkCancellation()
                     guard box.version == current else { continue }
                     if assembled != current { rows.removeAll(); assembled = current }
                     for (t,c) in box.rows where visible.contains(t) { rows[t] = c }

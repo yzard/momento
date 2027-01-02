@@ -11,6 +11,7 @@ final class CacheProtocol: URLProtocol, @unchecked Sendable {
         var data = Data(repeating: 7, count: 256)
         var length: Int?
         var holdBody = false
+        var timeoutsRemaining = 0
     }
     static let state = Mutex([String: State]())
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -19,7 +20,13 @@ final class CacheProtocol: URLProtocol, @unchecked Sendable {
         let url = request.url!
         let response = Self.state.withLock { states in
             states[url.host!, default: State()].requests.append(request)
-            return states[url.host!]!
+            let current = states[url.host!]!
+            if current.timeoutsRemaining > 0 { states[url.host!]!.timeoutsRemaining -= 1 }
+            return current
+        }
+        if response.timeoutsRemaining > 0 {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
         }
         let data = url.path.contains("/media-load/") ? Data("{\"cancelled\":0}".utf8) : response.data
         let headers = ["Content-Length": String(response.length ?? data.count), "ETag": "fixture"]

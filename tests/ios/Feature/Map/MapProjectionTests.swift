@@ -16,8 +16,19 @@ final class MapProjectionTests: XCTestCase {
         }
     }
 
-    func testHongKongMacauAndOtherRegionsStayInGPSCoordinates() {
-        for (lat, lng) in [(22.29, 113.94), (22.45, 114.03), (22.19, 113.54), (25.03, 121.56),
+    func testHongKongStationAndAirportMatchMapKit() {
+        for (lat, lng, north, east) in [
+            (22.303358, 114.163696, 22.30062, 114.16867),
+            (22.314903, 113.933235, 22.31195, 113.93808)
+        ] {
+            let point = MapProjection.display(.init(latitude: lat, longitude: lng))
+            XCTAssertEqual(point.latitude, north, accuracy: 0.0003)
+            XCTAssertEqual(point.longitude, east, accuracy: 0.0003)
+        }
+    }
+
+    func testMacauAndOtherRegionsStayInGPSCoordinates() {
+        for (lat, lng) in [(22.19, 113.54), (25.03, 121.56),
                            (37.57, 126.98), (21.03, 105.85), (40.74, -73.98)] {
             let projected = MapProjection.display(.init(latitude: lat, longitude: lng))
             XCTAssertEqual(projected.latitude, lat)
